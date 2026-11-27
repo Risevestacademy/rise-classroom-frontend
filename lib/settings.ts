@@ -8,6 +8,15 @@ import { systemPreferenceGroups } from "@/lib/system-preferences";
 
 export const settingsBasePath = "/admin/settings";
 
+export const instructorSettingsBasePath = "/instructor/settings";
+
+export const instructorSettingsRoutes = {
+  general: `${instructorSettingsBasePath}/general`,
+  appearance: `${instructorSettingsBasePath}/appearance`,
+  roles: `${instructorSettingsBasePath}/roles-permissions`,
+  notifications: `${instructorSettingsBasePath}/notifications`,
+} as const;
+
 export const settingsRoutes = {
   general: `${settingsBasePath}/general`,
   appearance: `${settingsBasePath}/appearance`,
@@ -54,6 +63,29 @@ export const settingsNavItems = [
     href: settingsRoutes.notifications,
   },
   { key: "system", title: "System Preferences", href: settingsRoutes.system },
+] as const;
+
+export const instructorSettingsNavItems = [
+  {
+    key: "general",
+    title: "General",
+    href: instructorSettingsRoutes.general,
+  },
+  {
+    key: "appearance",
+    title: "Appearance",
+    href: instructorSettingsRoutes.appearance,
+  },
+  {
+    key: "roles",
+    title: "Roles & Permission",
+    href: instructorSettingsRoutes.roles,
+  },
+  {
+    key: "notifications",
+    title: "Notifications",
+    href: instructorSettingsRoutes.notifications,
+  },
 ] as const;
 
 export const settingsSearchEntries: SettingsSearchEntry[] = [
@@ -107,10 +139,36 @@ export const settingsSearchEntries: SettingsSearchEntry[] = [
   ),
 ];
 
-export function searchSettings(query: string): SettingsSearchEntry[] {
+export const instructorSettingsSearchEntries: SettingsSearchEntry[] = [
+  ...generalSettingGroups[0].settings.map((setting) => ({
+    label: setting.label,
+    section: "General",
+    href: instructorSettingsRoutes.general,
+  })),
+  ...["Interface theme", "Workspace theme", "Reduce motion"].map((label) => ({
+    label,
+    section: "Appearance",
+    href: instructorSettingsRoutes.appearance,
+  })),
+  {
+    label: "Instructor",
+    section: "Roles & Permission",
+    href: `${instructorSettingsRoutes.roles}/instructor`,
+  },
+  ...["Notification channels", "Notification events"].map((label) => ({
+    label,
+    section: "Notifications",
+    href: instructorSettingsRoutes.notifications,
+  })),
+];
+
+export function searchSettings(
+  query: string,
+  entries: SettingsSearchEntry[] = settingsSearchEntries,
+): SettingsSearchEntry[] {
   const term = query.trim().toLowerCase();
   if (!term) return [];
-  return settingsSearchEntries.filter((entry) =>
+  return entries.filter((entry) =>
     `${entry.label} ${entry.section}`.toLowerCase().includes(term),
   );
 }

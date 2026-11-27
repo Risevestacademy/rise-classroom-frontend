@@ -54,14 +54,7 @@ const insightsNavItems: NavItem[] = [
 ];
 
 const communicationNavItems: NavItem[] = [
-  { title: "Announcements", href: "/instructor/announcements", icon: Megaphone },
-  { title: "Messages", href: "/instructor/messages", icon: MessageSquare },
   { title: "Notifications", href: "/instructor/notifications", icon: Bell },
-];
-
-const accountNavItems: NavItem[] = [
-  { title: "Settings", href: "/instructor/settings", icon: Settings },
-  { title: "Integration", href: "/instructor/integration", icon: Blocks },
 ];
 
 export function InstructorSidebar() {
@@ -115,18 +108,6 @@ export function InstructorSidebar() {
           <NavSection label="Teaching" items={teachingNavItems} pathname={pathname} />
           <NavSection label="Insights" items={insightsNavItems} pathname={pathname} />
           <NavSection label="Communication" items={communicationNavItems} pathname={pathname} />
-        </div>
-
-        <div className="px-3.5 mb-3">
-          <div className="space-y-1">
-            {accountNavItems.map((item) => (
-              <SidebarNavItem
-                key={item.href}
-                item={item}
-                isActive={pathname === item.href}
-              />
-            ))}
-          </div>
         </div>
 
         <SidebarOrganization />

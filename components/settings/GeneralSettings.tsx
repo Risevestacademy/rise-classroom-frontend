@@ -11,10 +11,15 @@ import { SelectInput } from "@/components/ui/select";
 import {
   defaultGeneralSettings,
   generalSettingGroups,
+  type GeneralSetting,
   type GeneralSettingKey,
 } from "@/lib/general-settings";
 
-export function GeneralSettings(): React.JSX.Element {
+export function GeneralSettings({
+  groups = generalSettingGroups,
+}: {
+  groups?: { title: string; settings: GeneralSetting[] }[];
+}): React.JSX.Element {
   /* No backend yet. */
   const [values, setValues] = React.useState(defaultGeneralSettings);
 
@@ -25,7 +30,7 @@ export function GeneralSettings(): React.JSX.Element {
     <>
       <SettingsPageTitle>General settings</SettingsPageTitle>
 
-      {generalSettingGroups.map((group) => (
+      {groups.map((group) => (
         <SettingsSection key={group.title} title={group.title}>
           {group.settings.map((setting) => (
             <SettingsRow

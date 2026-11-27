@@ -14,8 +14,10 @@ import { settingsRoutes } from "@/lib/settings";
 /* What one role is allowed to do, a switch per area. */
 export function RolePermissions({
   role,
+  backHref = settingsRoutes.roles,
 }: {
   role: AcademyRole;
+  backHref?: string;
 }): React.JSX.Element {
   /* PENDING-BACKEND: role permissions can't be loaded or saved yet. */
   const [enabled, setEnabled] = React.useState(() =>
@@ -27,7 +29,7 @@ export function RolePermissions({
   return (
     <>
       <SettingsPageTitle
-        backHref={settingsRoutes.roles}
+        backHref={backHref}
         backLabel="Back to Roles & Permissions"
       >
         Roles &amp; Permissions / {role.name}

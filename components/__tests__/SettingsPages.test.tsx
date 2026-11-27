@@ -3,7 +3,11 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
+import { GeneralSettings } from "@/components/settings/GeneralSettings";
+import { InstructorNotificationSettings } from "@/components/settings/InstructorNotificationSettings";
 import { RolePermissions } from "@/components/settings/RolePermissions";
+import { RolesPermissions } from "@/components/settings/RolesPermissions";
+import { generalSettingGroups } from "@/lib/general-settings";
 import { SystemPreferencePage } from "@/components/settings/SystemPreferencePages";
 import { findAcademyRole } from "@/lib/role-permissions";
 import { findSystemPreferencePage } from "@/lib/system-preferences";
@@ -64,6 +68,53 @@ describe("NotificationSettings", () => {
 
     await user.click(screen.getByRole("switch", { name: "New assignments" }));
     expect(recipients).toHaveAttribute("data-disabled");
+  });
+});
+
+describe("Instructor settings", () => {
+  it("shows only regional preferences on general settings", () => {
+    render(<GeneralSettings groups={[generalSettingGroups[0]]} />);
+
+    expect(screen.getByRole("heading", { name: "Regional preferences" }))
+      .toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Platform defaults" }))
+      .not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Start of week" }))
+      .toBeInTheDocument();
+  });
+
+  it("limits role settings to the instructor role", () => {
+    const instructor = findAcademyRole("instructor");
+    if (!instructor) throw new Error("Missing instructor role fixture");
+
+    render(
+      <RolesPermissions roles={[instructor]} basePath="/instructor/settings/roles-permissions" />,
+    );
+
+    expect(screen.getByRole("link", { name: "Instructor" })).toHaveAttribute(
+      "href",
+      "/instructor/settings/roles-permissions/instructor",
+    );
+    expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
+  });
+
+  it("offers instructor notification channels and events without recipient controls", async () => {
+    const user = userEvent.setup();
+    render(<InstructorNotificationSettings />);
+
+    const assignmentSwitch = screen.getByRole("switch", {
+      name: "New assignments",
+    });
+    expect(assignmentSwitch).toBeChecked();
+    expect(
+      screen.queryByRole("combobox", { name: /Who receives/ }),
+    ).not.toBeInTheDocument();
+
+    await user.click(assignmentSwitch);
+    expect(assignmentSwitch).not.toBeChecked();
+    expect(
+      screen.queryByRole("switch", { name: "Mentorship check-in" }),
+    ).not.toBeInTheDocument();
   });
 });
 
