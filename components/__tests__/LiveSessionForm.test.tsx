@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 
 import { EventFormDialog, type EventDraft } from "@/components/calendar/EventFormDialog";
+import {
+  LiveSessionFormDialog,
+  type LiveSessionBasics,
+} from "@/components/calendar/LiveSessionForm";
 import { toRrule } from "@/lib/calendar";
 import { zonedTimeToIso } from "@/lib/live-sessions";
 import { cohort, makeUser, tracks } from "@/test/fixtures";
@@ -27,6 +31,33 @@ const draft: EventDraft = {
 };
 
 const created = envelope({ id: "s-1", title: "Kickoff", status: "SCHEDULED" });
+
+const instructorInitial: LiveSessionBasics = {
+  title: "",
+  date: "2026-12-01",
+  endDate: "2026-12-01",
+  startTime: "09:00",
+  endTime: "10:00",
+  repeat: null,
+  description: "",
+  guests: [],
+};
+
+const instructorTrack = {
+  id: "assignment-1",
+  instructorId: "instructor-1",
+  trackId: "track-1",
+  cohortId: "cohort-1",
+  cohort: { id: "cohort-1", name: "Cohort 1" },
+  track: {
+    id: "track-1",
+    name: "Design",
+    description: "",
+    status: "ACTIVE",
+    createdAt: "",
+    updatedAt: "",
+  },
+};
 
 function renderDialog(routes: Parameters<typeof mockApi>[0]) {
   const api = mockApi({
@@ -155,5 +186,32 @@ describe("Scheduling a live session from the calendar", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("The host already has a session then");
     expect(onLiveSessionCreated).not.toHaveBeenCalled();
+  });
+});
+
+describe("Scheduling a live session as an instructor", () => {
+  it("uses assigned tracks and only offers track meetings", async () => {
+    const api = mockApi({
+      "GET /instructor/tracks": envelope([instructorTrack]),
+    });
+    const { user } = renderWithClient(
+      <LiveSessionFormDialog
+        open
+        onOpenChange={() => {}}
+        initial={instructorInitial}
+        onCreated={() => {}}
+        audience="instructor"
+      />,
+    );
+
+    expect(screen.getByText("Track meeting")).toBeInTheDocument();
+    expect(screen.queryByText("One-on-one")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /Who it/ })).not.toBeInTheDocument();
+
+    await pick(user, "Cohort", "Cohort 1");
+    await pick(user, "Track", "Design");
+    expect(api.urls("GET /instructor/tracks")).toHaveLength(1);
+    expect(api.urls("GET /admin/cohorts")).toHaveLength(0);
+    expect(api.urls("GET /admin/tracks")).toHaveLength(0);
   });
 });
