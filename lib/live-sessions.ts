@@ -28,7 +28,7 @@ export type ApiLiveSession = {
     | "MENTORSHIP_GROUP"
     | "MENTORSHIP_PAIR"
     | "EXPLICIT_INVITE";
-  status: "SCHEDULED" | "LIVE" | "ENDED" | "CANCELLED";
+  status: "SCHEDULED" | "LIVE" | "ENDED" | "CANCELLED" | "MISSED";
   hostId: string;
   host?: Person | null;
   scheduledStartAt: string;
@@ -141,6 +141,8 @@ const statuses = {
   SCHEDULED: "upcoming",
   ENDED: "completed",
   CANCELLED: "cancelled",
+  // Nobody started it; shown like any other session whose time is over.
+  MISSED: "completed",
 } as const;
 
 export const typeNames: Record<ApiLiveSession["type"], string> = {
@@ -192,7 +194,8 @@ function shownStatus(
   const end = Date.parse(session.scheduledEndAt);
   if (session.status === "SCHEDULED" && end <= now) return "completed";
   if (session.status === "LIVE" && end + OVERRUN_MS <= now) return "completed";
-  return statuses[session.status];
+  // A status the backend added later shouldn't break the screens.
+  return statuses[session.status] ?? (end <= now ? "completed" : "upcoming");
 }
 
 export function toLiveSession(
@@ -315,7 +318,7 @@ async function listLiveSessions(range: ListFilter) {
     cursor = data.nextCursor;
   }
   return items
-    .map(toLiveSession)
+    .map((session) => toLiveSession(session))
     .filter((session) => session.status !== "cancelled");
 }
 
