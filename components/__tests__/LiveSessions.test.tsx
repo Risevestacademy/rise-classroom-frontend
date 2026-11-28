@@ -75,6 +75,16 @@ describe("the status shown", () => {
     expect(toLiveSession(session({ status: "ENDED" }), at("2026-11-23T17:00:00Z")).status).toBe("completed");
     expect(toLiveSession(session({ status: "CANCELLED" }), at("2026-11-23T17:00:00Z")).status).toBe("cancelled");
   });
+
+  it("shows a missed session as completed", () => {
+    expect(toLiveSession(session({ status: "MISSED" }), at("2026-11-23T20:00:00Z")).status).toBe("completed");
+  });
+
+  it("falls back on the session's time for a status it doesn't know", () => {
+    const unknown = session({ status: "PAUSED" as ApiLiveSession["status"] });
+    expect(toLiveSession(unknown, at("2026-11-23T17:00:00Z")).status).toBe("upcoming");
+    expect(toLiveSession(unknown, at("2026-11-23T19:00:00Z")).status).toBe("completed");
+  });
 });
 
 describe("which sessions show first", () => {
@@ -155,6 +165,8 @@ describe("which sessions show first", () => {
 
 describe("LiveSessionsScreen", () => {
   it("lists the sessions from the API, live first, and previews one with its participants", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-23T18:30:00Z"));
     mockApi({
       "GET /live-sessions": envelope({
         items: [
@@ -192,6 +204,16 @@ describe("LiveSessionsScreen", () => {
     await vi.waitFor(() =>
       expect(screen.queryByRole("complementary", { name: "Session preview" })).not.toBeInTheDocument(),
     );
+  });
+
+  it("shows a missed session under Completed instead of crashing", async () => {
+    mockApi({
+      "GET /live-sessions": envelope({ items: [session({ id: "missed", title: "Missed class", status: "MISSED" })], nextCursor: null }),
+    });
+    renderWithClient(<LiveSessionsScreen topNav={null} />);
+
+    const card = (await screen.findByRole("button", { name: "Missed class" })).closest("article")!;
+    expect(within(card as HTMLElement).getByText("Completed")).toBeInTheDocument();
   });
 
   it("says when there are no sessions", async () => {
@@ -482,6 +504,8 @@ describe("Guests of an explicit-invite session", () => {
 
 describe("Opening a session from a link", () => {
   it("previews the session a notification points to", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-23T17:00:00Z"));
     mockApi({
       "GET /live-sessions": envelope({ items: [session({ id: "s-9", title: "Design crit" })], nextCursor: null }),
       "GET /live-sessions/s-9/participants": participants,
