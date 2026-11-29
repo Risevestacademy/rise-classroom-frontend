@@ -22,7 +22,12 @@ import { CircularProgress } from "@/components/ui/circular-progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminQueries } from "@/lib/admin";
 import { dashboardMock, toUpcomingActivity } from "@/lib/admin-dashboard";
-import { liveSessionQueries, stillAhead, upcomingRange } from "@/lib/live-sessions";
+import {
+  liveSessionQueries,
+  nextOfEachSeries,
+  stillAhead,
+  upcomingRange,
+} from "@/lib/live-sessions";
 import { useCurrentMinute } from "@/lib/use-current-minute";
 import { ActivityTimeline } from "@/components/student-profile/shared";
 import { cohortQueries, trackKeyFor } from "@/lib/cohorts";
@@ -33,6 +38,7 @@ import { cn, greeting } from "@/lib/utils";
 import type { TrackKey } from "@/app/admin/cohorts/cohort-data";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/MetricCard";
+import { AdminSetupChecklist } from "@/components/admin-setup/AdminSetup";
 import { DashboardEmptyState } from "@/components/DashboardEmptyState";
 
 const cardClass =
@@ -114,7 +120,7 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
   const upcoming =
     now === null || liveSessions.isPending
       ? null
-      : stillAhead(liveSessions.data ?? [], now)
+      : stillAhead(nextOfEachSeries(liveSessions.data ?? []), now)
           .slice(0, UPCOMING_COUNT)
           .map((item) => toUpcomingActivity(item, now));
   const adminName = session.data?.user.firstName ?? "Admin";
@@ -205,7 +211,7 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
           </div>
 
           {isEmpty ? (
-            <DashboardEmptyState />
+            <AdminSetupChecklist fallback={<DashboardEmptyState />} />
           ) : (
             <div className="flex flex-col gap-4">
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-[657fr_463fr]">

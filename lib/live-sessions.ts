@@ -2,8 +2,10 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api, ApiError, type Envelope } from "@/lib/api";
 import {
+  describeRepeat,
   fieldTime,
   fromDateKey,
+  fromRrule,
   monthNames,
   weekdayNames,
 } from "@/lib/calendar";
@@ -28,7 +30,7 @@ export type ApiLiveSession = {
     | "MENTORSHIP_GROUP"
     | "MENTORSHIP_PAIR"
     | "EXPLICIT_INVITE";
-  status: "SCHEDULED" | "LIVE" | "ENDED" | "CANCELLED";
+  status: "SCHEDULED" | "LIVE" | "ENDED" | "CANCELLED" | "MISSED";
   hostId: string;
   host?: Person | null;
   scheduledStartAt: string;
@@ -36,7 +38,10 @@ export type ApiLiveSession = {
   actualStartedAt?: string | null;
   actualEndedAt?: string | null;
   timezone?: string | null;
+  /** Track meetings: the first invited track. */
   track?: { id: string; name: string } | null;
+  /** Track meetings: every invited track. */
+  trackIds?: string[];
   cohort?: { id: string; name: string } | null;
   /** Mentorship sessions: the mentor, and for a pair, the mentorship. */
   mentorId?: string | null;
@@ -141,6 +146,8 @@ const statuses = {
   SCHEDULED: "upcoming",
   ENDED: "completed",
   CANCELLED: "cancelled",
+  // Nobody started it; shown like any other session whose time is over.
+  MISSED: "completed",
 } as const;
 
 export const typeNames: Record<ApiLiveSession["type"], string> = {
@@ -192,7 +199,8 @@ function shownStatus(
   const end = Date.parse(session.scheduledEndAt);
   if (session.status === "SCHEDULED" && end <= now) return "completed";
   if (session.status === "LIVE" && end + OVERRUN_MS <= now) return "completed";
-  return statuses[session.status];
+  // A status the backend added later shouldn't break the screens.
+  return statuses[session.status] ?? (end <= now ? "completed" : "upcoming");
 }
 
 export function toLiveSession(
@@ -201,6 +209,7 @@ export function toLiveSession(
 ): LiveSession {
   const zone = session.timezone || DEFAULT_TIME_ZONE;
   const start = zonedParts(session.scheduledStartAt, zone);
+  const moreTracks = (session.trackIds?.length ?? 1) - 1;
   return {
     id: session.id,
     title: session.title,
@@ -216,8 +225,9 @@ export function toLiveSession(
     endsAt: session.scheduledEndAt,
     endDate: zonedParts(session.scheduledEndAt, zone).date,
     trackId: session.track?.id ?? null,
-    trackName:
-      session.track?.name ?? session.cohort?.name ?? typeNames[session.type],
+    trackName: session.track
+      ? `${session.track.name}${moreTracks > 0 ? ` + ${moreTracks} more` : ""}`
+      : (session.cohort?.name ?? typeNames[session.type]),
     hostId: session.hostId,
     hostName: personName(session.host),
     mentorId: session.mentorId ?? null,
@@ -315,7 +325,7 @@ async function listLiveSessions(range: ListFilter) {
     cursor = data.nextCursor;
   }
   return items
-    .map(toLiveSession)
+    .map((session) => toLiveSession(session))
     .filter((session) => session.status !== "cancelled");
 }
 
@@ -359,9 +369,70 @@ export const liveSessionKeys = {
   recordingUrl: (id: string) =>
     ["live-sessions", id, "recording", "url"] as const,
   chat: (id: string) => ["live-sessions", id, "chat"] as const,
+  session: (id: string) => ["live-sessions", id] as const,
+  invitees: (id: string) => ["live-sessions", id, "invitees"] as const,
+  series: (seriesId: string) => ["live-sessions", "series", seriesId] as const,
 };
 
+type ApiSeries = { rrule: string; endsOn?: string | null; timezone?: string | null };
+
 export const liveSessionQueries = {
+  /** `null` when it's gone or the user can't see it. */
+  session: (id: string) =>
+    queryOptions({
+      queryKey: liveSessionKeys.session(id),
+      queryFn: async () => {
+        try {
+          return toLiveSession(await getLiveSession(id));
+        } catch (error) {
+          if (error instanceof ApiError && [400, 403, 404].includes(error.status)) return null;
+          throw error;
+        }
+      },
+      retry: false,
+    }),
+
+  /** The guests of an explicit-invite session, or of every remaining occurrence in its series. */
+  invitees: (id: string, seriesId?: string | null) =>
+    queryOptions({
+      queryKey: [...liveSessionKeys.invitees(id), seriesId ?? null],
+      queryFn: async (): Promise<SessionInvitee[]> =>
+        (
+          await api.get<Envelope<ApiInvitee[]>>(
+            seriesId
+              ? `/live-sessions/series/${seriesId}/invitees`
+              : `/live-sessions/${id}/invitees`,
+          )
+        ).data
+          .filter((invitee) => !invitee.removedAt)
+          .map((invitee) => ({
+            id: invitee.user.id,
+            name: invitee.user.name || invitee.user.email,
+            email: invitee.user.email,
+          })),
+    }),
+
+  /** How a series repeats, e.g. "Weekly on Friday"; null if the rule can't be shown. */
+  repeat: (session: Pick<LiveSession, "seriesId" | "date">) =>
+    queryOptions({
+      queryKey: liveSessionKeys.series(session.seriesId ?? ""),
+      queryFn: async () =>
+        (
+          await api.get<Envelope<ApiSeries>>(
+            `/live-sessions/series/${session.seriesId}`,
+          )
+        ).data,
+      select: (series) => {
+        const endsOn = series.endsOn
+          ? zonedParts(series.endsOn, series.timezone || DEFAULT_TIME_ZONE).date
+          : null;
+        const rule = fromRrule(series.rrule, endsOn);
+        return rule && describeRepeat(rule, fromDateKey(session.date));
+      },
+      enabled: Boolean(session.seriesId),
+      staleTime: 5 * 60_000,
+    }),
+
   list: (range: ListFilter = {}) =>
     queryOptions({
       queryKey: liveSessionKeys.list(range),
@@ -507,6 +578,8 @@ export type CreateLiveSessionInput = {
   timezone: string;
   cohortId?: string;
   trackId?: string;
+  /** Track meetings with several tracks, instead of `trackId`. */
+  trackIds?: string[];
   mentorId?: string;
   mentorshipId?: string;
   studentProfileId?: string;
@@ -533,7 +606,7 @@ export const createLiveSessionSeries = async (
 /** `PATCH /live-sessions/:id`. Who it's for and who hosts it can't change. */
 export type UpdateLiveSessionInput = {
   /** Required for a session in a series. */
-  scope?: "THIS_OCCURRENCE" | "THIS_AND_FUTURE_OCCURRENCES";
+  scope?: "THIS_OCCURRENCE" | "THIS_AND_FUTURE_OCCURRENCES" | "ALL_OCCURRENCES";
   title?: string;
   description?: string;
   scheduledStartAt?: string;
@@ -550,6 +623,37 @@ export const updateLiveSession = async (
 
 export const cancelLiveSession = (id: string) =>
   api.post(`/live-sessions/${id}/cancel`, {});
+
+type ApiInvitee = {
+  userId: string;
+  removedAt?: string | null;
+  user: { id: string; name: string; email: string };
+};
+
+export type SessionInvitee = { id: string; name: string; email: string };
+
+/** Explicit-invite sessions only; a series path covers its remaining occurrences. */
+const inviteesPath = (id: string, seriesId?: string | null) =>
+  seriesId ? `/live-sessions/series/${seriesId}/invitees` : `/live-sessions/${id}/invitees`;
+
+export const addInvitees = (id: string, inviteeIds: string[], seriesId?: string | null) =>
+  api.post(inviteesPath(id, seriesId), { inviteeIds });
+
+export const removeInvitee = (id: string, userId: string, seriesId?: string | null) =>
+  api.delete(`${inviteesPath(id, seriesId)}/${userId}`);
+
+/**
+ * `POST /live-sessions/:id/invite`: brings people into a call that's live
+ * now, whatever its type. They get a notification to join. People the host
+ * removed answer 409 and need readmitting instead.
+ */
+export const inviteToCall = async (id: string, userIds: string[]) =>
+  (
+    await api.post<Envelope<{ invited: { userId: string; name: string }[] }>>(
+      `/live-sessions/${id}/invite`,
+      { userIds },
+    )
+  ).data.invited;
 
 /** The instant a wall-clock date and time ("2026-11-23", "19:00") happen in a time zone. */
 export function zonedTimeToIso(
@@ -649,6 +753,62 @@ export function toUpcomingSession(session: LiveSession, now: number) {
     time: sessionTime(session),
     until: session.status === "live" ? "Live now" : daysUntil(session, now),
   };
+}
+
+const isAhead = (session: LiveSession) =>
+  session.status === "live" || session.status === "upcoming";
+
+/** How far ahead the Upcoming tab looks, as Google Calendar's "upcoming" does. */
+export const UPCOMING_WINDOW_MS = 2 * DAY_MS;
+
+/**
+ * Live now, or starting within the next two days and not over yet. Every
+ * occurrence of a repeating session counts on its own, so a daily one shows
+ * today and tomorrow.
+ */
+export const isComingUp = (session: LiveSession, now: number) =>
+  session.status === "live" ||
+  (session.status === "upcoming" &&
+    Date.parse(session.endsAt) > now &&
+    Date.parse(session.startsAt) - now <= UPCOMING_WINDOW_MS);
+
+/** The address anyone invited can open; it sends each role to the same room. */
+export const sessionShareLink = (sessionId: string, origin: string) =>
+  new URL(`/live/${sessionId}`, origin).href;
+
+/**
+ * A repeating session only once: the occurrence that's live, or else the next
+ * one. Its later occurrences stay on the calendar, and past ones stay listed.
+ */
+export function nextOfEachSeries(sessions: LiveSession[]) {
+  const comesFirst = (a: LiveSession, b: LiveSession) =>
+    a.status !== b.status
+      ? a.status === "live"
+      : Date.parse(a.startsAt) < Date.parse(b.startsAt);
+  const next = new Map<string, LiveSession>();
+  for (const session of sessions) {
+    if (!session.seriesId || !isAhead(session)) continue;
+    const kept = next.get(session.seriesId);
+    if (!kept || comesFirst(session, kept)) next.set(session.seriesId, session);
+  }
+  return sessions.filter(
+    (session) =>
+      !session.seriesId ||
+      !isAhead(session) ||
+      next.get(session.seriesId) === session,
+  );
+}
+
+const relevance = { live: 0, upcoming: 1, completed: 2, cancelled: 3 };
+
+/**
+ * Most relevant first: live now, then everything still to come (soonest
+ * first, so later today leads), then finished ones (latest first).
+ */
+export function byRelevance(a: LiveSession, b: LiveSession) {
+  if (a.status !== b.status) return relevance[a.status] - relevance[b.status];
+  const sooner = a.startsAt.localeCompare(b.startsAt);
+  return a.status === "upcoming" || a.status === "live" ? sooner : -sooner;
 }
 
 /** Sessions still to come or running now: live ones first, then soonest first. */

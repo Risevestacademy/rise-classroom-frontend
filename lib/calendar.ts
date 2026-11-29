@@ -1,9 +1,6 @@
 /**
- * Calendar events for the admin calendar.
- *
- * The API has no events or calendar endpoints yet, so events live in the
- * page's state, seeded with `sampleEvents`. Swap the seed for a query once
- * the backend adds events.
+ * Calendar events for the admin and mentor calendars. Live sessions, events
+ * and tasks all come from `GET /calendar/events` (see `lib/calendar-events.ts`).
  */
 
 export type RepeatFrequency = "day" | "week" | "month" | "year";
@@ -27,8 +24,17 @@ export type EventGuest = { id: string; name: string; email: string };
 
 export type CalendarEvent = {
   id: string;
-  /** Live sessions come from the live sessions API; the rest are local for now. */
   kind: "event" | "task" | "live";
+  /** Where an API item lives; unset for one that's only in a form. */
+  source?: "LIVE_SESSION" | "CALENDAR_EVENT" | "CALENDAR_TASK" | "WEEKLY_TASK";
+  /** Who made it, or hosts the live session. */
+  ownerId?: string;
+  /** False for items the API won't let this person change, like weekly tasks. */
+  canEdit?: boolean;
+  /** A calendar task that's been ticked off. */
+  done?: boolean;
+  seriesId?: string | null;
+  cohortId?: string | null;
   liveSessionId?: string;
   title: string;
   /** First day, as YYYY-MM-DD. */
@@ -38,6 +44,7 @@ export type CalendarEvent = {
   startTime: string;
   endTime: string;
   allDay: boolean;
+  /** API items come one per occurrence, so for them this only describes the repeat. */
   repeat: RepeatRule | null;
   /** The tracks the event is for; "all" includes tracks added later. */
   trackIds: string[] | "all";
@@ -49,7 +56,6 @@ export type CalendarEvent = {
   notifications: number[];
   color: string;
   organizer: string;
-  attachments: string[];
 };
 
 export const eventColors = [
@@ -175,7 +181,7 @@ export function occursOn(event: CalendarEvent, date: Date) {
   const offset = daysBetween(start, date);
   if (offset < 0) return false;
 
-  const rule = event.repeat;
+  const rule = event.source ? null : event.repeat;
   if (!rule) return date <= fromDateKey(event.endDate);
   if (!matchesPattern(rule, start, date)) return false;
 
@@ -210,6 +216,36 @@ export function toRrule(rule: RepeatRule, start: Date) {
   }
   if (rule.ends.type === "after") parts.push(`COUNT=${rule.ends.count}`);
   return parts.join(";");
+}
+
+/** A rule back from an RRULE such as "FREQ=WEEKLY;BYDAY=FR", or null if it can't be shown. */
+export function fromRrule(rrule: string, endsOn?: string | null): RepeatRule | null {
+  const parts = Object.fromEntries(
+    rrule
+      .replace(/^RRULE:/, "")
+      .split(";")
+      .map((part) => part.split("=")),
+  ) as Record<string, string | undefined>;
+  const frequency = (Object.keys(rruleFrequencies) as RepeatFrequency[]).find(
+    (key) => rruleFrequencies[key] === parts.FREQ,
+  );
+  if (!frequency) return null;
+  const byDay = parts.BYDAY?.split(",") ?? [];
+  const count = Number(parts.COUNT);
+  return {
+    frequency,
+    interval: Number(parts.INTERVAL) || 1,
+    weekdays:
+      frequency === "week"
+        ? byDay.map((day) => rruleDays.indexOf(day)).filter((day) => day >= 0)
+        : undefined,
+    monthlyOn: frequency === "month" ? (byDay.length ? "weekday" : "date") : undefined,
+    ends: count
+      ? { type: "after", count }
+      : endsOn
+        ? { type: "on", date: endsOn }
+        : { type: "never" },
+  };
 }
 
 export function eventsOn(events: CalendarEvent[], date: Date) {
@@ -400,104 +436,3 @@ export function describeNotification(minutes: number) {
     return `${minutes / 60} hour${minutes === 60 ? "" : "s"} before`;
   return `${minutes} minutes before`;
 }
-
-const sampleBase = {
-  kind: "event",
-  allDay: false,
-  trackIds: [],
-  link: "https://link.risecampus.com",
-  description: "",
-  guests: [],
-  permissions: { modify: false, invite: false, seeGuests: true },
-  notifications: [30],
-  organizer: "admin@gmail.com",
-  attachments: [],
-} satisfies Partial<CalendarEvent>;
-
-const weekly = (weekdays: number[]): RepeatRule => ({
-  frequency: "week",
-  interval: 1,
-  weekdays,
-  ends: { type: "never" },
-});
-
-/** Placeholder events from the design, shown until the API serves events. */
-export const sampleEvents: CalendarEvent[] = [
-  {
-    ...sampleBase,
-    id: "sample-rise-classroom",
-    title: "Rise classroom",
-    date: "2026-09-02",
-    endDate: "2026-09-02",
-    startTime: "20:00",
-    endTime: "21:00",
-    repeat: weekly([0, 3]),
-    color: "#2e7d32",
-  },
-  {
-    ...sampleBase,
-    id: "sample-mentorship",
-    title: "Mentorship session",
-    date: "2026-09-01",
-    endDate: "2026-09-01",
-    startTime: "20:00",
-    endTime: "21:00",
-    repeat: weekly([2]),
-    color: "#2253dd",
-  },
-  {
-    ...sampleBase,
-    id: "sample-check-in",
-    title: "weekly check-in",
-    date: "2026-09-04",
-    endDate: "2026-09-04",
-    startTime: "19:00",
-    endTime: "19:30",
-    repeat: weekly([5]),
-    color: "#22dd92",
-  },
-  {
-    ...sampleBase,
-    id: "sample-classroom-session",
-    title: "Rise Classroom session",
-    date: "2026-09-04",
-    endDate: "2026-09-04",
-    startTime: "20:00",
-    endTime: "21:00",
-    repeat: weekly([5]),
-    color: "#932a6e",
-  },
-  {
-    ...sampleBase,
-    id: "sample-academy-catch-up",
-    title: "Rise Academy catch-up",
-    date: "2026-09-05",
-    endDate: "2026-09-05",
-    startTime: "18:00",
-    endTime: "19:00",
-    repeat: weekly([6]),
-    color: "#2e7d32",
-  },
-  {
-    ...sampleBase,
-    id: "sample-live-class",
-    title: "Rise Academy Live Class",
-    date: "2026-10-18",
-    endDate: "2026-10-18",
-    startTime: "20:00",
-    endTime: "20:30",
-    repeat: { ...weekly([0]), ends: { type: "on", date: "2026-12-06" } },
-    color: "#2563a8",
-  },
-  {
-    ...sampleBase,
-    id: "sample-admin-testing",
-    title: "Admin Testing",
-    date: "2026-10-17",
-    endDate: "2026-10-17",
-    startTime: "21:00",
-    endTime: "22:00",
-    repeat: null,
-    color: "#2563a8",
-  },
-];
