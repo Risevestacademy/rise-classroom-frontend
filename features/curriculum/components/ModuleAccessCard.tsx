@@ -99,7 +99,10 @@ export function ModuleAccessCard({
   const isPending = accessMutation.isPending;
 
   return (
-    <section className="rounded-xl border border-neutral-200 bg-white p-4">
+    <section
+      data-tour="module-access"
+      className="rounded-xl border border-neutral-200 bg-white p-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium text-neutral-800">Student access</p>
         <Button

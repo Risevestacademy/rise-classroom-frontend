@@ -169,6 +169,7 @@ export function SettingsTab({ curriculum }: { curriculum: Curriculum }) {
 
             <div className="mt-5 flex flex-col gap-4">
               <RadioCard
+                tour="curriculum-status"
                 title="Curriculum status"
                 value={curriculum.publishStatus}
                 options={statusOptions}
@@ -219,11 +220,14 @@ export function SettingsTab({ curriculum }: { curriculum: Curriculum }) {
 }
 
 function RadioCard<T extends string>({
+  tour,
   title,
   value,
   options,
   onChange,
 }: {
+  /* Its `data-tour` name, for the setup guide. */
+  tour?: string;
   title: string;
   value: T;
   options: RadioOption<T>[];
@@ -232,7 +236,7 @@ function RadioCard<T extends string>({
   const id = React.useId();
 
   return (
-    <div className="rounded-xl bg-neutral-100 p-5">
+    <div data-tour={tour} className="rounded-xl bg-neutral-100 p-5">
       <p id={id} className="font-medium text-neutral-800">
         {title}
       </p>

@@ -14,6 +14,7 @@ import {
 
 import Link from "next/link";
 import { InstructorNavbar } from "@/components/instructor-dashboard/InstructorNavbar";
+import { InstructorSetupChecklist } from "@/components/instructor-setup/InstructorSetup";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { instructorQueries } from "@/lib/instructor";
@@ -154,6 +155,8 @@ export default function DashboardOverview() {
             <ChevronDown className="h-3.5 w-3.5 text-neutral-400" />
           </button>
         </div>
+
+        <InstructorSetupChecklist />
 
         <div id="cards" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {metrics.map((metric) => {
