@@ -7,6 +7,7 @@ import { Check } from "lucide-react";
 
 import { InformationCircle } from "@/assets/icons";
 import { useSidebarNav } from "@/components/SidebarNavContext";
+import { useDialogOpen, useStored } from "@/components/tour/guide-state";
 import { Spotlight } from "@/components/tour/Spotlight";
 import { Button } from "@/components/ui/button";
 import { adminQueries } from "@/lib/admin";
@@ -21,63 +22,6 @@ import {
 import { track } from "@/lib/analytics/track";
 import { sessionQuery } from "@/lib/session-query";
 import { cn } from "@/lib/utils";
-
-/* ---------------------------------------------------------------- storage */
-
-const storageEvent = "admin-setup-storage";
-
-function subscribeToStorage(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(storageEvent, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(storageEvent, onChange);
-  };
-}
-
-/* A value kept in local or session storage, shared by every component that reads it. */
-function useStored(kind: "local" | "session", key: string | null) {
-  const read = () => {
-    if (!key) return null;
-    try {
-      return (kind === "local" ? localStorage : sessionStorage).getItem(key);
-    } catch {
-      return null;
-    }
-  };
-  const value = React.useSyncExternalStore(subscribeToStorage, read, () => null);
-  const write = React.useCallback(
-    (next: string | null) => {
-      if (!key) return;
-      try {
-        const storage = kind === "local" ? localStorage : sessionStorage;
-        if (next === null) storage.removeItem(key);
-        else storage.setItem(key, next);
-      } catch {
-        /* Without storage the guide just offers itself again next visit. */
-      }
-      window.dispatchEvent(new Event(storageEvent));
-    },
-    [kind, key],
-  );
-  return [value, write] as const;
-}
-
-/* Whether one of the app's own dialogs is open. The guide steps aside for it,
-   and explains the dialog from inside instead. */
-function subscribeToDialogs(onChange: () => void) {
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.body, { childList: true, subtree: true });
-  return () => observer.disconnect();
-}
-
-function useDialogOpen() {
-  return React.useSyncExternalStore(
-    subscribeToDialogs,
-    () => Boolean(document.querySelector('[role="dialog"]:not([data-tour-card])')),
-    () => false,
-  );
-}
 
 /* ---------------------------------------------------------------- context */
 

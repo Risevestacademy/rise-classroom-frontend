@@ -173,6 +173,7 @@ export function ModuleDetailScreen({
                   className="border-neutral-200 text-neutral-800"
                 />
               }
+              data-tour="module-status"
             >
               Change Status
             </Menu.Trigger>
@@ -202,6 +203,7 @@ export function ModuleDetailScreen({
             size="lg"
             nativeButton={false}
             render={<Link href={editHref} />}
+            data-tour="edit-module"
           >
             <Pencil className="h-4 w-4" />
             Edit module
@@ -281,6 +283,7 @@ export function ModuleDetailScreen({
             )}
 
             <ContentCard
+              tour="module-lessons-card"
               title="Module lessons"
               description={
                 curriculumModule.lessons.length === 0
@@ -522,18 +525,24 @@ export function ModuleDetailScreen({
 }
 
 function ContentCard({
+  tour,
   title,
   description,
   action,
   children,
 }: {
+  /* Its `data-tour` name, for the setup guide. */
+  tour?: string;
   title: string;
   description?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-neutral-200 bg-white p-5">
+    <section
+      data-tour={tour}
+      className="rounded-xl border border-neutral-200 bg-white p-5"
+    >
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-neutral-800">{title}</h2>

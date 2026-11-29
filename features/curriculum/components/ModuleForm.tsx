@@ -137,6 +137,7 @@ export function ModuleForm({
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-5">
           <FormSection
+            tour="module-details"
             title="Module details"
             description="Give this module a clear title and a short introduction."
           >
@@ -219,6 +220,7 @@ export function ModuleForm({
           </FormSection>
 
           <FormSection
+            tour="module-lessons"
             title="Lessons"
             description="Add lessons to keep this module focused and easy to complete. Each lesson can have its own class video."
           >
@@ -235,6 +237,7 @@ export function ModuleForm({
           </FormSection>
 
           <FormSection
+            tour="module-assignments"
             title="Assignments"
             description="Add practical exercises that help students apply what they’ve learned."
           >
@@ -259,7 +262,10 @@ export function ModuleForm({
             }
           />
 
-          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-neutral-600">
+          <label
+            data-tour="module-draft"
+            className="flex cursor-pointer items-center gap-2.5 text-sm text-neutral-600"
+          >
             <Checkbox
               checked={keepAsDraft}
               onCheckedChange={(checked) => setKeepAsDraft(checked)}
@@ -281,7 +287,12 @@ export function ModuleForm({
             >
               Cancel
             </Button>
-            <Button size="lg" disabled={!canSubmit} onClick={handleSubmit}>
+            <Button
+              size="lg"
+              disabled={!canSubmit}
+              onClick={handleSubmit}
+              data-tour="module-submit"
+            >
               {isPending ? pendingLabel : submitLabel}
             </Button>
           </div>
@@ -344,16 +355,22 @@ export function ModuleFormSkeleton() {
 }
 
 function FormSection({
+  tour,
   title,
   description,
   children,
 }: {
+  /* Its `data-tour` name, for the setup guide. */
+  tour?: string;
   title: string;
   description: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-neutral-200 bg-white p-5">
+    <section
+      data-tour={tour}
+      className="rounded-xl border border-neutral-200 bg-white p-5"
+    >
       <h2 className="font-bold text-neutral-800">{title}</h2>
       <p className="text-sm text-neutral-500">{description}</p>
       <div className="mt-5 flex flex-col gap-4">{children}</div>
