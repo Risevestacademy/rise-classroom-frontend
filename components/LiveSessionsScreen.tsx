@@ -294,11 +294,11 @@ function SessionCard({
       <div className="flex items-center justify-between gap-2">
         <Badge
           variant="light"
-          status={badge.status}
+          status={badge?.status}
           size="lg"
           className="bg-surface-brand"
         >
-          {badge.label}
+          {badge?.label}
         </Badge>
         <ActionsButton session={session} onEdit={onEdit} />
       </div>
