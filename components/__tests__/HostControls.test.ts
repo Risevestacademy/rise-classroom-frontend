@@ -6,6 +6,7 @@ import {
   latestSettings,
   mayShareScreen,
   muteParticipant,
+  parseSessionSettings,
   recordingProblem,
   removeParticipant,
   setScreenShare,
@@ -57,6 +58,14 @@ describe("room settings and permissions", () => {
     // Your own unchanged settings still beat the defaults.
     const own = { ...defaultSessionSettings, chat: false };
     expect(latestSettings([own])).toBe(own);
+  });
+
+  it("records by default but keeps a host's saved choice", () => {
+    expect(parseSessionSettings(undefined).autoRecord).toBe(true);
+    const off = parseSessionSettings(JSON.stringify({ ...defaultSessionSettings, autoRecord: false, updatedAt: 100 }));
+    expect(off.autoRecord).toBe(false);
+    // A host who turned it off wins over one still on the defaults.
+    expect(latestSettings([off, defaultSessionSettings]).autoRecord).toBe(false);
   });
 
   it("lets someone share once the host allows it mid-session", () => {
