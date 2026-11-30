@@ -388,7 +388,6 @@ function OverviewTab({
 function ProfileCard({ mentor }: { mentor: Mentor }) {
   const user: AdminUser = mentor.user;
 
-  // PENDING-BACKEND: the API has no job title for a mentor.
   const details = [
     { icon: Call02, value: user.phoneNumber || "--" },
     {
@@ -415,7 +414,9 @@ function ProfileCard({ mentor }: { mentor: Mentor }) {
             <p className="truncate text-2xl font-semibold text-text-primary">
               {nameWithDisplayName(mentor.user)}
             </p>
-            <p className="truncate font-work text-sm text-text-secondary">--</p>
+            <p className="truncate font-work text-sm text-text-secondary">
+              {user.description || "--"}
+            </p>
             <MentorBadges mentor={mentor} />
           </div>
         </div>

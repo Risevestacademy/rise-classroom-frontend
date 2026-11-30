@@ -5,7 +5,7 @@ import type {
   CurriculumModule,
   CurriculumRecord,
 } from "@/features/curriculum/types";
-import type { AdminUser } from "@/lib/admin";
+import { adminQueries, type AdminUser } from "@/lib/admin";
 import { api, type Envelope, type Paginated } from "@/lib/api";
 import {
   isMentorshipWith,
@@ -293,6 +293,18 @@ export function useOverallProgress(targets: ProgressTarget[]) {
  * A student's sessions with their mentor. PENDING-BACKEND: who attended isn't
  * recorded, so only the sessions held so far are counted.
  */
+/**
+ * A mentor's job title. The mentor on a student record doesn't carry it, so
+ * it comes from the mentor's own user record.
+ */
+export function useMentorJobTitle(mentor: AdminUser["mentor"]) {
+  const user = useQuery({
+    ...adminQueries.user(mentor?.id ?? ""),
+    enabled: Boolean(mentor),
+  });
+  return user.data?.description || "--";
+}
+
 export function useMentorshipSessions(mentor: AdminUser["mentor"]) {
   const now = useCurrentMinute();
   const list = useQuery({
