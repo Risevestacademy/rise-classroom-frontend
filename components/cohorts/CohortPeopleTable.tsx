@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { Filter, MoreHorizontal, Search01 } from "@/assets/icons";
+import { Filter, MoreHorizontal } from "@/assets/icons";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import {
   PeopleSelectionBar,
@@ -11,6 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pagination } from "@/components/ui/pagination";
+import { SearchField } from "@/components/ui/search-field";
 import { usePageParams } from "@/lib/use-page-params";
 import { PeopleRowsSkeleton } from "@/components/cohorts/CohortSkeletons";
 import {
@@ -113,17 +114,12 @@ export function PeopleTableView<T extends Person & { id: string }>({
       <div className="sticky top-0 z-10 flex flex-col gap-3 bg-white px-4 py-3 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-0">
         <h2 className="text-xl font-semibold text-text-primary">{title}</h2>
         <div className="flex items-center gap-3">
-          <label className="relative flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-neutral-200 px-2.5 text-text-muted sm:w-[281px] sm:flex-none">
-            <Search01 className="size-5 shrink-0" />
-            <span className="sr-only">Search by name or email</span>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => onSearchChange(event.target.value)}
-              placeholder="Search by name or email"
-              className="w-full min-w-0 bg-transparent font-work text-sm text-text-primary outline-none placeholder:text-text-muted"
-            />
-          </label>
+          <SearchField
+            value={search}
+            onValueChange={onSearchChange}
+            placeholder="Search by name or email"
+            className="min-w-0 flex-1 sm:w-[281px] sm:flex-none"
+          />
           <button
             type="button"
             onClick={() => filters.length > 0 && setFilterOpen(true)}

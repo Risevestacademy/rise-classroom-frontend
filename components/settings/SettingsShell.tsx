@@ -5,12 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Laptop, ListChecks, Palette, Shapes } from "lucide-react";
 
-import { Notification02, Search, Settings01 } from "@/assets/icons";
+import { Notification02, Settings01 } from "@/assets/icons";
 import { AdminTopNav } from "@/components/AdminTopNav";
 import {
   SettingsProvider,
   useSettings,
 } from "@/components/settings/SettingsContext";
+import { SearchField } from "@/components/ui/search-field";
 import { SuccessToast } from "@/components/ui/toast";
 import {
   searchSettings,
@@ -122,20 +123,11 @@ function SettingsSearch() {
 
   return (
     <div className="relative w-full max-w-118">
-      <div className="flex h-9 items-center gap-2 rounded-lg border border-border-default px-2.5 text-icon-muted transition-colors focus-within:border-border-focus">
-        <Search className="size-4 shrink-0" />
-        <input
-          type="search"
-          aria-label="Search settings"
-          placeholder="Search settings"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setQuery("");
-          }}
-          className="w-full bg-transparent font-work text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
-        />
-      </div>
+      <SearchField
+        value={query}
+        onValueChange={setQuery}
+        placeholder="Search settings"
+      />
 
       {isSearching && (
         <div className="absolute inset-x-0 top-full z-20 mt-1.5 max-h-80 overflow-y-auto rounded-lg bg-surface-default py-2 font-work shadow-[0_2px_6px_rgb(0_0_0/0.19),0_0_1px_rgb(0_0_0/0.25)]">

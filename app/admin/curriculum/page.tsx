@@ -8,7 +8,6 @@ import { Menu } from "@base-ui/react/menu";
 import { Filter, MoreVertical, Network, Plus } from "lucide-react";
 import { cn } from "cn";
 
-import { Search } from "@/assets/icons";
 import { AdminTopNav } from "@/components/AdminTopNav";
 import { CurriculumFilterDialog } from "@/features/curriculum/components/CurriculumFilterDialog";
 import { CurriculumStats } from "@/features/curriculum/components/CurriculumStats";
@@ -16,6 +15,7 @@ import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { SuccessToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SearchField } from "@/components/ui/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { curriculumApis } from "@/features/curriculum/api";
 import { trackDetails } from "@/features/curriculum/mappers";
@@ -118,16 +118,13 @@ export default function CurriculumPage({
         ) : (
           <div className="mt-6 flex flex-col gap-3">
             <div className="flex flex-col gap-3 rounded-xl bg-white p-4 sm:flex-row sm:justify-end">
-              <div className="flex h-11 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-neutral-400 sm:w-80">
-                <Search />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search curriculum"
-                  className="w-full bg-transparent text-sm text-neutral-800 placeholder:text-neutral-400 focus:outline-none"
-                />
-              </div>
+              <SearchField
+                size="medium"
+                value={search}
+                onValueChange={setSearch}
+                placeholder="Search curriculum"
+                className="sm:w-80"
+              />
               <Button
                 variant="secondary"
                 size="lg"

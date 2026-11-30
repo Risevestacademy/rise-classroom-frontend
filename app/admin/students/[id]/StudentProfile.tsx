@@ -65,6 +65,7 @@ import {
   type AdminUser,
 } from "@/lib/admin";
 import {
+  useMentorJobTitle,
   useMentorshipSessions,
   useStudentDeadlines,
   useStudentProgress,
@@ -390,6 +391,7 @@ function ProfileCard({ student }: { student: AdminUser }) {
 
 function MentorCard({ mentor }: { mentor: AdminUser["mentor"] }) {
   const sessions = useMentorshipSessions(mentor);
+  const jobTitle = useMentorJobTitle(mentor);
   if (!mentor) {
     return (
       <Card className="gap-4">
@@ -422,9 +424,8 @@ function MentorCard({ mentor }: { mentor: AdminUser["mentor"] }) {
             >
               {name}
             </Link>
-            {/* PENDING-BACKEND: the API has no job title for a mentor. */}
             <p className="truncate font-work text-sm text-text-secondary">
-              --
+              {jobTitle}
             </p>
           </div>
         </div>
