@@ -56,6 +56,45 @@ describe("SessionCountdown", () => {
     render(<SessionCountdown endsAt={end} lingering />);
     expect(screen.getByText(/Running over by/)).toHaveTextContent("Running over by 1:12");
   });
+
+  it("shrinks to its ring on a phone, opens on a tap, and opens again for the last minute", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(end + 60_000);
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    render(<SessionCountdown endsAt={end} lingering={false} />);
+    const pill = screen.getByRole("button", { name: "Hide time left" });
+    expect(pill).toHaveAttribute("aria-expanded", "true");
+
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(pill).toHaveAttribute("aria-expanded", "false");
+    expect(pill).toHaveAccessibleName("Show time left");
+
+    act(() => pill.click());
+    expect(pill).toHaveAttribute("aria-expanded", "true");
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(pill).toHaveAttribute("aria-expanded", "false");
+
+    act(() => {
+      vi.setSystemTime(end + 4 * 60_000 + 30_000);
+      vi.advanceTimersByTime(500);
+    });
+    expect(pill).toHaveAttribute("aria-expanded", "true");
+    vi.unstubAllGlobals();
+  });
+
+  it("stays open on a wider screen", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(end + 60_000);
+    render(<SessionCountdown endsAt={end} lingering={false} />);
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByText("Room closes in")).toBeVisible();
+  });
 });
 
 describe("useRoomTabs", () => {
