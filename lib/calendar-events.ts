@@ -59,6 +59,11 @@ export type CalendarItem = {
   canEdit: boolean;
 };
 
+/* Something that happens at a time, as opposed to a task to do. */
+export function isEventItem(item: CalendarItem) {
+  return item.source === "LIVE_SESSION" || item.source === "CALENDAR_EVENT";
+}
+
 export type CalendarItemDetails = CalendarItem & {
   /** Null when the guest list is hidden from this person. */
   participants?: CalendarPerson[] | null;
