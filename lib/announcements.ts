@@ -22,7 +22,9 @@ export type AudienceRole = (typeof audienceRoles)[number]["value"];
 export type AnnouncementAudience =
   | { type: "EVERYONE" }
   | { type: "ROLES"; roles: AudienceRole[] }
-  | { type: "TRACKS"; tracks: { id: string; name: string }[] };
+  | { type: "TRACKS"; tracks: { id: string; name: string }[] }
+  /** A mentor's own students, the only people a mentor can announce to. */
+  | { type: "MENTEES" };
 
 export type AdminAnnouncement = {
   id: string;
@@ -40,6 +42,7 @@ export const categoryLabel = (category: AnnouncementCategory) =>
 /** "Everyone", "Students", "Students, Mentors", "Design track", "Design, Frontend tracks" */
 export function audienceLabel(audience: AnnouncementAudience) {
   if (audience.type === "EVERYONE") return "Everyone";
+  if (audience.type === "MENTEES") return "My students";
   if (audience.type === "ROLES") {
     return audienceRoles
       .filter((role) => audience.roles.includes(role.value))
@@ -108,6 +111,11 @@ export function inDateRange(iso: string, range: DateRange, now = Date.now()) {
 export const useSampleAdminAnnouncements =
   process.env.NODE_ENV === "development";
 
-export function initialAdminAnnouncements(): AdminAnnouncement[] {
-  return useSampleAdminAnnouncements ? adminSampleAnnouncements() : [];
+/** With a fixed audience, the samples are all sent to it. */
+export function initialAnnouncements(
+  audience?: AnnouncementAudience,
+): AdminAnnouncement[] {
+  if (!useSampleAdminAnnouncements) return [];
+  const samples = adminSampleAnnouncements();
+  return audience ? samples.map((item) => ({ ...item, audience })) : samples;
 }

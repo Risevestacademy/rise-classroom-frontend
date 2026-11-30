@@ -6,8 +6,10 @@ import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 
 import { ArrowRight01, Calendar, Notification02, Search } from "@/assets/icons";
+import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { useSidebarNav } from "@/components/SidebarNavContext";
+import { useAdminNotifications } from "@/lib/admin-notifications";
 
 /** A plain label, or a label that links to its page. */
 export type Crumb = string | { label: string; href: string };
@@ -17,10 +19,7 @@ export function AppTopNav({
   breadcrumb,
   filters,
   showCalendar = true,
-  unreadCount = 0,
-  notificationsOpen,
-  onNotificationsClick,
-  children,
+  notifications = true,
 }: {
   /** The area's root, e.g. `/admin`. */
   basePath: string;
@@ -29,10 +28,8 @@ export function AppTopNav({
   filters?: React.ReactNode;
   /* Links to `${basePath}/calendar`, so turn it off for an area without one. */
   showCalendar?: boolean;
-  unreadCount?: number;
-  notificationsOpen?: boolean;
-  onNotificationsClick?: () => void;
-  children?: React.ReactNode;
+  /* Off for an area without a notifications page; the bell stays but does nothing. */
+  notifications?: boolean;
 }) {
   const { setOpen } = useSidebarNav();
   const pathname = usePathname();
@@ -103,34 +100,62 @@ export function AppTopNav({
           </Link>
         )}
 
-        <button
-          type="button"
-          aria-label={
-            unreadCount > 0
-              ? `Notifications, ${unreadCount} new`
-              : "Notifications"
-          }
-          aria-expanded={notificationsOpen}
-          onClick={onNotificationsClick}
-          className="flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg bg-surface-subtle px-2.5 text-icon-primary hover:bg-neutral-200"
-        >
-          <span className="relative">
-            <Notification02 className="size-5" />
-            {unreadCount > 0 && (
-              <span className="absolute -top-0.5 right-0 size-2 rounded-full bg-text-error ring-2 ring-neutral-100" />
-            )}
-          </span>
-          {unreadCount > 0 && (
-            <span className="hidden text-sm font-medium text-text-error sm:inline">
-              {unreadCount} New
-            </span>
-          )}
-        </button>
+        {notifications ? (
+          <NotificationsBell basePath={basePath} />
+        ) : (
+          <BellButton unreadCount={0} />
+        )}
 
         <ProfileMenu basePath={basePath} />
       </div>
-
-      {children}
     </header>
+  );
+}
+
+function NotificationsBell({ basePath }: { basePath: string }) {
+  const [open, setOpen] = React.useState(false);
+  const { unreadCount } = useAdminNotifications();
+
+  return (
+    <>
+      <BellButton unreadCount={unreadCount} open={open} onClick={() => setOpen(true)} />
+      <NotificationsPanel basePath={basePath} open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+function BellButton({
+  unreadCount,
+  open,
+  onClick,
+}: {
+  unreadCount: number;
+  open?: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={
+        unreadCount > 0
+          ? `Notifications, ${unreadCount} new`
+          : "Notifications"
+      }
+      aria-expanded={open}
+      onClick={onClick}
+      className="flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg bg-surface-subtle px-2.5 text-icon-primary hover:bg-neutral-200"
+    >
+      <span className="relative">
+        <Notification02 className="size-5" />
+        {unreadCount > 0 && (
+          <span className="absolute -top-0.5 right-0 size-2 rounded-full bg-text-error ring-2 ring-neutral-100" />
+        )}
+      </span>
+      {unreadCount > 0 && (
+        <span className="hidden text-sm font-medium text-text-error sm:inline">
+          {unreadCount} New
+        </span>
+      )}
+    </button>
   );
 }

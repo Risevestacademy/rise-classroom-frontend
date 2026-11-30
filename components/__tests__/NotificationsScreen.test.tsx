@@ -12,8 +12,17 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
-const { AdminNotificationsScreen } = await import(
-  "@/components/notifications/AdminNotificationsScreen"
+const { NotificationsScreen } = await import(
+  "@/components/notifications/NotificationsScreen"
+);
+
+const adminScreen = (
+  <NotificationsScreen
+    basePath="/admin"
+    description="Activity and updates across your academy"
+    emptyDescription="Updates across your academy will show up here."
+    settingsHref="/admin/settings/notifications"
+  />
 );
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -85,10 +94,10 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/admin/notifications");
 });
 
-describe("AdminNotificationsScreen", () => {
+describe("NotificationsScreen", () => {
   it("lists notifications with the counts on each tab", async () => {
     routes();
-    renderWithClient(<AdminNotificationsScreen />);
+    renderWithClient(adminScreen);
 
     expect(await screen.findByText("Join a live session now")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "All (3)" })).toBeInTheDocument();
@@ -99,7 +108,7 @@ describe("AdminNotificationsScreen", () => {
   it("offers to join a session that's live, and reads the notification", async () => {
     const api = routes();
     window.history.replaceState(null, "", "/admin/notifications?id=n1");
-    renderWithClient(<AdminNotificationsScreen />);
+    renderWithClient(adminScreen);
 
     const details = await screen.findByRole("region", { name: "Notification details" });
     const join = await within(details).findByRole("link", { name: "Join session" });
@@ -111,7 +120,7 @@ describe("AdminNotificationsScreen", () => {
   it("has no button for a cancelled session", async () => {
     routes();
     window.history.replaceState(null, "", "/admin/notifications?id=n2");
-    renderWithClient(<AdminNotificationsScreen />);
+    renderWithClient(adminScreen);
 
     const details = await screen.findByRole("region", { name: "Notification details" });
     expect(await within(details).findByText("Cancelled")).toBeInTheDocument();
@@ -120,7 +129,7 @@ describe("AdminNotificationsScreen", () => {
 
   it("opens a notification from the list", async () => {
     routes();
-    renderWithClient(<AdminNotificationsScreen />);
+    renderWithClient(adminScreen);
 
     await userEvent.click(await screen.findByText("Mentor assigned"));
 
@@ -129,7 +138,7 @@ describe("AdminNotificationsScreen", () => {
 
   it("filters by type", async () => {
     routes();
-    renderWithClient(<AdminNotificationsScreen />);
+    renderWithClient(adminScreen);
     await screen.findByText("Mentor assigned");
 
     await userEvent.click(screen.getByRole("button", { name: "Filter notifications" }));
@@ -141,7 +150,7 @@ describe("AdminNotificationsScreen", () => {
 
   it("marks the selected notifications as read", async () => {
     const api = routes();
-    renderWithClient(<AdminNotificationsScreen />);
+    renderWithClient(adminScreen);
     await screen.findByText("Mentor assigned");
 
     await userEvent.click(screen.getByRole("checkbox", { name: "Select all notifications" }));
@@ -156,7 +165,7 @@ describe("AdminNotificationsScreen", () => {
   it("deletes a notification after confirming", async () => {
     const api = routes({ "DELETE /notifications/n3": { success: true } });
     window.history.replaceState(null, "", "/admin/notifications?id=n3");
-    renderWithClient(<AdminNotificationsScreen />);
+    renderWithClient(adminScreen);
 
     await userEvent.click(await screen.findByRole("button", { name: "Delete notification" }));
     await userEvent.click(await screen.findByRole("button", { name: "Yes, Delete!" }));
@@ -168,8 +177,32 @@ describe("AdminNotificationsScreen", () => {
 
   it("explains when notifications can't load", async () => {
     mockApi({ "GET /notifications": reply(500) });
-    renderWithClient(<AdminNotificationsScreen />);
+    renderWithClient(adminScreen);
 
     expect(await screen.findByText("Couldn't load notifications")).toBeInTheDocument();
+  });
+});
+
+describe("NotificationsScreen for mentors", () => {
+  const mentorScreen = (
+    <NotificationsScreen
+      basePath="/mentor"
+      description="Activity and updates about your students"
+      emptyDescription="Updates about your students will show up here."
+    />
+  );
+
+  it("links live sessions to the mentor area and has no settings link", async () => {
+    routes();
+    window.history.replaceState(null, "", "/mentor/notifications?id=n1");
+    renderWithClient(mentorScreen);
+
+    const details = await screen.findByRole("region", { name: "Notification details" });
+    const join = await within(details).findByRole("link", { name: "Join session" });
+    expect(join).toHaveAttribute("href", "/mentor/live/s1");
+
+    await userEvent.click(within(details).getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Mark all as read" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Notification settings" })).not.toBeInTheDocument();
   });
 });

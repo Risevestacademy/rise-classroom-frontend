@@ -16,7 +16,10 @@ export default function AdminAnnouncementsPage() {
         ]}
       />
       <Suspense>
-        <AnnouncementsScreen />
+        <AnnouncementsScreen
+          description="Share updates with your academy and review what has been sent."
+          emptyDescription="Announcements you publish to your academy will show here."
+        />
       </Suspense>
     </>
   );

@@ -24,11 +24,12 @@ import {
   categoryLabel,
   dateRanges,
   inDateRange,
-  initialAdminAnnouncements,
+  initialAnnouncements,
   matchesAudience,
   publishedLabel,
   useSampleAdminAnnouncements,
   type AdminAnnouncement,
+  type AnnouncementAudience,
   type AnnouncementCategory,
   type AudienceFilter,
   type DateRange,
@@ -55,15 +56,27 @@ const tabs = [
 
 const chevron = <ArrowDown01 className="size-4" />;
 
-/** The admin Announcements page: categories, the list and its filters. */
-export function AnnouncementsScreen() {
+/** The Announcements page: categories, the list and its filters. */
+export function AnnouncementsScreen({
+  description,
+  emptyDescription,
+  fixedAudience,
+}: {
+  description: string;
+  emptyDescription: string;
+  /** Who every announcement goes to, when the sender can't choose. */
+  fixedAudience?: AnnouncementAudience;
+}) {
   const [tab, setTab] = useTabParam(tabs);
-  const [announcements, setAnnouncements] = React.useState(
-    initialAdminAnnouncements,
+  const [announcements, setAnnouncements] = React.useState(() =>
+    initialAnnouncements(fixedAudience),
   );
   const [audience, setAudience] = React.useState<AudienceFilter>("all");
   const [range, setRange] = React.useState<DateRange>("all");
-  const tracksQuery = useQuery(adminQueries.tracks("ACTIVE"));
+  const tracksQuery = useQuery({
+    ...adminQueries.tracks("ACTIVE"),
+    enabled: !fixedAudience,
+  });
 
   const category = tabs.find((item) => item.value === tab);
   const visible = announcements.filter(
@@ -91,11 +104,10 @@ export function AnnouncementsScreen() {
           <h1 className="text-2xl font-semibold text-text-primary">
             Announcements
           </h1>
-          <p className="mt-1 text-sm text-text-secondary">
-            Share updates with your academy and review what has been sent.
-          </p>
+          <p className="mt-1 text-sm text-text-secondary">{description}</p>
         </div>
         <CreateAnnouncementDialog
+          fixedAudience={fixedAudience}
           onPublish={(announcement) => {
             if (useSampleAdminAnnouncements) {
               setAnnouncements((list) => [announcement, ...list]);
@@ -132,16 +144,18 @@ export function AnnouncementsScreen() {
         >
           <h2 className="text-xl font-semibold text-text-primary">Filters</h2>
           <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-1">
-            <FilterField label="Audience" id="announcement-audience-filter">
-              <SelectInput
-                id="announcement-audience-filter"
-                value={audience}
-                onChange={setAudience}
-                options={audienceOptions}
-                className="h-9 px-2.5"
-                chevron={chevron}
-              />
-            </FilterField>
+            {!fixedAudience && (
+              <FilterField label="Audience" id="announcement-audience-filter">
+                <SelectInput
+                  id="announcement-audience-filter"
+                  value={audience}
+                  onChange={setAudience}
+                  options={audienceOptions}
+                  className="h-9 px-2.5"
+                  chevron={chevron}
+                />
+              </FilterField>
+            )}
             <FilterField label="Date range" id="announcement-date-filter">
               <SelectInput
                 id="announcement-date-filter"
@@ -177,8 +191,10 @@ export function AnnouncementsScreen() {
                 }
                 description={
                   filtered
-                    ? "Try another category, audience or date range."
-                    : "Announcements you publish to your academy will show here."
+                    ? fixedAudience
+                      ? "Try another category or date range."
+                      : "Try another category, audience or date range."
+                    : emptyDescription
                 }
               />
             </div>
