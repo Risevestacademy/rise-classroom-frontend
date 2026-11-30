@@ -12,6 +12,10 @@ import { useSidebarNav } from "@/components/SidebarNavContext";
 /** A plain label, or a label that links to its page. */
 export type Crumb = string | { label: string; href: string };
 
+/* Areas whose profile is their settings page, so the profile menu's Profile
+   item opens it and there's no separate Settings item. */
+const profileOnSettings = new Set(["/mentor"]);
+
 export function AppTopNav({
   basePath,
   breadcrumb,
@@ -127,7 +131,15 @@ export function AppTopNav({
           )}
         </button>
 
-        <ProfileMenu basePath={basePath} />
+        {profileOnSettings.has(basePath) ? (
+          <ProfileMenu
+            basePath={basePath}
+            profileHref={`${basePath}/settings`}
+            showSettings={false}
+          />
+        ) : (
+          <ProfileMenu basePath={basePath} />
+        )}
       </div>
 
       {children}
