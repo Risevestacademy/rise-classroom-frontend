@@ -1,7 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { Add01, ArrowDown01 } from "@/assets/icons";
 import { useCalendarArea } from "@/components/calendar/CalendarArea";
@@ -23,9 +27,10 @@ import {
 import { blankDraft } from "@/components/calendar/EventFormDialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { MultiSelectInput, SelectInput } from "@/components/ui/select";
+import { SelectInput } from "@/components/ui/select";
 import { SuccessToast } from "@/components/ui/toast";
 import { adminQueries } from "@/lib/admin";
+import { instructorQueries } from "@/lib/instructor";
 import {
   addDays,
   fromDateKey,
@@ -134,16 +139,19 @@ export function LiveSessionForm({
   hasEvents,
   onCreated,
   onKind,
+  audience = "admin",
 }: {
   initial: LiveSessionBasics;
   hasEvents: (date: Date) => boolean;
   onCreated: (title: string) => void;
   /** Shows the type switch; picking Event or Task goes back to the event form. */
   onKind?: (kind: "event" | "task", basics: LiveSessionBasics) => void;
+  audience?: "admin" | "instructor";
 }) {
   const queryClient = useQueryClient();
   const asMentor = useCalendarArea() === "mentor";
   const me = useQuery({ ...sessionQuery(), enabled: asMentor }).data?.user;
+  const isInstructor = audience === "instructor";
   const [draft, setDraft] = React.useState<Draft>({
     title: initial.title,
     date: initial.date,
@@ -153,6 +161,7 @@ export function LiveSessionForm({
     repeat: initial.repeat,
     description: initial.description,
     guests: initial.guests,
+    // Instructors only ever schedule track meetings.
     type: asMentor ? "MENTORSHIP_PAIR" : "TRACK_MEETING",
     cohortId: "",
     trackIds: [],
@@ -166,25 +175,49 @@ export function LiveSessionForm({
   const needs = sessionTypes[draft.type].needs;
   const mentored = needs.includes("mentorId");
 
+  // An instructor can only pick cohorts and tracks they're assigned to.
+  const instructorAssignments = useQuery({
+    ...instructorQueries.myTracks(),
+    enabled: isInstructor,
+  });
+  const assignedTracks = instructorAssignments.data ?? [];
+  const instructorCohortOptions = isInstructor
+    ? Array.from(
+        new Map(
+          assignedTracks.map((assignment) => [
+            assignment.cohortId,
+            {
+              value: assignment.cohortId,
+              label: assignment.cohort?.name ?? assignment.cohortId,
+            },
+          ]),
+        ).values(),
+      )
+    : [];
+
   // The admin lists are closed to mentors, who pick from their own mentees.
   const cohorts = useQuery({
     ...adminQueries.cohorts(),
-    enabled: !asMentor && needs.includes("cohortId"),
+    enabled: !isInstructor && !asMentor && needs.includes("cohortId"),
   });
   const tracks = useQuery({
     ...adminQueries.tracks("ACTIVE"),
-    enabled: !asMentor && needs.includes("trackIds"),
+    enabled: !asMentor && !isInstructor && needs.includes("trackIds"),
   });
   // A mentorship group is for one cohort, so only its mentors are offered.
   const groupCohort =
     draft.type === "MENTORSHIP_GROUP" ? draft.cohortId || undefined : undefined;
   const mentors = useQuery({
     ...mentorQueries.list(groupCohort),
-    enabled: !asMentor && mentored,
+    enabled: !asMentor && !isInstructor && mentored,
   });
   const mentees = useQuery({
     ...mentorQueries.mentees(draft.mentorId),
-    enabled: !asMentor && needs.includes("mentee") && draft.mentorId !== "",
+    enabled:
+      !asMentor &&
+      !isInstructor &&
+      needs.includes("mentee") &&
+      draft.mentorId !== "",
   });
   const myMentees = useQuery({ ...myMenteesQuery(), enabled: asMentor });
   const instructors = useQuery({
@@ -195,9 +228,8 @@ export function LiveSessionForm({
       trackId: draft.trackIds.length === 1 ? draft.trackIds[0] : undefined,
       limit: 100,
     }),
-    enabled: !asMentor && !mentored,
+    enabled: !asMentor && !isInstructor && !mentored,
   });
-
   const menteeQuery = asMentor ? myMentees : mentees;
   const menteeOptions = asMentor
     ? (myMentees.data ?? []).map((m) => ({
@@ -210,30 +242,53 @@ export function LiveSessionForm({
         studentProfileId: m.studentProfileId,
         name: m.user.name || m.user.email,
       }));
-  const cohortOptions = asMentor
-    ? [
-        ...new Map(
-          (myMentees.data ?? []).map((m) => [
-            m.student.cohort.id,
-            { value: m.student.cohort.id, label: m.student.cohort.name },
-          ]),
-        ).values(),
-      ]
-    : (cohorts.data ?? []).map((cohort) => ({
-        value: cohort.id,
-        label: cohort.name,
-      }));
+  const cohortOptions = isInstructor
+    ? instructorCohortOptions
+    : asMentor
+      ? [
+          ...new Map(
+            (myMentees.data ?? []).map((m) => [
+              m.student.cohort.id,
+              { value: m.student.cohort.id, label: m.student.cohort.name },
+            ]),
+          ).values(),
+        ]
+      : (cohorts.data ?? []).map((cohort) => ({
+          value: cohort.id,
+          label: cohort.name,
+        }));
 
-  // A mentor always schedules their own sessions, and one whose students are
-  // all in one cohort doesn't need to pick it.
+  // A mentor always schedules their own sessions. A mentor whose students are
+  // all in one cohort, or an instructor assigned to just one, doesn't need to
+  // pick it.
   const mentorId = asMentor ? (me?.id ?? "") : draft.mentorId;
   const cohortId =
     draft.cohortId ||
-    (asMentor && cohortOptions.length === 1 ? cohortOptions[0].value : "");
+    ((asMentor || isInstructor) && cohortOptions.length === 1
+      ? cohortOptions[0].value
+      : "");
   const mentee = menteeOptions.find(
     (m) => m.mentorshipId === draft.mentorshipId,
   );
   const mentor = mentors.data?.find((m) => m.id === draft.mentorId);
+
+  // The instructor's tracks in the chosen cohort. Uses the derived cohortId so
+  // a single-cohort instructor sees their tracks straight away.
+  const tracksForCohort = isInstructor
+    ? assignedTracks.filter((assignment) => assignment.cohortId === cohortId)
+    : [];
+  const instructorTrackOptions = tracksForCohort.map((assignment) => ({
+    value: assignment.trackId,
+    label: assignment.track?.name ?? assignment.trackId,
+  }));
+
+  // An instructor with one track in the cohort doesn't need to pick it.
+  const trackIds =
+    draft.trackIds.length > 0
+      ? draft.trackIds
+      : isInstructor && instructorTrackOptions.length === 1
+        ? [instructorTrackOptions[0].value]
+        : [];
 
   const start = fromDateKey(draft.date);
   const end = fromDateKey(draft.endDate);
@@ -260,22 +315,33 @@ export function LiveSessionForm({
         : draft.repeat && duration > 1440
           ? "A repeating session can't run longer than a day."
           : null;
-  const audienceMissing =
-    (needs.includes("cohortId") && !cohortId) ||
-    (needs.includes("trackIds") && draft.trackIds.length === 0) ||
-    (needs.includes("mentorId") && !mentorId) ||
-    (needs.includes("mentee") && !mentee) ||
-    (needs.includes("invitees") && draft.guests.length === 0);
+
+  // Every picked track has to be one the instructor is assigned to in this
+  // cohort.
+  const instructorAssignmentMissing =
+    isInstructor &&
+    (!cohortId ||
+      trackIds.length === 0 ||
+      !trackIds.every((id) =>
+        tracksForCohort.some((assignment) => assignment.trackId === id),
+      ));
+  const audienceMissing = isInstructor
+    ? instructorAssignmentMissing
+    : (needs.includes("cohortId") && !cohortId) ||
+      (needs.includes("trackIds") && trackIds.length === 0) ||
+      (needs.includes("invitees") && draft.guests.length === 0);
   const canSubmit =
     draft.title.trim().length > 0 && !timeProblem && !audienceMissing;
 
   const create = useMutation({
     mutationFn: () => {
-      const hostId = mentored
-        ? mentorId
-        : draft.hostId === ME
-          ? undefined
-          : draft.hostId;
+      const hostId = isInstructor
+        ? undefined
+        : mentored
+          ? mentorId
+          : draft.hostId === ME
+            ? undefined
+            : draft.hostId;
       const input: Omit<CreateLiveSessionInput, "scheduledEndAt"> = {
         type: draft.type,
         title: draft.title.trim(),
@@ -286,14 +352,13 @@ export function LiveSessionForm({
         // The API turns away fields that don't belong to the type.
         ...(needs.includes("cohortId") && { cohortId }),
         ...(needs.includes("trackIds") &&
-          (draft.trackIds.length === 1
-            ? { trackId: draft.trackIds[0] }
-            : { trackIds: draft.trackIds })),
-        ...(needs.includes("mentorId") && { mentorId }),
-        ...(mentee && {
-          mentorshipId: mentee.mentorshipId,
-          studentProfileId: mentee.studentProfileId,
-        }),
+          (trackIds.length === 1 ? { trackId: trackIds[0] } : { trackIds })),
+        ...(needs.includes("mentorId") && !isInstructor && { mentorId }),
+        ...(mentee &&
+          !isInstructor && {
+            mentorshipId: mentee.mentorshipId,
+            studentProfileId: mentee.studentProfileId,
+          }),
       };
       const inviteeIds = needs.includes("invitees")
         ? draft.guests.map((guest) => guest.id)
@@ -359,6 +424,16 @@ export function LiveSessionForm({
       label: user.name || user.email,
     })),
   ];
+
+  const cohortLoading = isInstructor
+    ? instructorAssignments.isPending
+    : asMentor
+      ? myMentees.isPending
+      : cohorts.isPending;
+  const noAssignments =
+    isInstructor &&
+    instructorAssignments.isSuccess &&
+    assignedTracks.length === 0;
 
   return (
     <form
@@ -430,18 +505,34 @@ export function LiveSessionForm({
 
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <label htmlFor="live-type" className={labelClass}>
-              Who it&rsquo;s for
-            </label>
-            <SelectInput
-              id="live-type"
-              value={draft.type}
-              onChange={(type) => set("type", type)}
-              options={typeOptions(asMentor ? mentorTypes : allTypes)}
-              chevron={<ArrowDown01 className="size-5" />}
-              chevronClassName="text-text-primary"
-              className={selectClass}
-            />
+            {isInstructor ? (
+              <>
+                <span id="live-type-label" className={labelClass}>
+                  Who it&rsquo;s for
+                </span>
+                <p
+                  aria-labelledby="live-type-label"
+                  className="flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 font-work text-sm text-text-primary"
+                >
+                  {sessionTypes.TRACK_MEETING.label}
+                </p>
+              </>
+            ) : (
+              <>
+                <label htmlFor="live-type" className={labelClass}>
+                  Who it&rsquo;s for
+                </label>
+                <SelectInput
+                  id="live-type"
+                  value={draft.type}
+                  onChange={(type) => set("type", type)}
+                  options={typeOptions(asMentor ? mentorTypes : allTypes)}
+                  chevron={<ArrowDown01 className="size-5" />}
+                  chevronClassName="text-text-primary"
+                  className={selectClass}
+                />
+              </>
+            )}
             <p className="font-work text-xs text-text-secondary">
               {sessionTypes[draft.type].hint}
             </p>
@@ -452,46 +543,48 @@ export function LiveSessionForm({
               id="live-cohort"
               label="Cohort"
               value={cohortId}
-              onChange={(cohortId) =>
+              onChange={(nextCohortId) =>
+                // Tracks belong to a cohort, so changing it clears them.
                 setDraft((d) => ({
                   ...d,
-                  cohortId,
+                  cohortId: nextCohortId,
+                  trackIds: [],
                   hostId: ME,
-                  ...(d.type === "MENTORSHIP_GROUP" && { mentorId: "" }),
                 }))
               }
-              loading={asMentor ? myMentees.isPending : cohorts.isPending}
+              loading={cohortLoading}
+              empty={noAssignments ? "You have no assigned tracks yet" : undefined}
               options={cohortOptions}
             />
           )}
 
           {needs.includes("trackIds") && (
-            <div className="flex flex-col gap-1">
-              <label htmlFor="live-track" className={labelClass}>
-                Tracks <span className="text-text-error">*</span>
-              </label>
-              <MultiSelectInput
-                id="live-track"
-                value={draft.trackIds}
-                onChange={(trackIds) =>
-                  setDraft((d) => ({
-                    ...d,
-                    trackIds: trackIds === "all" ? [] : trackIds,
-                    hostId: ME,
-                  }))
-                }
-                disabled={tracks.isPending}
-                placeholder={tracks.isPending ? "Loading…" : "Select tracks"}
-                options={(tracks.data ?? []).map((track) => ({
-                  value: track.id,
-                  label: track.name,
-                }))}
-                chevron={<ArrowDown01 className="size-5" />}
-                chevronClassName="text-text-primary"
-                className={selectClass}
-                popupClassName="max-h-60"
-              />
-            </div>
+            <Picker
+              id="live-track"
+              label="Track"
+              value={trackIds[0] ?? ""}
+              onChange={(trackId) =>
+                setDraft((d) => ({ ...d, trackIds: [trackId], hostId: ME }))
+              }
+              disabled={isInstructor && !cohortId}
+              placeholder={
+                isInstructor && !cohortId ? "Pick a cohort first" : undefined
+              }
+              loading={
+                isInstructor
+                  ? instructorAssignments.isPending
+                  : tracks.isPending
+              }
+              empty={noAssignments ? "You have no assigned tracks yet" : undefined}
+              options={
+                isInstructor
+                  ? instructorTrackOptions
+                  : (tracks.data ?? []).map((track) => ({
+                      value: track.id,
+                      label: track.name,
+                    }))
+              }
+            />
           )}
 
           {needs.includes("mentorId") && !asMentor && (
@@ -544,29 +637,43 @@ export function LiveSessionForm({
             </div>
           )}
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="live-host" className={labelClass}>
-              Host
-            </label>
-            {mentored ? (
-              <p className="flex h-9 items-center rounded-lg bg-neutral-100 px-3 font-work text-sm text-text-secondary">
-                {asMentor ? "You" : mentor ? mentor.name : "The mentor hosts it"}
-              </p>
-            ) : (
-              <SelectInput
-                id="live-host"
-                value={draft.hostId}
-                onChange={(hostId) => set("hostId", hostId)}
-                options={hostOptions}
-                chevron={<ArrowDown01 className="size-5" />}
-                chevronClassName="text-text-primary"
-                className={selectClass}
-                popupClassName="max-h-60"
-              />
-            )}
-          </div>
+          {isInstructor ? (
+            <Fixed label="Host" value="You" />
+          ) : (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="live-host" className={labelClass}>
+                Host
+              </label>
+              {mentored ? (
+                <p className="flex h-9 items-center rounded-lg bg-neutral-100 px-3 font-work text-sm text-text-secondary">
+                  {asMentor
+                    ? "You"
+                    : mentor
+                      ? mentor.name
+                      : "The mentor hosts it"}
+                </p>
+              ) : (
+                <SelectInput
+                  id="live-host"
+                  value={draft.hostId}
+                  onChange={(hostId) => set("hostId", hostId)}
+                  options={hostOptions}
+                  chevron={<ArrowDown01 className="size-5" />}
+                  chevronClassName="text-text-primary"
+                  className={selectClass}
+                  popupClassName="max-h-60"
+                />
+              )}
+            </div>
+          )}
         </div>
       </div>
+
+      {isInstructor && instructorAssignments.isError && (
+        <p role="alert" className="mt-4 font-work text-sm text-text-error">
+          We couldn&apos;t load the options for this session. Please try again.
+        </p>
+      )}
 
       {create.isError && (
         <p role="alert" className="mt-4 font-work text-sm text-text-error">
@@ -636,11 +743,13 @@ export function LiveSessionFormDialog({
   onOpenChange,
   initial,
   onCreated,
+  audience = "admin",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initial: LiveSessionBasics;
   onCreated: (title: string) => void;
+  audience?: "admin" | "instructor";
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -656,6 +765,7 @@ export function LiveSessionFormDialog({
               onCreated(title);
               onOpenChange(false);
             }}
+            audience={audience}
           />
         )}
       </DialogContent>
@@ -664,7 +774,11 @@ export function LiveSessionFormDialog({
 }
 
 /** The Live sessions page's "Schedule live session" button and its dialog. */
-export function ScheduleLiveSessionButton() {
+export function ScheduleLiveSessionButton({
+  audience = "admin",
+}: {
+  audience?: "admin" | "instructor";
+}) {
   const [open, setOpen] = React.useState(false);
   const [initial, setInitial] = React.useState<LiveSessionBasics | null>(null);
   const [scheduled, setScheduled] = React.useState<string | null>(null);
@@ -689,6 +803,7 @@ export function ScheduleLiveSessionButton() {
           onOpenChange={setOpen}
           initial={initial}
           onCreated={setScheduled}
+          audience={audience}
         />
       )}
       {scheduled && (
@@ -914,7 +1029,11 @@ function EditLiveSessionForm({
               ) : invitees.isError ? (
                 <p className="font-work text-sm text-text-error">
                   We couldn&rsquo;t load the guests.{" "}
-                  <button type="button" onClick={() => invitees.refetch()} className="cursor-pointer underline">
+                  <button
+                    type="button"
+                    onClick={() => invitees.refetch()}
+                    className="cursor-pointer underline"
+                  >
                     Try again
                   </button>
                 </p>
