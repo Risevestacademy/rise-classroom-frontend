@@ -10,6 +10,7 @@ import {
   Attachment,
   Image01,
   Rows,
+  UserMultiple,
   Video,
 } from "@/assets/icons";
 import { AudiencePicker } from "@/components/announcements/AudiencePicker";
@@ -27,6 +28,7 @@ import { SelectInput } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   announcementCategories,
+  audienceLabel,
   type AdminAnnouncement,
   type AnnouncementAudience,
   type AnnouncementCategory,
@@ -50,8 +52,11 @@ const categoryOptions = announcementCategories.map(({ value, label }) => ({
 
 /** The New announcement button and the form it opens. */
 export function CreateAnnouncementDialog({
+  fixedAudience,
   onPublish,
 }: {
+  /** Replaces the Audience picker with this, when the sender can't choose. */
+  fixedAudience?: AnnouncementAudience;
   onPublish: (announcement: AdminAnnouncement) => void;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -66,6 +71,7 @@ export function CreateAnnouncementDialog({
       <DialogContent className="w-151 p-6 sm:p-6">
         {open && (
           <AnnouncementForm
+            fixedAudience={fixedAudience}
             onCancel={() => setOpen(false)}
             onPublish={(announcement) => {
               onPublish(announcement);
@@ -79,16 +85,20 @@ export function CreateAnnouncementDialog({
 }
 
 function AnnouncementForm({
+  fixedAudience,
   onCancel,
   onPublish,
 }: {
+  fixedAudience?: AnnouncementAudience;
   onCancel: () => void;
   onPublish: (announcement: AdminAnnouncement) => void;
 }) {
   const [title, setTitle] = React.useState("");
   const [content, setContent] = React.useState("");
   const [category, setCategory] = React.useState<AnnouncementCategory | "">("");
-  const [audience, setAudience] = React.useState<AnnouncementAudience | null>(null);
+  const [audience, setAudience] = React.useState<AnnouncementAudience | null>(
+    fixedAudience ?? null,
+  );
   const [files, setFiles] = React.useState<File[]>([]);
 
   const canPublish = Boolean(title.trim() && content.trim() && category);
@@ -155,14 +165,26 @@ function AnnouncementForm({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor="announcement-audience" className={labelClass}>
-            Audience
-          </label>
-          <AudiencePicker
-            id="announcement-audience"
-            value={audience}
-            onChange={setAudience}
-          />
+          {fixedAudience ? (
+            <>
+              <span className={labelClass}>Audience</span>
+              <p className="flex h-9 items-center gap-2.5 rounded-lg border border-border-default bg-surface-subtle px-2.5 text-sm text-text-primary">
+                <UserMultiple className="size-4 shrink-0" />
+                {audienceLabel(fixedAudience)}
+              </p>
+            </>
+          ) : (
+            <>
+              <label htmlFor="announcement-audience" className={labelClass}>
+                Audience
+              </label>
+              <AudiencePicker
+                id="announcement-audience"
+                value={audience}
+                onChange={setAudience}
+              />
+            </>
+          )}
         </div>
       </div>
 

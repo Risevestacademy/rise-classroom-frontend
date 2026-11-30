@@ -82,7 +82,20 @@ function BellDot({ className }: { className?: string }) {
   );
 }
 
-export function AdminNotificationsScreen() {
+/** The full Notifications page: the list on the left and the open notification beside it. */
+export function NotificationsScreen({
+  basePath,
+  description,
+  emptyDescription,
+  settingsHref,
+}: {
+  /** The area's root, e.g. `/admin`, for links to live sessions. */
+  basePath: string;
+  description: string;
+  emptyDescription: string;
+  /** Left out where the area has no notification settings. */
+  settingsHref?: string;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -150,7 +163,7 @@ export function AdminNotificationsScreen() {
     <main className="flex min-w-0 flex-1 flex-col px-4 pt-6 pb-6 sm:px-6 lg:px-8">
       <div className={cn(selected && "max-lg:hidden")}>
         <h1 className="text-2xl font-semibold text-text-primary">Notifications</h1>
-        <p className="mt-1 text-sm text-text-secondary">Activity and updates across your academy</p>
+        <p className="mt-1 text-sm text-text-secondary">{description}</p>
       </div>
 
       <div className="mt-8 flex min-h-0 flex-1 gap-4 lg:h-[calc(100vh-177px)] lg:min-h-[560px] lg:flex-none">
@@ -245,6 +258,7 @@ export function AdminNotificationsScreen() {
             ) : visible.length === 0 ? (
               <EmptyList
                 tab={tab}
+                description={emptyDescription}
                 filtered={category !== null}
                 onReset={() => {
                   setTab("all");
@@ -301,6 +315,8 @@ export function AdminNotificationsScreen() {
             <NotificationDetail
               key={selected.id}
               notification={selected}
+              basePath={basePath}
+              settingsHref={settingsHref}
               onBack={() => select(null)}
               onDelete={() => setConfirming([selected.id])}
               onMarkAllRead={() => markRead()}
@@ -394,12 +410,16 @@ function NotificationListRow({
 
 function NotificationDetail({
   notification,
+  basePath,
+  settingsHref,
   onBack,
   onDelete,
   onMarkAllRead,
   canMarkAllRead,
 }: {
   notification: AdminNotification;
+  basePath: string;
+  settingsHref?: string;
   onBack: () => void;
   onDelete: () => void;
   onMarkAllRead: () => void;
@@ -451,9 +471,11 @@ function NotificationDetail({
                 <DropdownMenuItem disabled={!canMarkAllRead} onClick={onMarkAllRead} className={menuItem}>
                   Mark all as read
                 </DropdownMenuItem>
-                <DropdownMenuItem className={menuItem} render={<Link href="/admin/settings/notifications" />}>
-                  Notification settings
-                </DropdownMenuItem>
+                {settingsHref && (
+                  <DropdownMenuItem className={menuItem} render={<Link href={settingsHref} />}>
+                    Notification settings
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -465,7 +487,7 @@ function NotificationDetail({
           <p className="text-lg font-semibold text-text-primary">{notificationText(notification.body)}</p>
           {sessionId && <LiveSessionSummary sessionId={sessionId} />}
         </div>
-        {sessionId && <LiveSessionButton sessionId={sessionId} />}
+        {sessionId && <LiveSessionButton sessionId={sessionId} basePath={basePath} />}
       </div>
     </article>
   );
@@ -520,9 +542,9 @@ function LiveSessionSummary({ sessionId }: { sessionId: string }) {
   );
 }
 
-function LiveSessionButton({ sessionId }: { sessionId: string }) {
+function LiveSessionButton({ sessionId, basePath }: { sessionId: string; basePath: string }) {
   const query = useQuery(liveSessionQueries.session(sessionId));
-  const action = query.data ? liveSessionAction(query.data) : null;
+  const action = query.data ? liveSessionAction(query.data, basePath) : null;
   if (!action) return null;
   return (
     <Link href={action.href} className={cn(buttonVariants({ variant: "primary", size: "lg" }), "self-start")}>
@@ -575,10 +597,12 @@ function CategoryMenu({
 
 function EmptyList({
   tab,
+  description,
   filtered,
   onReset,
 }: {
   tab: Tab;
+  description: string;
   filtered: boolean;
   onReset: () => void;
 }) {
@@ -604,7 +628,7 @@ function EmptyList({
     <NoticeBox
       icon={Bell}
       title="No notifications yet"
-      description="Updates across your academy will show up here."
+      description={description}
     />
   );
 }

@@ -116,14 +116,15 @@ export type NotificationAction = { label: string; href: string };
 /** The detail pane's main button, from the session's status right now. */
 export function liveSessionAction(
   session: Pick<LiveSession, "id" | "status">,
+  basePath = "/admin",
 ): NotificationAction | null {
   if (session.status === "live") {
-    return { label: "Join session", href: `/admin/live/${session.id}` };
+    return { label: "Join session", href: `${basePath}/live/${session.id}` };
   }
   if (session.status === "cancelled") return null;
   return {
     label: "View live session",
-    href: `/admin/live-sessions?session=${session.id}`,
+    href: `${basePath}/live-sessions?session=${session.id}`,
   };
 }
 
@@ -145,7 +146,7 @@ export function notificationStamp(date: string, now = new Date()) {
 
 type Cache = InfiniteData<NotificationsPage, number>;
 
-/** The admin's notifications, with ways to mark them read and delete them. */
+/** The signed-in user's notifications, with ways to mark them read and delete them. */
 export function useAdminNotifications() {
   const queryClient = useQueryClient();
   const query = useInfiniteQuery(adminNotificationQueries.list());
