@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { AdminNotificationsPanel } from "@/components/AdminNotificationsPanel";
+import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
 import type { AdminNotification } from "@/lib/admin-notifications";
 import { mockApi, renderWithClient } from "@/test/utils";
 
@@ -38,10 +38,10 @@ function notificationRoutes() {
 }
 
 function renderPanel() {
-  return renderWithClient(<AdminNotificationsPanel open onOpenChange={() => {}} />);
+  return renderWithClient(<NotificationsPanel basePath="/admin" open onOpenChange={() => {}} />);
 }
 
-describe("AdminNotificationsPanel", () => {
+describe("NotificationsPanel", () => {
   it("lists the admin's notifications from the API", async () => {
     notificationRoutes();
     renderPanel();

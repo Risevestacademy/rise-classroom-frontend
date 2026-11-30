@@ -54,7 +54,17 @@ const feedbackItems: {
  * The signed-in user in the top nav. Clicking opens the account menu, which
  * holds the only sign-out action in the area and the feedback forms.
  */
-export function ProfileMenu({ basePath }: { basePath: string }) {
+export function ProfileMenu({
+  basePath,
+  profileHref = `${basePath}/profile`,
+  showSettings = true,
+}: {
+  basePath: string;
+  /* Where Profile goes, when it isn't `${basePath}/profile`. */
+  profileHref?: string;
+  /* Off where Profile already opens the settings page. */
+  showSettings?: boolean;
+}) {
   const { data: session, isPending } = useQuery(sessionQuery());
   const signOut = useSignOut();
   const pushItem = usePushMenuItem();
@@ -118,7 +128,7 @@ export function ProfileMenu({ basePath }: { basePath: string }) {
                 {avatar}
               </div>
 
-              <MenuLink href={`${basePath}/profile`} icon={User}>
+              <MenuLink href={profileHref} icon={User}>
                 Profile
               </MenuLink>
               <Menu.SubmenuRoot>
@@ -155,9 +165,11 @@ export function ProfileMenu({ basePath }: { basePath: string }) {
                   </Menu.Positioner>
                 </Menu.Portal>
               </Menu.SubmenuRoot>
-              <MenuLink href={`${basePath}/settings`} icon={Settings01}>
-                Settings
-              </MenuLink>
+              {showSettings && (
+                <MenuLink href={`${basePath}/settings`} icon={Settings01}>
+                  Settings
+                </MenuLink>
+              )}
               {pushItem && (
                 <Menu.Item
                   disabled={pushItem.disabled}
