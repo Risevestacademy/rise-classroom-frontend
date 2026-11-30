@@ -27,6 +27,13 @@ export type InstructorTrack = {
   cohortId: string;
   track: Track;
   cohort?: Cohort;
+  /* Active students on this track in this cohort, and what its curriculum holds. */
+  counts?: {
+    students: number;
+    modules: number;
+    lessons: number;
+    assignments: number;
+  };
 };
 
 export type InstructorStudent = {
@@ -132,6 +139,11 @@ export type WeeklyTask = {
   reviewedAt?: string | null;
   feedback?: string | null;
   topic?: { id: string; title?: string } | null;
+  student?: {
+    id: string;
+    cohort?: { id: string; name: string };
+    user?: { id: string; name: string; email: string };
+  } | null;
 };
 
 export type WeeklyTaskFilters = {
