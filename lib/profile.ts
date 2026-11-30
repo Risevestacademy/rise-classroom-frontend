@@ -157,5 +157,5 @@ export function isValidPhoneNumber(value: string) {
   return /^\+?\d{7,15}$/.test(value.replace(/[\s\-.()]/g, ""));
 }
 
-/* Whose settings pages these are. Students and instructors share the pages. */
-export type ProfileRole = "student" | "instructor";
+/* Whose settings pages these are. Students, instructors and mentors share the pages. */
+export type ProfileRole = "student" | "instructor" | "mentor";

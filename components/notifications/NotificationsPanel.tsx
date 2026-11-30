@@ -12,13 +12,14 @@ import { notificationText } from "@/lib/notification-text";
 
 type Filter = "all" | "unread";
 
-export const notificationHref = (id: string) => `/admin/notifications?id=${id}`;
-
 /** Slides in from the right under the top nav. */
-export function AdminNotificationsPanel({
+export function NotificationsPanel({
+  basePath,
   open,
   onOpenChange,
 }: {
+  /** The area's root, e.g. `/admin`; its notifications page opens each one. */
+  basePath: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -100,7 +101,7 @@ export function AdminNotificationsPanel({
                 {visible.map((item) => (
                   <li key={item.id}>
                     <Link
-                      href={notificationHref(item.id)}
+                      href={`${basePath}/notifications?id=${item.id}`}
                       onClick={() => {
                         markRead(item.id);
                         onOpenChange(false);

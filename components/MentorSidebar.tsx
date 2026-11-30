@@ -25,17 +25,17 @@ const sections: NavSectionConfig[] = [
       { title: "Dashboard", href: "/mentor/dashboard", icon: DashboardSquare01 },
       { title: "Live Sessions", href: "/mentor/live-sessions", icon: Video02 },
       { title: "My students", href: "/mentor/students", icon: UserMultiple },
-      { title: "Curriculum", href: "/mentor/curriculum", icon: Structure01 },
+      // { title: "Curriculum", href: "/mentor/curriculum", icon: Structure01 },
       { title: "Announcements", href: "/mentor/announcements", icon: Marketing },
       { title: "Notifications", href: "/mentor/notifications", icon: Notification02 },
-      { title: "Messages", href: "/mentor/messages", icon: Message01 },
+      // { title: "Messages", href: "/mentor/messages", icon: Message01 },
     ],
   },
 ];
 
 const accountItems: NavItem[] = [
-  { title: "Settings", href: "/mentor/settings", icon: Settings01 },
-  { title: "Integration", href: "/mentor/integration", icon: Blocks },
+  // { title: "Settings", href: "/mentor/settings", icon: Settings01 },
+  // { title: "Integration", href: "/mentor/integration", icon: Blocks },
 ];
 
 export function MentorSidebar() {
