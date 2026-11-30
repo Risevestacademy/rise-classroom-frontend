@@ -6,7 +6,7 @@ import { RoomEvent, type Participant } from "livekit-client";
 
 import { HAND_ATTRIBUTE } from "@/lib/live-room";
 
-export type Cue = "join" | "leave" | "hand" | "message" | "mention";
+export type Cue = "join" | "leave" | "hand" | "message" | "mention" | "time";
 
 // Short chimes made in the browser, so there are no sound files to load.
 // Each note is [pitch in Hz, start in seconds].
@@ -29,6 +29,12 @@ const cues: Record<Cue, [number, number][]> = {
     [880, 0],
     [1175, 0.07],
   ],
+  // Time's nearly up: three falling notes.
+  time: [
+    [880, 0],
+    [740, 0.16],
+    [587, 0.32],
+  ],
 };
 
 let context: AudioContext | null = null;
@@ -36,7 +42,7 @@ const lastPlayed: Partial<Record<Cue, number>> = {};
 
 /** Plays a cue unless the same one just played, so a burst of joins is one chime. */
 export function playCue(cue: Cue) {
-  if (typeof window === "undefined" || !soundsOn()) return;
+  if (typeof AudioContext === "undefined" || !soundsOn()) return;
   const now = Date.now();
   if (now - (lastPlayed[cue] ?? 0) < 400) return;
   lastPlayed[cue] = now;

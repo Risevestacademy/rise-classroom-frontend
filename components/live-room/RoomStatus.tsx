@@ -15,29 +15,57 @@ export function RoomStatus({
   tone = "neutral",
   title,
   children,
+  details,
   actions,
 }: {
   icon: React.ReactNode;
   tone?: keyof typeof tones;
   title: string;
   children?: React.ReactNode;
+  /** Short facts shown as chips, e.g. "Ended 9:05 PM". */
+  details?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
   return (
-    <div role="status" className="flex flex-1 items-center justify-center p-6">
-      <div className="flex w-full max-w-[440px] flex-col items-center gap-6 text-center">
-        <span className={cn("flex size-[64px] items-center justify-center rounded-full [&_svg]:size-7", tones[tone])}>
+    // Keyed by title so each new screen plays its entrance.
+    <div key={title} role="status" className="flex flex-1 items-center justify-center p-6">
+      <div className="flex w-full max-w-[460px] flex-col items-center gap-6 text-center">
+        <span
+          className={cn(
+            "relative flex size-[72px] items-center justify-center rounded-full [&_svg]:size-8 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-50 motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.34,1.56,0.64,1)]",
+            tones[tone],
+          )}
+        >
+          <span aria-hidden className="absolute inset-0 rounded-full bg-current opacity-0 motion-safe:animate-[room-status-halo_1.2s_ease-out_0.2s_both]" />
+          <span aria-hidden className="absolute -inset-2 rounded-full border border-current opacity-15" />
           {icon}
         </span>
-        <div className="flex flex-col gap-2">
-          <h2 className="text-2xl/8 font-semibold text-text-primary">{title}</h2>
-          {children && <div className="text-base/6 text-text-secondary">{children}</div>}
+        <div className={cn("flex flex-col gap-2", stagger, "motion-safe:animation-delay-100")}>
+          <h2 className="text-2xl/8 font-semibold text-balance text-text-primary">{title}</h2>
+          {children && <div className="text-base/6 text-pretty text-text-secondary">{children}</div>}
         </div>
-        {actions && <div className="flex flex-wrap items-center justify-center gap-3">{actions}</div>}
+        {details && (
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-center gap-2 text-sm/5 text-text-secondary *:rounded-full *:bg-surface-subtle *:px-3 *:py-1",
+              stagger,
+              "motion-safe:animation-delay-150",
+            )}
+          >
+            {details}
+          </div>
+        )}
+        {actions && (
+          <div className={cn("flex flex-wrap items-center justify-center gap-3", stagger, "motion-safe:animation-delay-200")}>
+            {actions}
+          </div>
+        )}
       </div>
     </div>
   );
 }
+
+const stagger = "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 motion-safe:fill-mode-both";
 
 /** Buttons outside the call, from the design's "Join live session" button. */
 export const roomButton = {

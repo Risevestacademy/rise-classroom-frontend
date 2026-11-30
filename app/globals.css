@@ -456,3 +456,9 @@ body {
 @keyframes room-tile-in {
   from { opacity: 0; scale: 0.94; }
 }
+
+/* A soft ring spreads out from a full-page status icon once, as it appears. */
+@keyframes room-status-halo {
+  0% { opacity: 0.35; scale: 1; }
+  100% { opacity: 0; scale: 1.9; }
+}
