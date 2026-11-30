@@ -1,20 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
 
 import {
   CalendarDialogActions,
   CalendarDialogHeader,
 } from "@/components/calendar/CalendarDialog";
-import { useCalendarArea } from "@/components/calendar/CalendarArea";
+import { useCalendarArea, useCalendarTracks } from "@/components/calendar/CalendarArea";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   FilterOption,
   FilterSection,
   toggle,
 } from "@/components/ui/filter-fields";
-import { adminQueries } from "@/lib/admin";
 import { noFilters, type CalendarFilters } from "@/lib/calendar";
 
 const contentTypes = [
@@ -71,14 +69,10 @@ function FilterForm({
 }) {
   const [filters, setFilters] = React.useState(initial);
   const area = useCalendarArea();
-  // Mentors can't list tracks, and their sessions aren't tied to one.
-  const byTrack = area === "admin";
+  /* Mentors can't list tracks, and their sessions aren't tied to one. */
+  const { byTrack, isPending: tracksPending, tracks } = useCalendarTracks();
   /* Students' calendars have no tasks to filter by. */
   const kinds = contentTypes.filter(({ kind }) => area !== "student" || kind !== "task");
-  const tracksQuery = useQuery({
-    ...adminQueries.tracks("ACTIVE"),
-    enabled: byTrack,
-  });
 
   return (
     <form
@@ -116,12 +110,12 @@ function FilterForm({
             title="Track"
             description="Select one or more tracks"
           >
-            {tracksQuery.isPending ? (
+            {tracksPending ? (
               <p className="font-work text-sm text-text-muted">
                 Loading tracks…
               </p>
             ) : (
-              tracksQuery.data?.map((track) => (
+              tracks.map((track) => (
                 <FilterOption
                   key={track.id}
                   name="track"

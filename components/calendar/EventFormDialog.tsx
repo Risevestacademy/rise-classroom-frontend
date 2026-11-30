@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
 
 import { ArrowDown01, Track } from "@/assets/icons";
 import {
@@ -20,7 +19,7 @@ import {
   timeOf,
   TitleField,
 } from "@/components/calendar/EventFields";
-import { useCalendarArea } from "@/components/calendar/CalendarArea";
+import { useCalendarTracks } from "@/components/calendar/CalendarArea";
 import {
   LiveSessionForm,
   ScopeChoice,
@@ -28,7 +27,6 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { MultiSelectInput, SelectInput } from "@/components/ui/select";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { adminQueries } from "@/lib/admin";
 import {
   addDays,
   describeNotification,
@@ -86,6 +84,7 @@ export function EventFormDialog({
   onSubmit,
   hasEvents,
   onLiveSessionCreated,
+  cohortId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -95,6 +94,8 @@ export function EventFormDialog({
   onSubmit: (draft: EventDraft, scope?: SeriesScope) => void | Promise<void>;
   hasEvents: (date: Date) => boolean;
   onLiveSessionCreated?: (title: string) => void;
+  /* The cohort the event goes in, which limits an instructor's tracks. */
+  cohortId?: string;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -108,6 +109,7 @@ export function EventFormDialog({
             initial={initial}
             mode={mode}
             hasEvents={hasEvents}
+            cohortId={cohortId}
             onSubmit={async (...args) => {
               await onSubmit(...args);
               onOpenChange(false);
@@ -133,12 +135,14 @@ function EventDialogBody({
   onSubmit,
   hasEvents,
   onLiveSessionCreated,
+  cohortId,
 }: {
   initial: EventDraft;
   mode: "create" | "edit";
   onSubmit: SubmitEvent;
   hasEvents: (date: Date) => boolean;
   onLiveSessionCreated?: (title: string) => void;
+  cohortId?: string;
 }) {
   const [draft, setDraft] = React.useState(initial);
   const [live, setLive] = React.useState(false);
@@ -163,6 +167,7 @@ function EventDialogBody({
       initial={draft}
       mode={mode}
       hasEvents={hasEvents}
+      cohortId={cohortId}
       onSubmit={onSubmit}
       onLive={
         offerLive
@@ -182,7 +187,9 @@ function EventForm({
   onSubmit,
   hasEvents,
   onLive,
+  cohortId,
 }: {
+  cohortId?: string;
   initial: EventDraft;
   mode: "create" | "edit";
   onSubmit: SubmitEvent;
@@ -194,12 +201,10 @@ function EventForm({
   const set = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
 
-  // Mentors can't list tracks.
-  const byTrack = useCalendarArea() === "admin";
-  const tracksQuery = useQuery({
-    ...adminQueries.tracks("ACTIVE"),
-    enabled: byTrack,
-  });
+  /* Admins pick any track; instructors only their own in this cohort;
+     mentors none. */
+  const { byTrack, allowAll, isPending: tracksPending, tracks } =
+    useCalendarTracks({ cohortId });
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [scope, setScope] = React.useState<SeriesScope>("this");
@@ -324,14 +329,12 @@ function EventForm({
                 id="event-tracks"
                 value={draft.trackIds}
                 onChange={(trackIds) => set("trackIds", trackIds)}
-                options={(tracksQuery.data ?? []).map((track) => ({
+                options={tracks.map((track) => ({
                   value: track.id,
                   label: track.name,
                 }))}
-                allLabel="All tracks"
-                placeholder={
-                  tracksQuery.isPending ? "Loading tracks…" : "Select track"
-                }
+                allLabel={allowAll ? "All tracks" : undefined}
+                placeholder={tracksPending ? "Loading tracks…" : "Select track"}
                 leadingIcon={
                   <Track className="size-[18px]! text-text-secondary" />
                 }

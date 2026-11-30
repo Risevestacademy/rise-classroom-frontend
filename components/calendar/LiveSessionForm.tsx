@@ -149,9 +149,11 @@ export function LiveSessionForm({
   audience?: "admin" | "instructor";
 }) {
   const queryClient = useQueryClient();
-  const asMentor = useCalendarArea() === "mentor";
+  const area = useCalendarArea();
+  const asMentor = area === "mentor";
   const me = useQuery({ ...sessionQuery(), enabled: asMentor }).data?.user;
-  const isInstructor = audience === "instructor";
+  /* Set by the Live Sessions page's button, or by the instructor calendar. */
+  const isInstructor = audience === "instructor" || area === "instructor";
   const [draft, setDraft] = React.useState<Draft>({
     title: initial.title,
     date: initial.date,
