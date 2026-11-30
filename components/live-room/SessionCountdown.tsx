@@ -90,6 +90,18 @@ const subscribeToSeconds = (onChange: () => void) => {
 const currentSecond = () => Math.floor(Date.now() / 1_000) * 1_000;
 
 const URGENT_MS = 60_000;
+const COLLAPSE_MS = 3_000;
+
+const phoneQuery = "(max-width: 639px)";
+const phone = {
+  subscribe(onChange: () => void) {
+    if (typeof window.matchMedia !== "function") return () => {};
+    const query = window.matchMedia(phoneQuery);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  },
+  get: () => typeof window.matchMedia === "function" && window.matchMedia(phoneQuery).matches,
+};
 const RING = 2 * Math.PI * 16;
 
 const minutesAndSeconds = (ms: number) => {
@@ -127,15 +139,38 @@ export function SessionCountdown({ endsAt, lingering }: { endsAt: number; linger
     if (previous === null ? step === "start" && left > GRACE_MS - 5_000 : step === "minute") playCue("time");
   }, [phase, step, left]);
 
+  const closing = phase === "over";
+
+  // On a phone it shows in full, then shrinks to its ring so it doesn't cover the call.
+  // A tap opens it again, and so does each new step.
+  const compact = React.useSyncExternalStore(phone.subscribe, phone.get, () => false);
+  const stage = closing ? (lingering ? "over" : "closing") : step;
+  const [shown, setShown] = React.useState({ stage, open: true });
+  if (shown.stage !== stage) setShown({ stage, open: true });
+  React.useEffect(() => {
+    if (!compact || !shown.open) return;
+    const timer = setTimeout(() => setShown((current) => ({ ...current, open: false })), COLLAPSE_MS);
+    return () => clearTimeout(timer);
+  }, [compact, shown]);
+  const collapsed = compact && !shown.open;
+
   if (phase === "running") return null;
 
-  const closing = phase === "over";
   const overBy = Math.max(0, now - endsAt - GRACE_MS);
+  const Pill = compact ? "button" : "div";
 
   return (
-    <div
+    <Pill
+      {...(compact && {
+        type: "button" as const,
+        "aria-expanded": !collapsed,
+        "aria-label": collapsed ? "Show time left" : "Hide time left",
+        onClick: () => setShown((current) => ({ ...current, open: !current.open })),
+      })}
       className={cn(
-        "flex items-center gap-3 rounded-full border py-1.5 pr-5 pl-1.5 font-work text-white shadow-[0_12px_40px_-8px_rgb(0_0_0/0.6)] backdrop-blur-md transition-[background-color,border-color] duration-700 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-6 motion-safe:zoom-in-90 motion-safe:duration-500",
+        "flex items-center rounded-full border py-1.5 pl-1.5 font-work text-white shadow-[0_12px_40px_-8px_rgb(0_0_0/0.6)] backdrop-blur-md transition-[background-color,border-color,padding] duration-500 ease-out motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-6 motion-safe:zoom-in-90 motion-safe:duration-500",
+        collapsed ? "pr-1.5" : "pr-5",
+        compact && "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
         urgent ? "border-room-danger/40 bg-[#3a1f1d]/90" : "border-white/10 bg-room-popover/90",
       )}
     >
@@ -167,32 +202,40 @@ export function SessionCountdown({ endsAt, lingering }: { endsAt: number; linger
         )}
       </span>
 
-      <span className="flex flex-col">
-        <span className="text-xs/4 text-room-text-muted">
-          {closing ? "Time's up" : "Scheduled time is up"}
-        </span>
-        {closing ? (
-          <span className="text-sm/5 font-semibold">
-            {lingering ? (
-              <>
-                Running over by <span className="tabular-nums">{minutesAndSeconds(overBy)}</span>
-              </>
-            ) : (
-              "Closing the room…"
-            )}
-          </span>
-        ) : (
-          <span className="flex items-baseline gap-1.5 text-sm/5 font-semibold">
-            Room closes in
-            <Digits value={minutesAndSeconds(left)} className={urgent ? "text-room-danger" : "text-white"} />
-          </span>
+      <span
+        aria-hidden={collapsed}
+        className={cn(
+          "grid transition-[grid-template-columns,opacity,margin] duration-500 ease-out",
+          collapsed ? "ml-0 grid-cols-[0fr] opacity-0" : "ml-3 grid-cols-[1fr] opacity-100",
         )}
+      >
+        <span className="flex min-w-0 flex-col overflow-hidden text-left whitespace-nowrap">
+          <span className="text-xs/4 text-room-text-muted">
+            {closing ? "Time's up" : "Scheduled time is up"}
+          </span>
+          {closing ? (
+            <span className="text-sm/5 font-semibold">
+              {lingering ? (
+                <>
+                  Running over by <span className="tabular-nums">{minutesAndSeconds(overBy)}</span>
+                </>
+              ) : (
+                "Closing the room…"
+              )}
+            </span>
+          ) : (
+            <span className="flex items-baseline gap-1.5 text-sm/5 font-semibold">
+              Room closes in
+              <Digits value={minutesAndSeconds(left)} className={urgent ? "text-room-danger" : "text-white"} />
+            </span>
+          )}
+        </span>
       </span>
 
       <span role="status" className="sr-only">
         {closing ? "Time's up. Closing the room." : spoken(left)}
       </span>
-    </div>
+    </Pill>
   );
 }
 
