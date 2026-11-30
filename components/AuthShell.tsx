@@ -31,7 +31,7 @@ export function AuthShell({
       )}
     >
       {/* Stays in view while a long step scrolls. */}
-      <div className="sticky top-4 hidden h-[calc(100dvh-2rem)] rounded-lg bg-brand-primary lg:block">
+      <div className="sticky top-4 hidden h-[calc(100dvh-2rem)] overflow-hidden rounded-lg bg-brand-primary lg:block">
         {!plain && (
           <>
             <div className="absolute inset-x-0 top-[48.4%] flex -translate-y-1/2 justify-center">

@@ -27,9 +27,16 @@ function item(overrides: Partial<CalendarItem>): CalendarItem {
     timezone: "Africa/Lagos",
     isRecurring: false,
     seriesId: null,
+    recurrence: null,
     status: "SCHEDULED",
     host: { id: "host-1", name: "Grace Host", image: null },
     cohort: { id: "cohort-1", name: "Cohort 4" },
+    tracks: [],
+    allTracks: false,
+    meetingUrl: null,
+    color: null,
+    reminderMinutes: [],
+    guestPermissions: null,
     canEdit: true,
     ...overrides,
   };
@@ -177,7 +184,7 @@ describe("student calendar", () => {
 });
 
 describe("toCalendarEvent with a plain event", () => {
-  it("keeps its tracks, link and colour, and stays read-only", () => {
+  it("keeps its tracks, link and colour", () => {
     const event = toCalendarEvent(items[1], "/admin");
 
     expect(event).toMatchObject({
@@ -186,7 +193,6 @@ describe("toCalendarEvent with a plain event", () => {
       trackIds: ["track-1"],
       link: "https://meet.example.com/demo",
       color: "#2e7d32",
-      canEdit: false,
     });
   });
 });

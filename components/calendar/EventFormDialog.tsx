@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { ArrowDown01, Attachment, Cancel01, Track } from "@/assets/icons";
+import { ArrowDown01, Track } from "@/assets/icons";
 import {
   CalendarDialogActions,
   CalendarDialogHeader,
@@ -11,16 +11,20 @@ import {
 import {
   DateTimeRow,
   DescriptionField,
+  endAfterMove,
   GuestsField,
   KindToggle,
   labelClass,
-  minutesOf,
+  moveRepeatDay,
   RepeatField,
-  times,
+  timeOf,
   TitleField,
 } from "@/components/calendar/EventFields";
 import { useCalendarArea } from "@/components/calendar/CalendarArea";
-import { LiveSessionForm } from "@/components/calendar/LiveSessionForm";
+import {
+  LiveSessionForm,
+  ScopeChoice,
+} from "@/components/calendar/LiveSessionForm";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MultiSelectInput, SelectInput } from "@/components/ui/select";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -33,27 +37,30 @@ import {
   toDateKey,
   type CalendarEvent,
 } from "@/lib/calendar";
+import type { SeriesScope } from "@/lib/calendar-events";
 import { cn } from "@/lib/utils";
 
 export type EventDraft = Omit<CalendarEvent, "id" | "organizer">;
 
+/** Saves the form; `scope` is set when editing something that repeats. */
+type SubmitEvent = (draft: EventDraft, scope?: SeriesScope) => Promise<void>;
+
 const notificationOptions = [5, 10, 15, 30, 60, 1440, 10080];
 
-/** A fresh event starting at the next half hour on `date`. */
+/** A fresh half-hour event starting at the next half hour on `date`. */
 export function blankDraft(date: Date): EventDraft {
   const now = new Date();
-  const slot = Math.min(
-    95,
-    Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 2,
+  const start = Math.min(
+    23 * 60 + 30,
+    Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30,
   );
-  const startTime = times[slot];
   return {
     kind: "event",
     title: "",
     date: toDateKey(date),
     endDate: toDateKey(date),
-    startTime,
-    endTime: times[Math.min(95, slot + 2)],
+    startTime: timeOf(start),
+    endTime: timeOf(start + 30),
     allDay: false,
     repeat: null,
     trackIds: [],
@@ -63,7 +70,6 @@ export function blankDraft(date: Date): EventDraft {
     permissions: { modify: false, invite: false, seeGuests: true },
     notifications: [10],
     color: eventColors[0],
-    attachments: [],
   };
 }
 
@@ -86,7 +92,7 @@ export function EventFormDialog({
   initial: EventDraft;
   mode: "create" | "edit";
   /** Can return a promise; the dialog stays open with its error if it rejects. */
-  onSubmit: (draft: EventDraft) => void | Promise<void>;
+  onSubmit: (draft: EventDraft, scope?: SeriesScope) => void | Promise<void>;
   hasEvents: (date: Date) => boolean;
   onLiveSessionCreated?: (title: string) => void;
 }) {
@@ -102,8 +108,8 @@ export function EventFormDialog({
             initial={initial}
             mode={mode}
             hasEvents={hasEvents}
-            onSubmit={async (draft) => {
-              await onSubmit(draft);
+            onSubmit={async (...args) => {
+              await onSubmit(...args);
               onOpenChange(false);
             }}
             onLiveSessionCreated={
@@ -130,7 +136,7 @@ function EventDialogBody({
 }: {
   initial: EventDraft;
   mode: "create" | "edit";
-  onSubmit: (draft: EventDraft) => Promise<void>;
+  onSubmit: SubmitEvent;
   hasEvents: (date: Date) => boolean;
   onLiveSessionCreated?: (title: string) => void;
 }) {
@@ -179,7 +185,7 @@ function EventForm({
 }: {
   initial: EventDraft;
   mode: "create" | "edit";
-  onSubmit: (draft: EventDraft) => Promise<void>;
+  onSubmit: SubmitEvent;
   hasEvents: (date: Date) => boolean;
   /** Offers "Live session" as a type, handing over what's been typed so far. */
   onLive?: (draft: EventDraft) => void;
@@ -196,6 +202,8 @@ function EventForm({
   });
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [scope, setScope] = React.useState<SeriesScope>("this");
+  const repeating = mode === "edit" && Boolean(initial.seriesId);
   const start = fromDateKey(draft.date);
   const end = fromDateKey(draft.endDate);
   const canSubmit = draft.title.trim().length > 0 && !saving;
@@ -204,7 +212,13 @@ function EventForm({
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({ ...draft, title: draft.title.trim() });
+      const saved = {
+        ...draft,
+        title: draft.title.trim(),
+        // One occurrence can't change how the series repeats.
+        ...(repeating && scope === "this" && { repeat: initial.repeat }),
+      };
+      await (repeating ? onSubmit(saved, scope) : onSubmit(saved));
     } catch (err) {
       setError(
         (err instanceof Error && err.message) ||
@@ -222,20 +236,15 @@ function EventForm({
       ...d,
       date: toDateKey(date),
       endDate: toDateKey(addDays(date, Math.max(0, length))),
+      repeat: moveRepeatDay(d.repeat, start, date),
     }));
   };
-  const setStartTime = (time: string) => {
-    const length = minutesOf(draft.endTime) - minutesOf(draft.startTime);
-    const endMinutes = Math.min(
-      minutesOf(time) + Math.max(0, length),
-      23 * 60 + 45,
-    );
+  const setStartTime = (time: string) =>
     setDraft((d) => ({
       ...d,
       startTime: time,
-      endTime: times[endMinutes / 15],
+      endTime: endAfterMove(d, time),
     }));
-  };
   const setEndDate = (date: Date) =>
     set("endDate", toDateKey(date < start ? start : date));
 
@@ -259,7 +268,14 @@ function EventForm({
 
           <KindToggle
             value={draft.kind}
-            kinds={onLive ? ["event", "task", "live"] : ["event", "task"]}
+            // A saved event can't become a task, or the other way round.
+            kinds={
+              mode === "edit"
+                ? [draft.kind]
+                : onLive
+                  ? ["event", "task", "live"]
+                  : ["event", "task"]
+            }
             onChange={(kind) =>
               kind === "live" ? onLive?.(draft) : set("kind", kind)
             }
@@ -353,10 +369,23 @@ function EventForm({
             onChange={(description) => set("description", description)}
           />
 
-          <AttachmentField
-            files={draft.attachments}
-            onChange={(files) => set("attachments", files)}
-          />
+          {repeating && (
+            <div className="mt-4">
+              <ScopeChoice
+                label="Change"
+                options={[
+                  { value: "this", label: `This ${draft.kind}` },
+                  {
+                    value: "following",
+                    label: `This and following ${draft.kind}s`,
+                  },
+                  { value: "all", label: `All ${draft.kind}s` },
+                ]}
+                value={scope}
+                onChange={setScope}
+              />
+            </div>
+          )}
         </div>
 
         <div aria-hidden className="hidden bg-[#e1e6ed] md:block" />
@@ -479,62 +508,5 @@ function EventForm({
         className="mt-[26px]"
       />
     </form>
-  );
-}
-
-function AttachmentField({
-  files,
-  onChange,
-}: {
-  files: string[];
-  onChange: (files: string[]) => void;
-}) {
-  const inputRef = React.useRef<HTMLInputElement>(null);
-
-  return (
-    <div className="mt-4 flex flex-col items-start gap-2">
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
-        className="flex h-9 items-center gap-1.5 rounded-lg bg-neutral-100 px-3 text-xs font-medium text-black hover:bg-neutral-200"
-      >
-        <Attachment className="size-5" />
-        Add attachment
-      </button>
-      <input
-        ref={inputRef}
-        type="file"
-        multiple
-        hidden
-        onChange={(e) => {
-          const names = Array.from(e.target.files ?? [], (file) => file.name);
-          onChange([
-            ...files,
-            ...names.filter((name) => !files.includes(name)),
-          ]);
-          e.target.value = "";
-        }}
-      />
-      {files.length > 0 && (
-        <ul className="flex flex-wrap gap-2 font-work text-xs text-text-secondary">
-          {files.map((name) => (
-            <li
-              key={name}
-              className="flex items-center gap-1 rounded-md bg-neutral-100 py-1 pr-1 pl-2"
-            >
-              {name}
-              <button
-                type="button"
-                aria-label={`Remove ${name}`}
-                onClick={() => onChange(files.filter((f) => f !== name))}
-                className="rounded p-0.5 hover:bg-neutral-200"
-              >
-                <Cancel01 className="size-3" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }

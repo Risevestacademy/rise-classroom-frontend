@@ -319,7 +319,7 @@ export function CurriculumDetailScreen({
             <div className="max-w-full overflow-x-auto">
               <TabsList variant="pill">
                 {(Object.keys(tabLabels) as TabKey[]).map((key) => (
-                  <TabsTrigger key={key} value={key}>
+                  <TabsTrigger key={key} value={key} data-tour={`tab:${key}`}>
                     {tabLabels[key]}
                   </TabsTrigger>
                 ))}
@@ -345,6 +345,7 @@ export function CurriculumDetailScreen({
                 size="lg"
                 nativeButton={false}
                 render={<Link href={paths.newModule(id)} />}
+                data-tour="add-module"
               >
                 <Plus className="h-4 w-4" />
                 Add Module
@@ -579,7 +580,10 @@ function ModulesTab({ curriculumId }: { curriculumId: string }) {
               <GripVertical className="h-5 w-5" />
             </button>
 
-            <div className="min-w-0 flex-1 rounded-xl bg-white p-5 shadow-sm sm:p-6">
+            <div
+              data-tour={`module:${curriculumModule.id}`}
+              className="min-w-0 flex-1 rounded-xl bg-white p-5 shadow-sm sm:p-6"
+            >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <Link

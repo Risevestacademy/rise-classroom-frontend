@@ -123,6 +123,7 @@ function CurriculumCard({ curriculum }: { curriculum: Curriculum }) {
         size="medium"
         nativeButton={false}
         render={<Link href={paths.detail(curriculum.id)} />}
+        data-tour={`open-curriculum:${curriculum.id}`}
         className="shrink-0 border-neutral-200 text-neutral-800"
       >
         View curriculum

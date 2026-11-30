@@ -103,7 +103,7 @@ export const defaultSessionSettings: SessionSettings = {
   invitedOnly: true,
   waitingRoom: false,
   reentry: true,
-  autoRecord: false,
+  autoRecord: true,
   recordingVisibility: "academy",
   muteOnEntry: false,
   camerasOffOnEntry: false,

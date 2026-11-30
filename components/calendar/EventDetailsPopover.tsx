@@ -106,7 +106,7 @@ function EventDetails({
   /* The month's list only has the host, so guests come from the item itself. */
   const details = useQuery({
     ...calendarQueries.item(event.id),
-    enabled: event.source === "LIVE_SESSION" || event.source === "CALENDAR_EVENT",
+    enabled: Boolean(event.source) && event.source !== "WEEKLY_TASK",
   });
   const guests =
     event.guests.length > 0
@@ -203,16 +203,18 @@ function EventDetails({
               {describeRepeat(event.repeat, fromDateKey(event.date))}
             </p>
           )}
-          {event.source === "CALENDAR_TASK" && onToggleDone && (
-            <label className="mt-3 flex items-center gap-3 font-work text-sm">
-              <Checkbox
-                checked={event.done ?? false}
-                onCheckedChange={(checked) => onToggleDone(event, checked)}
-                className="border-[1.5px] border-neutral-600"
-              />
-              Done
-            </label>
-          )}
+          {event.source === "CALENDAR_TASK" &&
+            event.canEdit !== false &&
+            onToggleDone && (
+              <label className="mt-3 flex items-center gap-3 font-work text-sm">
+                <Checkbox
+                  checked={event.done ?? false}
+                  onCheckedChange={(checked) => onToggleDone(event, checked)}
+                  className="border-[1.5px] border-neutral-600"
+                />
+                Done
+              </label>
+            )}
         </div>
 
         {event.link && (

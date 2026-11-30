@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 
 import { LiveSessionsScreen } from "@/components/LiveSessionsScreen";
 import { JoinHub } from "@/components/live-room/JoinHub";
 import {
   byRelevance,
+  isComingUp,
   nextOfEachSeries,
   toLiveSession,
   type ApiLiveSession,
@@ -74,6 +75,16 @@ describe("the status shown", () => {
     expect(toLiveSession(session({ status: "ENDED" }), at("2026-11-23T17:00:00Z")).status).toBe("completed");
     expect(toLiveSession(session({ status: "CANCELLED" }), at("2026-11-23T17:00:00Z")).status).toBe("cancelled");
   });
+
+  it("shows a missed session as completed", () => {
+    expect(toLiveSession(session({ status: "MISSED" }), at("2026-11-23T20:00:00Z")).status).toBe("completed");
+  });
+
+  it("falls back on the session's time for a status it doesn't know", () => {
+    const unknown = session({ status: "PAUSED" as ApiLiveSession["status"] });
+    expect(toLiveSession(unknown, at("2026-11-23T17:00:00Z")).status).toBe("upcoming");
+    expect(toLiveSession(unknown, at("2026-11-23T19:00:00Z")).status).toBe("completed");
+  });
 });
 
 describe("which sessions show first", () => {
@@ -127,6 +138,22 @@ describe("which sessions show first", () => {
     expect(nextOfEachSeries(sessions).map((s) => s.id)).toEqual(["retro-1", "retro-2", "one-off"]);
   });
 
+  it("counts as upcoming what's live or starts within two days, every occurrence of a series", () => {
+    const sessions = [
+      at("live", "LIVE", "2026-11-23T08:30:00Z"),
+      at("daily-today", "SCHEDULED", "2026-11-23T13:00:00Z", "daily"),
+      at("daily-tomorrow", "SCHEDULED", "2026-11-24T13:00:00Z", "daily"),
+      at("daily-in-3-days", "SCHEDULED", "2026-11-26T13:00:00Z", "daily"),
+      at("next-week", "SCHEDULED", "2026-11-30T09:00:00Z"),
+      at("done", "ENDED", "2026-11-23T06:00:00Z"),
+    ];
+    expect(sessions.filter((s) => isComingUp(s, now)).map((s) => s.id)).toEqual([
+      "live",
+      "daily-today",
+      "daily-tomorrow",
+    ]);
+  });
+
   it("keeps the live occurrence of a repeating session over the next one", () => {
     const sessions = [
       at("retro-next", "SCHEDULED", "2026-11-30T09:00:00Z", "retro"),
@@ -138,6 +165,8 @@ describe("which sessions show first", () => {
 
 describe("LiveSessionsScreen", () => {
   it("lists the sessions from the API, live first, and previews one with its participants", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-23T18:30:00Z"));
     mockApi({
       "GET /live-sessions": envelope({
         items: [
@@ -175,6 +204,16 @@ describe("LiveSessionsScreen", () => {
     await vi.waitFor(() =>
       expect(screen.queryByRole("complementary", { name: "Session preview" })).not.toBeInTheDocument(),
     );
+  });
+
+  it("shows a missed session under Completed instead of crashing", async () => {
+    mockApi({
+      "GET /live-sessions": envelope({ items: [session({ id: "missed", title: "Missed class", status: "MISSED" })], nextCursor: null }),
+    });
+    renderWithClient(<LiveSessionsScreen topNav={null} />);
+
+    const card = (await screen.findByRole("button", { name: "Missed class" })).closest("article")!;
+    expect(within(card as HTMLElement).getByText("Completed")).toBeInTheDocument();
   });
 
   it("says when there are no sessions", async () => {
@@ -268,6 +307,37 @@ describe("Joining from the session preview", () => {
   });
 });
 
+describe("Copying a session's link", () => {
+  it("offers Copy link instead of Join before a session opens, and in the three-dot menu", async () => {
+    mockApi({
+      "GET /live-sessions": envelope({
+        items: [
+          session({
+            id: "later",
+            title: "Later class",
+            scheduledStartAt: "2027-01-15T08:00:00.000Z",
+            scheduledEndAt: "2027-01-15T09:00:00.000Z",
+          }),
+        ],
+        nextCursor: null,
+      }),
+      "GET /live-sessions/later/participants": envelope({ items: [], total: 0 }),
+    });
+    const { user } = renderWithClient(<LiveSessionsScreen topNav={null} joinPath="/admin/live" />);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+
+    await user.click(await screen.findByRole("button", { name: "Later class" }));
+    await user.click(await screen.findByRole("button", { name: "Copy link" }));
+    expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/live/later`);
+    expect(await screen.findByRole("button", { name: "Link copied" })).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Later class actions" })[0]);
+    await user.click(await screen.findByRole("menuitem", { name: "Copy link" }));
+    expect(writeText).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("Editing a live session", () => {
   it("opens from the three-dot button and saves the new title and time for this session only", async () => {
     const api = mockApi({
@@ -300,8 +370,7 @@ describe("Editing a live session", () => {
     const title = screen.getByPlaceholderText("Add title");
     await user.clear(title);
     await user.type(title, "Weekly sync (moved)");
-    await user.click(screen.getByRole("combobox", { name: "Start time" }));
-    await user.click(await screen.findByRole("option", { name: "10:00AM" }));
+    fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "10:00" } });
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByText("Live session updated")).toBeInTheDocument();
@@ -378,7 +447,12 @@ describe("A mentor's live sessions", () => {
     const { user } = renderWithClient(<LiveSessionsScreen topNav={null} canEdit="own" />);
 
     await user.click(await screen.findByRole("button", { name: "Town hall actions" }));
-    expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: "Copy link" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Edit session" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Cancel session" })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("menuitem")).not.toBeInTheDocument());
+
     await user.click(screen.getByRole("button", { name: "My check-in actions" }));
     expect(await screen.findByRole("menuitem", { name: "Edit session" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Cancel session" })).toBeInTheDocument();
@@ -430,6 +504,8 @@ describe("Guests of an explicit-invite session", () => {
 
 describe("Opening a session from a link", () => {
   it("previews the session a notification points to", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-23T17:00:00Z"));
     mockApi({
       "GET /live-sessions": envelope({ items: [session({ id: "s-9", title: "Design crit" })], nextCursor: null }),
       "GET /live-sessions/s-9/participants": participants,
