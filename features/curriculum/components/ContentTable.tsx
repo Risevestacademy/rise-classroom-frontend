@@ -6,9 +6,9 @@ import { Menu } from "@base-ui/react/menu";
 import { Filter, MoreHorizontal } from "lucide-react";
 import { cn } from "cn";
 
-import { Search } from "@/assets/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SearchField } from "@/components/ui/search-field";
 import type { ModuleStatus } from "@/features/curriculum/types";
 
 export type StatusFilter = ModuleStatus | "ALL";
@@ -47,16 +47,13 @@ export function TableToolbar({
         <p className="mt-1 text-sm text-neutral-500">{description}</p>
       </div>
       <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="flex h-11 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-neutral-400 sm:w-80">
-          <Search />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder={searchPlaceholder}
-            className="w-full bg-transparent text-sm text-neutral-800 placeholder:text-neutral-400 focus:outline-none"
-          />
-        </div>
+        <SearchField
+          size="medium"
+          value={search}
+          onValueChange={onSearchChange}
+          placeholder={searchPlaceholder}
+          className="bg-white sm:w-80"
+        />
         <Menu.Root>
           <Menu.Trigger
             render={

@@ -56,6 +56,8 @@ export default async function LiveRoomPage({ params, searchParams }: Props) {
       sessionId={session.id}
       title={session.title}
       when={sessionWhen(session)}
+      endsAt={session.endsAt}
+      serverNow={new Date().getTime()}
       block={joinBlockFor(entry)}
       starts={entry.join.blockedReason === "NOT_STARTED"}
       access={roomAccess(entry)}

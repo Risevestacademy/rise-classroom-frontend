@@ -7,14 +7,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
 
 import { Add01, ArrowDown01 } from "@/assets/icons";
+import { useCalendarArea } from "@/components/calendar/CalendarArea";
 import { DatePickerPopup } from "@/components/calendar/DatePickerPopup";
 import { RecurrencePopup } from "@/components/calendar/RecurrencePopup";
 import { Checkbox } from "@/components/ui/checkbox";
-import { SelectInput } from "@/components/ui/select";
 import { adminQueries } from "@/lib/admin";
+import { myMenteesQuery } from "@/lib/mentors";
 import {
   describeRepeat,
-  fieldTime,
   presetRule,
   repeatPresets,
   shortDate,
@@ -25,11 +25,6 @@ import { cn } from "@/lib/utils";
 
 // The fields the calendar's event form and live session form share.
 
-export const times = Array.from({ length: 96 }, (_, i) => {
-  const hours = String(Math.floor(i / 4)).padStart(2, "0");
-  const minutes = String((i % 4) * 15).padStart(2, "0");
-  return `${hours}:${minutes}`;
-});
 
 export const chipClass =
   "h-[33px] rounded-lg border border-neutral-200 bg-transparent px-2 font-work text-xs text-text-muted outline-none hover:bg-neutral-100 focus-visible:border-brand-primary";
@@ -39,6 +34,39 @@ export const labelClass = "text-sm leading-6 font-medium text-text-primary";
 export function minutesOf(time: string) {
   const [h, m] = time.split(":").map(Number);
   return h * 60 + m;
+}
+
+/** "HH:MM" for a number of minutes after midnight. */
+export function timeOf(minutes: number) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+/** The end time that keeps the length when the start moves to `time`. */
+export function endAfterMove(
+  draft: { startTime: string; endTime: string },
+  time: string,
+) {
+  const length = minutesOf(draft.endTime) - minutesOf(draft.startTime);
+  return timeOf(Math.min(minutesOf(time) + Math.max(0, length), 23 * 60 + 59));
+}
+
+/** Moves a weekly rule's day with the start date, so Monday's event moved to Tuesday repeats on Tuesdays. */
+export function moveRepeatDay(
+  rule: RepeatRule | null,
+  from: Date,
+  to: Date,
+): RepeatRule | null {
+  const days = rule?.weekdays;
+  if (rule?.frequency !== "week" || !days?.includes(from.getDay())) return rule;
+  return {
+    ...rule,
+    weekdays: [
+      ...new Set(
+        days.map((day) => (day === from.getDay() ? to.getDay() : day)),
+      ),
+    ],
+  };
 }
 
 type Times = { allDay: boolean; startTime: string; endTime: string };
@@ -184,7 +212,7 @@ export function DateTimeRow({
         {shortDate(start)}
       </button>
       {!draft.allDay && (
-        <TimeSelect
+        <TimeInput
           label="Start time"
           value={draft.startTime}
           onChange={onStartTime}
@@ -192,7 +220,7 @@ export function DateTimeRow({
       )}
       <span className="text-sm text-text-secondary">to</span>
       {!draft.allDay && (
-        <TimeSelect
+        <TimeInput
           label="End time"
           value={draft.endTime}
           onChange={onEndTime}
@@ -233,7 +261,7 @@ export function DateTimeRow({
   );
 }
 
-function TimeSelect({
+function TimeInput({
   label,
   value,
   onChange,
@@ -243,14 +271,13 @@ function TimeSelect({
   onChange: (time: string) => void;
 }) {
   return (
-    <SelectInput
+    <input
+      type="time"
       aria-label={label}
       value={value}
-      onChange={onChange}
-      options={times.map((time) => ({ value: time, label: fieldTime(time) }))}
-      showChevron={false}
-      className={cn(chipClass, "w-auto justify-center text-center")}
-      popupClassName="max-h-60"
+      // Cleared fields keep the last time.
+      onChange={(e) => e.target.value && onChange(e.target.value)}
+      className={cn(chipClass, "w-auto text-text-primary")}
     />
   );
 }
@@ -327,7 +354,10 @@ export function RepeatField({
   );
 }
 
-/** "Add guests": pick admins, instructors and students to invite. */
+/**
+ * "Add guests": admins pick admins, instructors and students to invite;
+ * mentors pick from their own students.
+ */
 export function GuestsField({
   value,
   onChange,
@@ -337,11 +367,29 @@ export function GuestsField({
 }) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
+  const asMentor = useCalendarArea() === "mentor";
   const usersQuery = useQuery({
     ...adminQueries.users({ search: search.trim() || undefined, limit: 20 }),
-    enabled: open,
+    enabled: open && !asMentor,
   });
-  const users = usersQuery.data?.items ?? [];
+  const menteesQuery = useQuery({ ...myMenteesQuery(), enabled: open && asMentor });
+  const peopleQuery = asMentor ? menteesQuery : usersQuery;
+  const wanted = search.trim().toLowerCase();
+  const people: EventGuest[] = asMentor
+    ? (menteesQuery.data ?? [])
+        .map(({ student: { user } }) => ({
+          id: user.id,
+          name: user.name || user.email,
+          email: user.email,
+        }))
+        .filter((person) =>
+          `${person.name} ${person.email}`.toLowerCase().includes(wanted),
+        )
+    : (usersQuery.data?.items ?? []).map((user) => ({
+        id: user.id,
+        name: `${user.firstName} ${user.lastName}`.trim() || user.email,
+        email: user.email,
+      }));
   const selected = new Set(value.map((guest) => guest.id));
 
   const toggle = (guest: EventGuest) =>
@@ -384,33 +432,27 @@ export function GuestsField({
               />
             </div>
             <ul className="max-h-60 overflow-y-auto p-1">
-              {usersQuery.isPending && (
+              {peopleQuery.isPending && (
                 <li className="px-2 py-3 text-center text-text-muted">
                   Loading…
                 </li>
               )}
-              {usersQuery.isError && (
+              {peopleQuery.isError && (
                 <li className="px-2 py-3 text-center text-text-error">
                   We couldn&rsquo;t load people. Please try again.
                 </li>
               )}
-              {usersQuery.isSuccess && users.length === 0 && (
+              {peopleQuery.isSuccess && people.length === 0 && (
                 <li className="px-2 py-3 text-center text-text-muted">
                   No people found
                 </li>
               )}
-              {users.map((user) => {
-                const guest = {
-                  id: user.id,
-                  name:
-                    `${user.firstName} ${user.lastName}`.trim() || user.email,
-                  email: user.email,
-                };
+              {people.map((guest) => {
                 return (
-                  <li key={user.id}>
+                  <li key={guest.id}>
                     <label className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-neutral-100">
                       <Checkbox
-                        checked={selected.has(user.id)}
+                        checked={selected.has(guest.id)}
                         onCheckedChange={() => toggle(guest)}
                       />
                       <span className="min-w-0">
@@ -418,7 +460,7 @@ export function GuestsField({
                           {guest.name}
                         </span>
                         <span className="block truncate text-xs text-text-muted">
-                          {user.email}
+                          {guest.email}
                         </span>
                       </span>
                     </label>

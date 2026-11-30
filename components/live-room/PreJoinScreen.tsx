@@ -4,7 +4,7 @@ import * as React from "react";
 import { useMediaDevices, usePreviewTracks } from "@livekit/components-react";
 import type { LocalAudioTrack, LocalVideoTrack } from "livekit-client";
 
-import { AlertCircle, AudioLines, Mic02, MicOff02, Video, VideoOff } from "@/assets/icons";
+import { AlertCircle, AudioLines, Mic02, MicOff02, Time04, Video, VideoOff } from "@/assets/icons";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { cn } from "@/lib/utils";
 import { roomButton } from "./RoomStatus";
@@ -40,6 +40,7 @@ export const saveChoices = (choices: DeviceChoices) => localStorage.setItem(CHOI
 export function PreJoinScreen({
   title,
   when,
+  notice,
   userName,
   userKey,
   joining,
@@ -48,6 +49,8 @@ export function PreJoinScreen({
 }: {
   title: string;
   when: string;
+  /** A heads-up under the time, e.g. that the room is about to close. */
+  notice?: string;
   userName: string;
   userKey: string;
   joining: boolean;
@@ -183,6 +186,15 @@ export function PreJoinScreen({
           <h1 className="text-2xl/8 font-semibold text-text-primary">{title}</h1>
           <p className="text-xl/7 font-semibold text-text-secondary">{when}</p>
         </div>
+        {notice && (
+          <p
+            role="status"
+            className="flex items-center gap-2 rounded-full bg-warning-surface px-4 py-2 text-sm font-medium text-text-warning motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95"
+          >
+            <Time04 className="size-4 shrink-0" />
+            {notice}
+          </p>
+        )}
         <button
           type="button"
           disabled={!choices || joining}

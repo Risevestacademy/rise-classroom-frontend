@@ -1,20 +1,20 @@
 "use client";
 
-import * as React from "react";
+import { Suspense } from "react";
 
 import { AdminCohortSelect } from "@/components/AdminCohortSelect";
-import { AdminNotificationsPanel } from "@/components/AdminNotificationsPanel";
 import { AppTopNav, type Crumb } from "@/components/AppTopNav";
-import { useAdminNotifications } from "@/lib/admin-notifications";
+import {
+  AdminSearchBox,
+  AdminSearchButton,
+} from "@/components/search/AdminSearchBox";
+import { SearchField } from "@/components/ui/search-field";
 
 export function AdminTopNav({
   breadcrumb = ["Overview", { label: "Dashboard", href: "/admin/dashboard" }],
 }: {
   breadcrumb?: Crumb[];
 }) {
-  const [notificationsOpen, setNotificationsOpen] = React.useState(false);
-  const { unreadCount } = useAdminNotifications();
-
   return (
     <AppTopNav
       basePath="/admin"
@@ -24,14 +24,27 @@ export function AdminTopNav({
           <AdminCohortSelect />
         </div>
       }
-      unreadCount={unreadCount}
-      notificationsOpen={notificationsOpen}
-      onNotificationsClick={() => setNotificationsOpen(true)}
-    >
-      <AdminNotificationsPanel
-        open={notificationsOpen}
-        onOpenChange={setNotificationsOpen}
-      />
-    </AppTopNav>
+      search={
+        <>
+          {/* Reads the URL, so it waits for the page to render on the client. */}
+          <Suspense
+            fallback={
+              <div className="hidden md:block">
+                <SearchField
+                  value=""
+                  onValueChange={() => {}}
+                  placeholder="Search"
+                  className="h-10 w-50 lg:w-60"
+                  inputClassName="text-sm"
+                />
+              </div>
+            }
+          >
+            <AdminSearchBox />
+          </Suspense>
+          <AdminSearchButton />
+        </>
+      }
+    />
   );
 }

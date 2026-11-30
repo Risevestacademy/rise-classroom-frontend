@@ -4,25 +4,37 @@ import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
-import { Calendar03, Cancel01, MoreHorizontal, Time04, Track } from "@/assets/icons";
+import { Calendar03, Cancel01, Copy01, MoreHorizontal, Repeat, Time04, Track } from "@/assets/icons";
+import { CancelSessionDialog } from "@/components/calendar/CancelSessionDialog";
 import { EditLiveSessionDialog } from "@/components/calendar/LiveSessionForm";
 import { CohortTabs } from "@/components/cohorts/CohortTabs";
 import { LessonVideo } from "@/components/lessons/LessonVideo";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SuccessToast } from "@/components/ui/toast";
 import {
+  byRelevance,
+  isComingUp,
   liveSessionQueries,
+  nextOfEachSeries,
   personName,
   sessionDate,
+  sessionShareLink,
   sessionStanding,
   sessionTime,
   type AttendanceRecord,
   type LiveSession,
   type SessionParticipant,
 } from "@/lib/live-sessions";
+import { sessionQuery } from "@/lib/session-query";
 import { useCurrentMinute } from "@/lib/use-current-minute";
 import { cn } from "@/lib/utils";
 
@@ -40,15 +52,6 @@ const statusBadge = {
   completed: { label: "Completed", status: "neutral" },
   cancelled: { label: "Cancelled", status: "error" },
 } as const;
-
-const order = { live: 0, upcoming: 1, completed: 2, cancelled: 3 };
-
-/** Live first, then the next ones coming up, then the most recent past ones. */
-function byWhen(a: LiveSession, b: LiveSession) {
-  if (a.status !== b.status) return order[a.status] - order[b.status];
-  const sooner = a.startsAt.localeCompare(b.startsAt);
-  return a.status === "completed" ? -sooner : sooner;
-}
 
 /**
  * The previewed session, kept a moment after it closes so the panel can slide
@@ -69,11 +72,25 @@ function usePresence(id: string | null) {
 /** Avatars shown before the rest collapse into "+N". */
 const VISIBLE_GUESTS = 5;
 
-const inTab = (session: LiveSession, tab: Tab) =>
-  tab === "all" ||
-  (tab === "upcoming"
-    ? session.status !== "completed"
-    : session.status === tab);
+/** Copies the session's link, then says so for a moment. */
+function useCopyLink(sessionId: string, onCopied?: () => void) {
+  const [copied, setCopied] = React.useState(false);
+  React.useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(sessionShareLink(sessionId, window.location.origin));
+      setCopied(true);
+      onCopied?.();
+    } catch {
+      // Clipboard access can be refused; nothing else to do here.
+    }
+  };
+  return { copied, copy };
+}
 
 /**
  * The Live Sessions page admins and mentors share; each passes its own top nav.
@@ -92,24 +109,42 @@ export function LiveSessionsScreen({
   openSessionId?: string | null;
   /** Beside the title, such as the admin's "Schedule live session". */
   action?: React.ReactNode;
-  /** The three-dot buttons open an edit dialog for upcoming sessions. */
-  canEdit?: boolean;
+  /**
+   * The three-dot buttons let people edit or cancel upcoming sessions: all of
+   * them, or with "own" only the ones they host.
+   */
+  canEdit?: boolean | "own";
 }) {
   const [editing, setEditing] = React.useState<LiveSession | null>(null);
-  const [saved, setSaved] = React.useState<string | null>(null);
-  const dismissSaved = React.useCallback(() => setSaved(null), []);
-  const onEdit = canEdit ? setEditing : undefined;
+  const [cancelling, setCancelling] = React.useState<LiveSession | null>(null);
+  const [done, setDone] = React.useState<{ title: string; message: string } | null>(null);
+  const dismissDone = React.useCallback(() => setDone(null), []);
+  const me = useQuery({ ...sessionQuery(), enabled: canEdit === "own" }).data?.user.id;
+  const linkCopied = React.useCallback(
+    () => setDone({ title: "Link copied", message: "Share it with anyone invited to the session" }),
+    [],
+  );
+  const actionsFor = (session: LiveSession) =>
+    canEdit === true || (canEdit === "own" && session.hostId === me)
+      ? { onEdit: setEditing, onCancel: setCancelling }
+      : undefined;
   const [tab, setTab] = React.useState<Tab>("all");
   const [selectedId, setSelectedId] = React.useState<string | null>(openSessionId);
 
   const list = useQuery(liveSessionQueries.list());
-  const all = React.useMemo(
-    () => [...(list.data ?? [])].sort(byWhen),
-    [list.data],
-  );
-  const sessions = all.filter((session) => inTab(session, tab));
+  const now = useCurrentMinute();
+  // Upcoming is the next two days, every occurrence; the other tabs show a
+  // repeating session once, at its soonest occurrence.
+  const sessions = React.useMemo(() => {
+    const data = list.data ?? [];
+    if (tab === "upcoming")
+      return now === null ? [] : data.filter((session) => isComingUp(session, now)).sort(byRelevance);
+    const collapsed = nextOfEachSeries(data).sort(byRelevance);
+    return tab === "all" ? collapsed : collapsed.filter((session) => session.status === "completed");
+  }, [list.data, tab, now]);
   const panel = usePresence(selectedId);
-  const previewed = all.find((session) => session.id === panel.id);
+  // From the full list, so a notification can open an occurrence whose card is collapsed.
+  const previewed = list.data?.find((session) => session.id === panel.id);
   const previewOpen = selectedId !== null && previewed !== undefined;
   const toggle = (id: string) =>
     setSelectedId((current) => (current === id ? null : id));
@@ -176,7 +211,7 @@ export function LiveSessionsScreen({
               {tab === "completed"
                 ? "No completed sessions yet."
                 : tab === "upcoming"
-                  ? "No upcoming sessions. New ones will show here once they're scheduled."
+                  ? "Nothing in the next 2 days. Sessions show here as they come up."
                   : "No live sessions yet. They'll show here once they're scheduled."}
             </p>
           ) : null}
@@ -199,7 +234,8 @@ export function LiveSessionsScreen({
                   session={session}
                   selected={session.id === selectedId}
                   onSelect={() => toggle(session.id)}
-                  onEdit={onEdit}
+                  actions={actionsFor(session)}
+                  onLinkCopied={linkCopied}
                 />
               </li>
             ))}
@@ -246,7 +282,8 @@ export function LiveSessionsScreen({
                 key={previewed.id}
                 session={previewed}
                 joinPath={joinPath}
-                onEdit={onEdit}
+                actions={actionsFor(previewed)}
+                onLinkCopied={linkCopied}
                 onClose={() => setSelectedId(null)}
               />
             </aside>
@@ -255,19 +292,24 @@ export function LiveSessionsScreen({
       </div>
 
       {canEdit && (
-        <EditLiveSessionDialog
-          session={editing}
-          onOpenChange={(open) => !open && setEditing(null)}
-          onSaved={setSaved}
-        />
+        <>
+          <EditLiveSessionDialog
+            session={editing}
+            onOpenChange={(open) => !open && setEditing(null)}
+            onSaved={(title) =>
+              setDone({ title: "Live session updated", message: `“${title}” has been updated` })
+            }
+          />
+          <CancelSessionDialog
+            event={cancelling}
+            onOpenChange={(open) => !open && setCancelling(null)}
+            onCancelled={(title) =>
+              setDone({ title: "Live session cancelled", message: `“${title}” has been cancelled` })
+            }
+          />
+        </>
       )}
-      {saved && (
-        <SuccessToast
-          title="Live session updated"
-          message={`“${saved}” has been updated`}
-          onDismiss={dismissSaved}
-        />
-      )}
+      {done && <SuccessToast title={done.title} message={done.message} onDismiss={dismissDone} />}
     </div>
   );
 }
@@ -276,12 +318,14 @@ function SessionCard({
   session,
   selected,
   onSelect,
-  onEdit,
+  actions,
+  onLinkCopied,
 }: {
   session: LiveSession;
   selected: boolean;
   onSelect: () => void;
-  onEdit?: (session: LiveSession) => void;
+  actions?: SessionActions;
+  onLinkCopied: () => void;
 }) {
   const badge = statusBadge[session.status];
 
@@ -297,13 +341,13 @@ function SessionCard({
       <div className="flex items-center justify-between gap-2">
         <Badge
           variant="light"
-          status={badge.status}
+          status={badge?.status}
           size="lg"
           className="bg-surface-brand"
         >
-          {badge.label}
+          {badge?.label}
         </Badge>
-        <ActionsButton session={session} onEdit={onEdit} />
+        <ActionsMenu session={session} actions={actions} onCopied={onLinkCopied} />
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
@@ -321,6 +365,7 @@ function SessionCard({
           <Calendar03 className="size-4 shrink-0 text-icon-secondary" />
           <span className="truncate">{sessionDate(session.date)}</span>
         </p>
+        <RepeatNote session={session} className="gap-2 text-[13px]/[18px]" iconClassName="size-4 text-icon-secondary" />
         <p className="flex min-w-0 items-center gap-2 font-work text-[13px]/[18px] text-text-secondary">
           <Track className="size-4 shrink-0 text-icon-secondary" />
           <span className="truncate">{session.trackName}</span>
@@ -334,16 +379,19 @@ function SessionCard({
 function SessionPreview({
   session,
   joinPath,
-  onEdit,
+  actions,
+  onLinkCopied,
   onClose,
 }: {
   session: LiveSession;
   joinPath: string;
-  onEdit?: (session: LiveSession) => void;
+  actions?: SessionActions;
+  onLinkCopied: () => void;
   onClose: () => void;
 }) {
   const [showAll, setShowAll] = React.useState(false);
   const now = useCurrentMinute();
+  const link = useCopyLink(session.id);
   const completed = session.status === "completed";
   // A finished session shows who came; until then, everyone invited.
   const attendance = useQuery({
@@ -371,7 +419,7 @@ function SessionPreview({
           {session.title}
         </h2>
         <div className="flex shrink-0 items-center gap-2">
-          <ActionsButton session={session} onEdit={onEdit} />
+          <ActionsMenu session={session} actions={actions} onCopied={onLinkCopied} />
           <button
             type="button"
             aria-label="Close preview"
@@ -394,6 +442,7 @@ function SessionPreview({
             {sessionTime(session)}
           </span>
         </div>
+        <RepeatNote session={session} className="gap-3" iconClassName="size-6" />
         <span className="flex items-center gap-3">
           <Track className="size-6 shrink-0" />
           {session.trackName}
@@ -475,7 +524,7 @@ function SessionPreview({
       </section>
 
       {/* Opens shortly before the start too, so the host can start it. */}
-      {now !== null && sessionStanding(session, now).joinable && (
+      {now !== null && sessionStanding(session, now).joinable ? (
         <Button
           variant="primary"
           size="medium"
@@ -485,6 +534,19 @@ function SessionPreview({
         >
           Join session
         </Button>
+      ) : (
+        session.status === "upcoming" && (
+          <Button
+            variant="secondary"
+            size="medium"
+            className="mt-6 w-full"
+            onClick={link.copy}
+            aria-live="polite"
+          >
+            <Copy01 className="size-5" />
+            {link.copied ? "Link copied" : "Copy link"}
+          </Button>
+        )
       )}
     </div>
   );
@@ -581,25 +643,79 @@ function Avatars({
   );
 }
 
-function ActionsButton({
+/** "Weekly on Friday", for a session that repeats. */
+function RepeatNote({
   session,
-  onEdit,
+  className,
+  iconClassName,
 }: {
   session: LiveSession;
-  onEdit?: (session: LiveSession) => void;
+  className: string;
+  iconClassName: string;
 }) {
-  // Only a session that hasn't started can be changed.
-  const editable = onEdit !== undefined && session.status === "upcoming";
+  const repeat = useQuery(liveSessionQueries.repeat(session)).data;
+  if (!session.seriesId) return null;
   return (
-    <button
-      type="button"
-      aria-label={
-        editable ? `Edit ${session.title}` : `${session.title} actions`
-      }
-      onClick={editable ? () => onEdit(session) : undefined}
-      className="relative z-10 flex size-6 shrink-0 items-center justify-center text-text-primary"
-    >
-      <MoreHorizontal className="size-5" />
-    </button>
+    <p className={cn("flex min-w-0 items-center", className)}>
+      <Repeat aria-hidden className={cn("shrink-0", iconClassName)} />
+      <span className="truncate">{repeat || "Repeats"}</span>
+    </p>
+  );
+}
+
+type SessionActions = {
+  onEdit: (session: LiveSession) => void;
+  onCancel: (session: LiveSession) => void;
+};
+
+const menuItemClass =
+  "cursor-pointer rounded-lg px-3 py-2 font-work text-sm text-text-primary hover:bg-neutral-100 focus:bg-neutral-100";
+
+function ActionsMenu({
+  session,
+  actions,
+  onCopied,
+}: {
+  session: LiveSession;
+  actions?: SessionActions;
+  onCopied: () => void;
+}) {
+  const link = useCopyLink(session.id, onCopied);
+  const trigger =
+    "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-md text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-border-focus";
+  const shareable = session.status === "upcoming" || session.status === "live";
+  // Only a session that hasn't started can be changed.
+  const editable = actions && session.status === "upcoming";
+  if (!shareable && !editable) {
+    return (
+      <button type="button" aria-label={`${session.title} actions`} className={trigger}>
+        <MoreHorizontal className="size-5" />
+      </button>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger aria-label={`${session.title} actions`} className={cn(trigger, "cursor-pointer hover:bg-neutral-100")}>
+        <MoreHorizontal className="size-5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-40 rounded-xl border-none bg-white p-1 shadow-lg ring-0">
+        <DropdownMenuItem onClick={link.copy} className={menuItemClass}>
+          Copy link
+        </DropdownMenuItem>
+        {editable && (
+          <>
+            <DropdownMenuItem onClick={() => actions.onEdit(session)} className={menuItemClass}>
+              Edit session
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => actions.onCancel(session)}
+              className={cn(menuItemClass, "text-text-error")}
+            >
+              Cancel session
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

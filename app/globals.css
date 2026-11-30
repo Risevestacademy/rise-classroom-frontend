@@ -250,6 +250,12 @@ body {
   font-family: var(--font-lato);
 }
 
+/* Search fields draw their own clear button (components/ui/search-field.tsx). */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  appearance: none;
+}
+
 /* ---------------------------------------------------------------------------
  * Landing page motion
  * ------------------------------------------------------------------------- */
@@ -455,4 +461,10 @@ body {
 /* A new tile settles into the grid. */
 @keyframes room-tile-in {
   from { opacity: 0; scale: 0.94; }
+}
+
+/* A soft ring spreads out from a full-page status icon once, as it appears. */
+@keyframes room-status-halo {
+  0% { opacity: 0.35; scale: 1; }
+  100% { opacity: 0; scale: 1.9; }
 }

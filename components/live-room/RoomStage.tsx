@@ -58,6 +58,7 @@ import { mentions } from "./mentions";
 import { RaisedHandsCard, useRaisedHands } from "./RaisedHands";
 import { playCue, useRoomSounds } from "./room-sounds";
 import { useFloatingVideo } from "./FloatingVideo";
+import { SessionCountdown, useRoomClosing, useSessionPhase } from "./SessionCountdown";
 import { SessionSettingsDialog, type SectionId } from "./SessionSettings";
 import { useRoomShortcuts } from "./shortcuts";
 import { useSessionChat } from "./useSessionChat";
@@ -78,19 +79,25 @@ const clockFormat = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: 
 export function RoomStage({
   sessionId,
   title,
+  endsAt,
   access,
   onLeave,
   onEndedForAll,
   onHostEnded,
+  onTimeUp,
 }: {
   sessionId: string;
   title: string;
+  /** The scheduled end on this device's clock; the room closes five minutes later. */
+  endsAt: number;
   access: RoomAccess;
   onLeave: () => void;
   /** The host ended the session for everyone; they leave the room. */
   onEndedForAll: () => void;
   /** Someone else ended it; everyone else leaves too. */
   onHostEnded: () => void;
+  /** The backend closed the session once its time ran out. */
+  onTimeUp: () => void;
 }) {
   const connection = useConnectionState();
   const participants = useParticipants();
@@ -142,6 +149,8 @@ export function RoomStage({
   }, [panel]);
 
   useRoomSounds({ hands: isHost });
+  const phase = useSessionPhase(endsAt);
+  const lingering = useRoomClosing(sessionId, phase === "over", onTimeUp);
 
   const notify = React.useCallback((tone: Notice["tone"], message: string) => {
     const id = Date.now() + Math.random();
@@ -324,7 +333,8 @@ export function RoomStage({
         onPanel={togglePanel}
       />
 
-      <div className="absolute inset-x-0 top-4 z-30 flex flex-col items-center gap-2 px-4">
+      <div className="pointer-events-none absolute inset-x-0 top-4 z-30 flex flex-col items-center gap-2 px-4 *:pointer-events-auto">
+        {phase !== "running" && <SessionCountdown endsAt={endsAt} lingering={lingering} />}
         {connection === ConnectionState.Reconnecting && (
           <Banner tone="warning" icon={<Spinner />}>
             Reconnecting… your connection dropped. Hold on while we get you back in.

@@ -1,4 +1,3 @@
-import * as React from "react";
 import { queryOptions } from "@tanstack/react-query";
 
 import { api, ApiError, type Envelope } from "@/lib/api";
@@ -75,6 +74,8 @@ export type MyProfile = {
 export type UpdateMyProfileInput = {
   displayName?: string;
   phoneNumber?: string;
+  location?: string;
+  description?: string;
   image?: File | null;
 };
 
@@ -156,106 +157,5 @@ export function isValidPhoneNumber(value: string) {
   return /^\+?\d{7,15}$/.test(value.replace(/[\s\-.()]/g, ""));
 }
 
-/* ---------- Notification preferences ---------- */
-
-export type NotificationPreferenceKey =
-  | "liveClassReminders"
-  | "newLessons"
-  | "assignmentDeadlines"
-  | "feedback";
-
-export type NotificationPreferences = Record<NotificationPreferenceKey, boolean>;
-
-export const notificationPreferenceOptions: {
-  key: NotificationPreferenceKey;
-  label: string;
-  description: string;
-}[] = [
-  {
-    key: "liveClassReminders",
-    label: "Live class reminders",
-    description: "A reminder before each live class",
-  },
-  {
-    key: "newLessons",
-    label: "New lessons and recordings",
-    description: "When a lesson or recording is added",
-  },
-  {
-    key: "assignmentDeadlines",
-    label: "Assignment deadlines",
-    description: "A reminder before an assignment is due",
-  },
-  {
-    key: "feedback",
-    label: "Feedback and reviews",
-    description: "When an instructor reviews your work",
-  },
-];
-
-const defaultPreferences: NotificationPreferences = {
-  liveClassReminders: true,
-  newLessons: true,
-  assignmentDeadlines: true,
-  feedback: true,
-};
-
-/*
- * PENDING-BACKEND: there's no endpoint for a student's notification
- * preferences yet, so they're kept in this browser until there is.
- */
-const PREFERENCES_KEY = "rise:student-notification-preferences";
-const listeners = new Set<() => void>();
-let cachedRaw: string | null | undefined;
-let cachedPreferences = defaultPreferences;
-
-function readPreferences(): NotificationPreferences {
-  let raw: string | null = null;
-  try {
-    raw = window.localStorage.getItem(PREFERENCES_KEY);
-  } catch {
-    // Storage can be blocked; fall back to the defaults.
-  }
-  if (raw === cachedRaw) return cachedPreferences;
-  cachedRaw = raw;
-  try {
-    cachedPreferences = { ...defaultPreferences, ...(raw ? JSON.parse(raw) : {}) };
-  } catch {
-    cachedPreferences = defaultPreferences;
-  }
-  return cachedPreferences;
-}
-
-function subscribePreferences(onChange: () => void) {
-  listeners.add(onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    listeners.delete(onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
-
-export function useNotificationPreferences() {
-  const preferences = React.useSyncExternalStore(
-    subscribePreferences,
-    readPreferences,
-    () => defaultPreferences,
-  );
-
-  const setPreference = React.useCallback(
-    (key: NotificationPreferenceKey, value: boolean) => {
-      const next = { ...readPreferences(), [key]: value };
-      try {
-        window.localStorage.setItem(PREFERENCES_KEY, JSON.stringify(next));
-      } catch {
-        // Keep the change for this visit even if it can't be stored.
-        cachedRaw = JSON.stringify(next);
-        cachedPreferences = next;
-      }
-      listeners.forEach((listener) => listener());
-    },
-    [],
-  );
-
-  return { preferences, setPreference };
-}
+/* Whose settings pages these are. Students, instructors and mentors share the pages. */
+export type ProfileRole = "student" | "instructor" | "mentor";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import {
   Activity02,
@@ -107,12 +107,13 @@ function useGreeting(): string {
 /* The form field the applicant is in, which the preview zooms towards. */
 export type PreviewFocus = "name" | "academy" | null;
 
-/* Where each field's text sits in the preview, as a zoom and the point it
-   zooms towards. The name zooms on the greeting, its largest appearance; the
-   academy on the organisation tag at the foot of the sidebar. */
-const zooms: Record<NonNullable<PreviewFocus>, string> = {
-  name: "scale-[1.6] origin-[30%_10%]",
-  academy: "scale-[1.8] origin-bottom-left",
+/* How the whole card grows while a field is focused, spilling past the brand
+   panel, which crops it. The name keeps the header's right end in place, so
+   the profile and greeting fill the panel; the academy keeps the sidebar's
+   foot in place, where the organisation tag sits. */
+const anchors: Record<NonNullable<PreviewFocus>, string> = {
+  name: "origin-[100%_15%]",
+  academy: "origin-[0%_90%]",
 };
 
 /* Text the applicant is typing. While their field is focused it takes the
@@ -144,18 +145,23 @@ export function DashboardPreview({
   const academy = academyName.trim() || "Your academy";
   const hello = useGreeting();
 
+  /* The anchor outlives the focus, so leaving a field shrinks the card back
+     into the same point it grew from instead of sliding it sideways. Only
+     the scale ever animates. */
+  const [anchor, setAnchor] = useState<NonNullable<PreviewFocus>>("name");
+  if (focus && focus !== anchor) setAnchor(focus);
+
   return (
     <div
       aria-hidden
-      className="aspect-[510/362] w-full max-w-[560px] overflow-hidden rounded-lg bg-neutral-50 font-work text-[6px] leading-tight text-text-primary shadow-[0_24px_48px_rgba(0,0,0,0.25)] select-none"
+      data-preview-zoom={focus ?? "none"}
+      className={cn(
+        "aspect-[510/362] w-full max-w-[560px] overflow-hidden rounded-lg bg-neutral-50 font-work text-[6px] leading-tight text-text-primary shadow-[0_24px_48px_rgba(0,0,0,0.25)] transition-[scale] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] select-none will-change-[scale] motion-reduce:scale-100 motion-reduce:transition-none",
+        anchors[anchor],
+        focus ? "scale-[2.2]" : "scale-100",
+      )}
     >
-      <div
-        data-preview-zoom={focus ?? "none"}
-        className={cn(
-          "flex h-full w-full transition-[scale,transform-origin] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:scale-100 motion-reduce:transition-none",
-          focus ? zooms[focus] : "scale-100 origin-center",
-        )}
-      >
+      <div className="flex h-full w-full">
         <aside className="flex w-[17%] shrink-0 flex-col border-r border-border-default bg-white">
           <div className="px-2 py-2.5">
             <Logo

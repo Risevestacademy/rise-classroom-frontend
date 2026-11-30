@@ -40,6 +40,8 @@ export type AdminUser = {
   displayName?: string | null;
   phoneNumber?: string | null;
   location?: string | null;
+  /** Short bio; mentors use it for their job title. */
+  description?: string | null;
   email: string;
   image?: string | null;
   role: Role;

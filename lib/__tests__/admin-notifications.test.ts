@@ -52,6 +52,13 @@ describe("liveSessionAction", () => {
     expect(liveSessionAction({ id: "s1", status: "completed" })?.label).toBe("View live session");
     expect(liveSessionAction({ id: "s1", status: "cancelled" })).toBeNull();
   });
+
+  it("links into another area", () => {
+    expect(liveSessionAction({ id: "s1", status: "live" }, "/mentor")?.href).toBe("/mentor/live/s1");
+    expect(liveSessionAction({ id: "s1", status: "upcoming" }, "/mentor")?.href).toBe(
+      "/mentor/live-sessions?session=s1",
+    );
+  });
 });
 
 describe("notificationStamp", () => {

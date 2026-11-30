@@ -10,7 +10,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { Search01 } from "@/assets/icons";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -24,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { LockedField } from "@/components/ui/locked-field";
+import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -222,17 +222,12 @@ function AssignStudentsForm({
       />
 
       <div className="flex flex-col gap-6">
-        <label className="flex h-10 items-center gap-2 rounded-lg border border-border-default p-2.5 text-text-muted">
-          <Search01 className="size-4 shrink-0" />
-          <span className="sr-only">Search students by name or email</span>
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search students by name or email"
-            className="w-full min-w-0 bg-transparent font-work text-sm text-text-primary outline-none placeholder:text-text-muted"
-          />
-        </label>
+        <SearchField
+          value={search}
+          onValueChange={setSearch}
+          placeholder="Search students by name or email"
+          className="h-10"
+        />
         <p className="text-sm font-medium text-black">
           {selected.size} {selected.size === 1 ? "student" : "students"} selected
           {mentees.data && (
