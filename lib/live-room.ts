@@ -196,3 +196,30 @@ export function recordingProblem(error: unknown) {
 /** Records the room on the server; it runs until the session ends. Hosts and moderators only. */
 export const startRecording = (sessionId: string) =>
   api.post(`/live-sessions/${sessionId}/recording/start`, {});
+
+/** The backend closes a room this long after its scheduled end. */
+export const GRACE_MS = 5 * 60_000;
+
+export type SessionPhase = "running" | "grace" | "over";
+
+/**
+ * Where a session stands against its scheduled end, in ms on this device's
+ * clock: still running, in the five minutes before the room closes, or over.
+ * `left` counts down to whichever comes next.
+ */
+export function sessionClock(endsAt: number, now: number): { phase: SessionPhase; left: number } {
+  if (!Number.isFinite(endsAt)) return { phase: "running", left: Infinity };
+  if (now < endsAt) return { phase: "running", left: endsAt - now };
+  const closesAt = endsAt + GRACE_MS;
+  return now < closesAt ? { phase: "grace", left: closesAt - now } : { phase: "over", left: 0 };
+}
+
+/**
+ * The session's end on this device's clock. Small gaps from the server's time
+ * are just the page loading; a big one means the device's clock is wrong.
+ */
+export function localEnd(endsAt: string, serverNow: number, clientNow: number) {
+  const end = Date.parse(endsAt);
+  const skew = serverNow - clientNow;
+  return Math.abs(skew) > 30_000 ? end - skew : end;
+}
