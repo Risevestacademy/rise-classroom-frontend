@@ -3,7 +3,8 @@
 import * as React from "react";
 import { Menu } from "@base-ui/react/menu";
 
-import { Filter, MoreHorizontal, Search01 } from "@/assets/icons";
+import { Filter, MoreHorizontal } from "@/assets/icons";
+import { SearchField } from "@/components/ui/search-field";
 import {
   matchesPeopleFilters,
   PeopleFilterDialog,
@@ -97,17 +98,12 @@ export function AssignmentsTab({ firstName }: { firstName: string }) {
           subtitle={`${firstName}'s assignments performance across all modules`}
         />
         <div className="flex items-center gap-3">
-          <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border-default p-2.5 text-text-muted sm:w-[281px] sm:flex-none">
-            <Search01 className="size-4 shrink-0" />
-            <span className="sr-only">Search assignment</span>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search assignment"
-              className="w-full min-w-0 bg-transparent font-work text-sm text-text-primary outline-none placeholder:text-text-muted"
-            />
-          </label>
+          <SearchField
+            value={search}
+            onValueChange={setSearch}
+            placeholder="Search assignment"
+            className="min-w-0 flex-1 sm:w-[281px] sm:flex-none"
+          />
           <button
             type="button"
             onClick={() => setFilterOpen(true)}

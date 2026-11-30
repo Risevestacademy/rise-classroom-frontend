@@ -22,7 +22,10 @@ import type { AdminUser } from "@/lib/admin";
 import { assignMentor } from "@/lib/mentors";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useMentorshipSessions } from "@/lib/student-profile";
+import {
+  useMentorJobTitle,
+  useMentorshipSessions,
+} from "@/lib/student-profile";
 import { BrandBadge, Card, CardHeader, MessageButton } from "./shared";
 
 // Each session total sits on its own tint, as on the design's canvas.
@@ -64,6 +67,7 @@ export function MentorshipTab({
   cohort?: string;
 }) {
   const sessions = useMentorshipSessions(mentor);
+  const jobTitle = useMentorJobTitle(mentor);
   if (!mentor) {
     return (
       <Card>
@@ -98,9 +102,8 @@ export function MentorshipTab({
                 >
                   {name}
                 </Link>
-                {/* PENDING-BACKEND: the API has no job title for a mentor. */}
                 <p className="truncate font-work text-sm text-text-secondary">
-                  --
+                  {jobTitle}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">

@@ -22,6 +22,7 @@ export function AppTopNav({
   basePath,
   breadcrumb,
   filters,
+  search,
   showCalendar = true,
   notifications = true,
 }: {
@@ -30,6 +31,8 @@ export function AppTopNav({
   /** The first crumb is a section name, so it never links. */
   breadcrumb: Crumb[];
   filters?: React.ReactNode;
+  /** Replaces the default search box, e.g. with one that searches. */
+  search?: React.ReactNode;
   /* Links to `${basePath}/calendar`, so turn it off for an area without one. */
   showCalendar?: boolean;
   /* Off for an area without a notifications page; the bell stays but does nothing. */
@@ -80,14 +83,16 @@ export function AppTopNav({
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         {filters && <div className="hidden md:block">{filters}</div>}
 
-        <div className="hidden h-10 items-center gap-2 rounded-lg border border-neutral-200 p-[10px] text-neutral-300 md:flex md:w-50 lg:w-50">
-          <Search />
-          <input
-            type="search"
-            placeholder="Search"
-            className="w-full bg-transparent text-sm text-neutral-800 placeholder:text-neutral-300 focus:outline-none"
-          />
-        </div>
+        {search ?? (
+          <div className="hidden h-10 items-center gap-2 rounded-lg border border-neutral-200 p-[10px] text-neutral-300 md:flex md:w-50 lg:w-50">
+            <Search />
+            <input
+              type="search"
+              placeholder="Search"
+              className="w-full bg-transparent text-sm text-neutral-800 placeholder:text-neutral-300 focus:outline-none"
+            />
+          </div>
+        )}
 
         {showCalendar && (
           <Link
