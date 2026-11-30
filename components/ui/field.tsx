@@ -48,7 +48,7 @@ function FormField({
       invalid={invalid}
       {...props}
     >
-      <Label icon={labelIcon} required={required}>
+      <Label icon={labelIcon} required={required} hideOptional={disabled}>
         {label}
       </Label>
 
