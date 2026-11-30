@@ -66,18 +66,23 @@ export function InstructorNavbar({
           />
         </div>
 
-        <button
-          type="button"
+        <Link
+          href="/instructor/calendar"
           aria-label="Calendar"
           className="hidden text-neutral-400 hover:text-neutral-600 sm:block"
         >
           <Calendar />
-        </button>
+        </Link>
 
         <InstructorNotificationsPopover />
 
         <div className="border-l border-neutral-200 pl-2 sm:pl-4">
-          <ProfileMenu basePath="/instructor" />
+          {/* Profile opens the settings page, so there's no separate Settings item. */}
+          <ProfileMenu
+            basePath="/instructor"
+            profileHref="/instructor/settings"
+            showSettings={false}
+          />
         </div>
       </div>
     </header>
