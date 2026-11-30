@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * The profile pages students and instructors share: the overview, editing
+ * The profile pages students, instructors and mentors share: the overview, editing
  * the profile, notification settings, and help. Each route renders one of
  * these inside a ProfileSettingsProvider, which says whose pages they are.
  * Everything else about the person comes from `GET /me` and is saved with
@@ -43,9 +43,11 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/field";
 import { LockedField } from "@/components/ui/locked-field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { SuccessToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { instructorQueries, type InstructorTrack } from "@/lib/instructor";
+import { myMenteesQuery } from "@/lib/mentors";
 import {
   currentMembership,
   displayNameOf,
@@ -54,6 +56,7 @@ import {
   profileQueries,
   updateMyProfile,
   type MyProfile,
+  type ProfileRole,
 } from "@/lib/profile";
 import { sessionQuery } from "@/lib/session-query";
 import { usePushNotifications } from "@/lib/use-push-notifications";
@@ -84,6 +87,19 @@ function teachingSummary(assignments: InstructorTrack[]) {
 
 /* -------------------------------------------------------------- overview */
 
+const overviewDescriptions: Record<ProfileRole, string> = {
+  student: "Your account, mentor group and attendance",
+  instructor: "Your account and the tracks you teach",
+  mentor: "Your account, bio and the students you mentor",
+};
+
+/* What Edit profile changes; mentors also write a bio. */
+const editDescriptions: Record<ProfileRole, string> = {
+  student: "Update your display name and phone number",
+  instructor: "Update your display name and phone number",
+  mentor: "Update your display name, phone number and bio",
+};
+
 export function ProfileOverviewScreen() {
   const { role, paths } = useProfileSettings();
   const profile = useQuery(profileQueries.me());
@@ -94,7 +110,7 @@ export function ProfileOverviewScreen() {
       href: paths.edit,
       icon: SquarePen,
       title: "Edit profile",
-      description: "Update your display name and phone number",
+      description: editDescriptions[role],
     },
     {
       href: paths.notifications,
@@ -114,11 +130,7 @@ export function ProfileOverviewScreen() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold text-neutral-800">Profile</h1>
-        <p className="mt-1 text-sm text-neutral-500">
-          {role === "student"
-            ? "Your account, mentor group and attendance"
-            : "Your account and the tracks you teach"}
-        </p>
+        <p className="mt-1 text-sm text-neutral-500">{overviewDescriptions[role]}</p>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -132,10 +144,15 @@ export function ProfileOverviewScreen() {
             />
           ) : role === "student" ? (
             <StudentSummary profile={profile.data} />
+          ) : role === "mentor" ? (
+            <MentorSummary profile={profile.data} />
           ) : (
             <InstructorSummary profile={profile.data} />
           )}
           {role === "student" && <AttendanceCard />}
+          {role === "mentor" && profile.data && (
+            <AboutCard description={profile.data.description} editHref={paths.edit} />
+          )}
         </div>
 
         <div className="flex flex-col gap-4">
@@ -314,6 +331,69 @@ function InstructorSummary({ profile }: { profile: MyProfile }) {
   );
 }
 
+/* A mentor's students come from their mentorships, not `/me`. */
+function MentorSummary({ profile }: { profile: MyProfile }) {
+  const mentees = useQuery(myMenteesQuery());
+  const cohorts = [...new Set((mentees.data ?? []).map((m) => m.student.cohort.name))];
+  const count = mentees.data?.length ?? 0;
+
+  const menteesValue = mentees.isPending ? (
+    <Skeleton className="mt-1 h-4 w-28" />
+  ) : mentees.error ? (
+    "Couldn’t load your students"
+  ) : count === 0 ? (
+    "No students assigned yet"
+  ) : (
+    `${count} ${count === 1 ? "student" : "students"}`
+  );
+
+  return (
+    <SummaryCards
+      profile={profile}
+      tags={
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <Badge variant="light" status="info" size="sm">
+            Mentor
+          </Badge>
+          {cohorts.length > 0 && (
+            <span className="text-xs text-neutral-500">{cohorts.join(", ")}</span>
+          )}
+        </div>
+      }
+      lastRow={{ icon: Users, label: "Mentoring", value: menteesValue }}
+    />
+  );
+}
+
+/* The user's bio, from `description` on `/me`, or a nudge to write one. */
+function AboutCard({
+  description,
+  editHref,
+}: {
+  description: string | null;
+  editHref: string;
+}) {
+  const bio = description?.trim();
+
+  return (
+    <SectionCard className="p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-medium text-neutral-800">About</p>
+        <Link href={editHref} className="text-xs font-medium text-text-brand hover:underline">
+          {bio ? "Edit" : "Add a bio"}
+        </Link>
+      </div>
+      {bio ? (
+        <p className="mt-2 text-sm whitespace-pre-line text-neutral-600">{bio}</p>
+      ) : (
+        <p className="mt-2 text-xs text-neutral-500">
+          Tell your students a little about yourself: what you do, and how you can help them.
+        </p>
+      )}
+    </SectionCard>
+  );
+}
+
 function DetailRow({
   icon: Icon,
   label,
@@ -384,14 +464,12 @@ function ProfileSummarySkeleton() {
 /* ---------------------------------------------------------- edit profile */
 
 export function EditProfileScreen() {
+  const { role } = useProfileSettings();
   const profile = useQuery(profileQueries.me());
 
   return (
     <ProfileColumn>
-      <ProfileSubpageHeader
-        title="Edit profile"
-        description="Update your display name and phone number"
-      />
+      <ProfileSubpageHeader title="Edit profile" description={editDescriptions[role]} />
       {profile.isPending ? (
         <EditProfileSkeleton />
       ) : profile.error || !profile.data ? (
@@ -406,11 +484,13 @@ export function EditProfileScreen() {
   );
 }
 
-/* The read-only track field: a student's one track, or an instructor's tracks. */
+/* The read-only track field: a student's one track, or an instructor's
+   tracks. Mentors aren't tied to a track, so they have none. */
 function useTrackField(profile: MyProfile) {
   const { role } = useProfileSettings();
   const assignments = useQuery({ ...instructorQueries.myTracks(), enabled: role === "instructor" });
 
+  if (role === "mentor") return null;
   if (role === "student") {
     return {
       label: "Track",
@@ -426,28 +506,38 @@ function useTrackField(profile: MyProfile) {
   };
 }
 
+/* The API's limit on `description`. */
+const bioMaxLength = 1000;
+
 function EditProfileForm({ profile }: { profile: MyProfile }) {
-  const { paths } = useProfileSettings();
+  const { role, paths } = useProfileSettings();
   const router = useRouter();
   const queryClient = useQueryClient();
   const trackField = useTrackField(profile);
+  const withBio = role === "mentor";
+  const bioId = React.useId();
 
   const initialName = profile.displayName?.trim() ?? "";
   const initialPhone = profile.phoneNumber ?? "";
+  const initialBio = profile.description?.trim() ?? "";
   const [name, setName] = React.useState(initialName);
   const [phone, setPhone] = React.useState(initialPhone);
+  const [bio, setBio] = React.useState(initialBio);
   const [submitted, setSubmitted] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
 
   const trimmedName = name.trim();
   const trimmedPhone = phone.trim();
+  const trimmedBio = bio.trim();
+  const bioChanged = withBio && trimmedBio !== initialBio;
   const nameError =
     submitted && !trimmedName && initialName ? "Enter a display name" : null;
   const phoneError =
     submitted && trimmedPhone && !isValidPhoneNumber(trimmedPhone)
       ? "Enter a valid phone number"
       : null;
-  const isDirty = trimmedName !== initialName || trimmedPhone !== initialPhone;
+  const isDirty =
+    trimmedName !== initialName || trimmedPhone !== initialPhone || bioChanged;
 
   const save = useMutation({
     mutationFn: updateMyProfile,
@@ -478,6 +568,8 @@ function EditProfileForm({ profile }: { profile: MyProfile }) {
     save.mutate({
       ...(trimmedName !== initialName && { displayName: trimmedName }),
       ...(trimmedPhone !== initialPhone && { phoneNumber: trimmedPhone }),
+      /* An emptied bio is sent as "", which the API takes as clearing it. */
+      ...(bioChanged && { description: trimmedBio }),
     });
   };
 
@@ -525,12 +617,34 @@ function EditProfileForm({ profile }: { profile: MyProfile }) {
             }}
           />
 
+          {withBio && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={bioId} className="text-sm font-medium text-neutral-800">
+                Bio
+              </label>
+              <Textarea
+                id={bioId}
+                value={bio}
+                maxLength={bioMaxLength}
+                onChange={(event) => setBio(event.target.value)}
+                placeholder="What you do, and how you can help your students"
+                className="min-h-28"
+              />
+              <p className="flex justify-between gap-3 text-xs text-neutral-400">
+                <span>Shown on your profile</span>
+                <span>
+                  {bio.length}/{bioMaxLength}
+                </span>
+              </p>
+            </div>
+          )}
+
           <LockedWithNote
             label="Email"
             value={profile.email}
             note="Contact your admin to change your email"
           />
-          <LockedWithNote {...trackField} />
+          {trackField && <LockedWithNote {...trackField} />}
 
           <div className="flex justify-end gap-2 pt-1">
             <Button
@@ -669,7 +783,39 @@ export function NotificationSettingsScreen() {
 
 /* ------------------------------------------------------ help and support */
 
-const faqs: Record<"student" | "instructor", { question: string; answer: string }[]> = {
+const faqs: Record<ProfileRole, { question: string; answer: string }[]> = {
+  mentor: [
+    {
+      question: "How do I schedule a session with my students?",
+      answer:
+        "Go to Live Sessions and click to schedule one. Choose One-on-one mentorship for a single student, or Mentorship group for all your students in a cohort. You can also schedule from the Calendar.",
+    },
+    {
+      question: "Where can I see the students I mentor?",
+      answer:
+        "Open My students from the sidebar. It lists everyone your admin has assigned to you, with their cohort.",
+    },
+    {
+      question: "Can I add events and tasks for my students?",
+      answer:
+        "Yes. Open the Calendar and create an event or a task. They're kept in your students' cohort, and you can invite your students as guests.",
+    },
+    {
+      question: "How are students assigned to me?",
+      answer:
+        "Your admin assigns students to you. If someone is missing from My students, contact your admin.",
+    },
+    {
+      question: "Who sees my bio?",
+      answer:
+        "Your bio is shown on your profile. Keep it short: what you do, and how you can help your students.",
+    },
+    {
+      question: "How do I change my email?",
+      answer:
+        "Your email is managed by your admin. Contact them and they'll update it for you.",
+    },
+  ],
   student: [
     {
       question: "How do I join a live class?",
