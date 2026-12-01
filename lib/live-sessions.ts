@@ -363,6 +363,7 @@ export type SessionRecording = {
   id: string;
   status: "NOT_STARTED" | "RECORDING" | "PROCESSING" | "READY" | "FAILED";
   durationSeconds: number | null;
+  startedAt?: string | null;
 };
 
 export const liveSessionKeys = {
