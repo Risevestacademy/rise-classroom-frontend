@@ -273,8 +273,9 @@ function EventForm({
               mode === "edit"
                 ? [draft.kind]
                 : onLive
-                  ? ["event", "task", "live"]
-                  : ["event", "task"]
+                  ? // Tasks are hidden until their screens are ready.
+                    ["event", "live"]
+                  : ["event"]
             }
             onChange={(kind) =>
               kind === "live" ? onLive?.(draft) : set("kind", kind)

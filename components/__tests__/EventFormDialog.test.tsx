@@ -61,10 +61,10 @@ describe("EventFormDialog", () => {
     const { user, onSubmit, onOpenChange } = renderForm();
 
     await user.type(screen.getByPlaceholderText("Add title"), "  Demo day ");
-    await user.click(screen.getByRole("radio", { name: "Task" }));
+    expect(screen.queryByRole("radio", { name: "Task" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Create event" }));
 
-    expect(onSubmit).toHaveBeenCalledWith({ ...draft, title: "Demo day", kind: "task" });
+    expect(onSubmit).toHaveBeenCalledWith({ ...draft, title: "Demo day" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
