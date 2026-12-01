@@ -890,6 +890,8 @@ function createCurriculumApi(role: CurriculumRole) {
       queryOptions({
         queryKey: keys.listBy(filters, cohortId),
         queryFn: () => listCurricula(filters, cohortId),
+        // Two requests per curriculum, and changes here refresh it, so it's kept longer.
+        staleTime: 5 * 60_000,
       }),
 
     detail: (id: string) =>

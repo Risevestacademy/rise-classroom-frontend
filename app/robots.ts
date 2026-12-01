@@ -5,15 +5,22 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
+      // The landing page, sign-up, sign-in and privacy policy (see sitemap.ts).
       allow: "/",
-      // Authenticated app areas and internal pages have nothing for crawlers.
+      // Signed-in areas, invite and reset links, and internal previews have
+      // nothing for crawlers.
       disallow: [
         "/admin/",
+        "/platform-admin/",
         "/instructor/",
+        "/mentor/",
         "/student/",
-        "/onboarding/",
+        "/live/",
+        "/onboarding",
+        "/apply/",
+        "/forgot-password",
+        "/mascot-preview",
         "/api/",
-        "/design-system",
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,

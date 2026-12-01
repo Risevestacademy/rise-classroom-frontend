@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Menu } from "@base-ui/react/menu";
 
-import { Filter, MoreHorizontal, Search01 } from "@/assets/icons";
+import { Filter, MoreHorizontal } from "@/assets/icons";
 import { StatusPill } from "@/components/cohorts/CohortPeopleTable";
 import {
   matchesPeopleFilters,
@@ -15,7 +15,6 @@ import { actionsMenuPopupClass } from "@/components/MentorActionsMenu";
 import {
   needsAttention,
   progressLabel,
-  progressTone,
   StudentName,
   studentStatusPill,
 } from "@/components/MentorOverviewCards";
@@ -25,6 +24,7 @@ import { StatCard } from "@/components/StatCard";
 import { MenteeTableRowsSkeleton } from "@/components/student-profile/skeletons";
 import { ProgressBar } from "@/components/student-profile/shared";
 import { Checkbox } from "@/components/ui/checkbox";
+import { SearchField } from "@/components/ui/search-field";
 import { useRowSelection } from "@/lib/use-row-selection";
 import { cn } from "@/lib/utils";
 import type { AssignedStudent } from "@/app/admin/mentors/[id]/profile-data";
@@ -108,17 +108,12 @@ export function StudentsRoster({
 
       <section className="mt-6 overflow-hidden rounded-xl bg-surface-default">
         <div className="flex items-center justify-end gap-3 px-4 py-3 sm:px-6">
-          <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border-default p-2.5 text-text-muted sm:w-[281px] sm:flex-none">
-            <Search01 className="size-4 shrink-0" />
-            <span className="sr-only">Search by name or email</span>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by name or email"
-              className="w-full min-w-0 bg-transparent font-work text-sm text-text-primary outline-none placeholder:text-text-muted"
-            />
-          </label>
+          <SearchField
+            value={search}
+            onValueChange={setSearch}
+            placeholder="Search by name or email"
+            className="min-w-0 flex-1 sm:w-[281px] sm:flex-none"
+          />
           <button
             type="button"
             onClick={() => setFilterOpen(true)}
@@ -154,7 +149,6 @@ export function StudentsRoster({
             <tbody>
               {loading && <MenteeTableRowsSkeleton />}
               {rows.map((student) => {
-                const tone = progressTone(student);
                 const pill = studentStatusPill[student.status];
                 return (
                   <tr key={student.email} className="h-[69px] border-b border-border-default">
@@ -180,8 +174,8 @@ export function StudentsRoster({
                     </td>
                     <td className="px-2.5 py-3">
                       <div className="flex items-center gap-4">
-                        <span className={cn("w-9 text-lg/6 font-semibold", tone.text)}>{progressLabel(student)}</span>
-                        <ProgressBar value={student.progress ?? 0} fillClassName={tone.bar} className="w-[150px]" />
+                        <span className="w-9 text-lg/6 font-semibold text-text-primary">{progressLabel(student)}</span>
+                        <ProgressBar value={student.progress ?? 0} className="w-[150px]" />
                       </div>
                     </td>
                     <td className="px-2.5">

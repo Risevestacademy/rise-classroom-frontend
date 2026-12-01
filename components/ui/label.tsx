@@ -8,11 +8,14 @@ function Label({
   className,
   icon,
   required = false,
+  hideOptional = false,
   children,
   ...props
 }: React.ComponentProps<typeof Field.Label> & {
   icon?: React.ReactNode
   required?: boolean
+  /* Read-only fields aren't something the user fills in, so "(Optional)" would mislead. */
+  hideOptional?: boolean
 }) {
   return (
     <Field.Label
@@ -26,7 +29,7 @@ function Label({
 
       {required ? (
         <span className="text-text-error">*</span>
-      ) : (
+      ) : hideOptional ? null : (
         <>
           <span className="text-xs font-medium text-text-muted">(Optional)</span>
 

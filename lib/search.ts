@@ -1,0 +1,563 @@
+import * as React from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+
+import { curriculumApis } from "@/features/curriculum/api";
+import type {
+  CurriculumModule,
+  CurriculumRecord,
+} from "@/features/curriculum/types";
+import {
+  adminQueries,
+  type AdminUser,
+  type Cohort,
+  type Track,
+} from "@/lib/admin";
+import { api, type Envelope } from "@/lib/api";
+import { cohortLabel } from "@/lib/cohorts";
+import { liveSessionQueries, type LiveSession } from "@/lib/live-sessions";
+import { useCurrentMinute } from "@/lib/use-current-minute";
+import { useDebounced } from "@/lib/use-debounced";
+
+export const searchGroups = [
+  { value: "people", label: "People" },
+  { value: "cohorts", label: "Cohorts" },
+  { value: "tracks", label: "Tracks" },
+  { value: "curriculum", label: "Curriculum" },
+  { value: "sessions", label: "Live sessions" },
+] as const;
+
+export type SearchGroup = (typeof searchGroups)[number]["value"];
+
+export type SearchResultKind =
+  | "student"
+  | "instructor"
+  | "mentor"
+  | "cohort"
+  | "track"
+  | "curriculum"
+  | "module"
+  | "lesson"
+  | "assignment"
+  | "resource"
+  | "session";
+
+export type SearchResult = {
+  id: string;
+  kind: SearchResultKind;
+  title: string;
+  subtitle: string;
+  href: string;
+  /** People only. */
+  image?: string | null;
+  /** A short state worth seeing at a glance, e.g. "Suspended" or "Draft". */
+  status?: string;
+  score: number;
+};
+
+/** People are searched by the API; this many come back per search. */
+export const peopleLimit = 50;
+/** The shortest query that searches. */
+export const minQueryLength = 2;
+/** Live sessions are searched this many days either side of today. */
+export const sessionWindowDays = 90;
+
+// ---- Matching --------------------------------------------------------------------
+
+/** Lower case without accents, so "Adé" matches "ade". */
+export function normalize(text: string) {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim();
+}
+
+export function queryTokens(query: string) {
+  return normalize(query).split(/\s+/).filter(Boolean);
+}
+
+/**
+ * How well `title` (or, more weakly, `extra`) matches every word of the query;
+ * 0 when some word is missing. A whole title beats its start, which beats the
+ * start of a word, which beats a match inside a word.
+ */
+export function scoreMatch(query: string, title: string, extra: string[] = []) {
+  const tokens = queryTokens(query);
+  if (tokens.length === 0) return 0;
+  const name = normalize(title);
+  const rest = normalize(extra.join(" "));
+  if (!tokens.every((token) => name.includes(token) || rest.includes(token))) {
+    return 0;
+  }
+
+  const phrase = tokens.join(" ");
+  if (name === phrase) return 100;
+  if (name.startsWith(phrase)) return 80;
+  const words = name.split(/[^\p{L}\p{N}]+/u);
+  if (tokens.every((token) => words.some((word) => word.startsWith(token)))) {
+    return 60;
+  }
+  if (tokens.every((token) => name.includes(token))) return 40;
+  return 20;
+}
+
+/** Splits `text` into parts, marking the ones that match a query word. */
+export function highlightParts(text: string, query: string) {
+  const tokens = queryTokens(query);
+  const lower = normalize(text);
+  // Normalizing can change the length of a string with accents, so only
+  // highlight when it didn't.
+  if (tokens.length === 0 || lower.length !== text.length) {
+    return [{ text, match: false }];
+  }
+
+  const marked = new Array<boolean>(text.length).fill(false);
+  for (const token of tokens) {
+    let from = lower.indexOf(token);
+    while (from !== -1) {
+      marked.fill(true, from, from + token.length);
+      from = lower.indexOf(token, from + token.length);
+    }
+  }
+
+  const parts: { text: string; match: boolean }[] = [];
+  for (let i = 0; i < text.length; i += 1) {
+    const last = parts[parts.length - 1];
+    if (last && last.match === marked[i]) last.text += text[i];
+    else parts.push({ text: text[i], match: marked[i] });
+  }
+  return parts;
+}
+
+function ranked(results: SearchResult[]) {
+  return results
+    .filter((result) => result.score > 0)
+    .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+}
+
+// ---- Turning records into results ---------------------------------------------------
+
+const roleKinds = {
+  STUDENT: { kind: "student", href: "/admin/students", label: "Student" },
+  INSTRUCTOR: {
+    kind: "instructor",
+    href: "/admin/instructors",
+    label: "Instructor",
+  },
+  MENTOR: { kind: "mentor", href: "/admin/mentors", label: "Mentor" },
+} as const;
+
+export const kindLabels: Record<SearchResultKind, string> = {
+  student: "Student",
+  instructor: "Instructor",
+  mentor: "Mentor",
+  cohort: "Cohort",
+  track: "Track",
+  curriculum: "Curriculum",
+  module: "Module",
+  lesson: "Lesson",
+  assignment: "Assignment",
+  resource: "Resource",
+  session: "Live session",
+};
+
+/** Admins have no profile page, so only students, instructors and mentors show. */
+export function personResults(users: AdminUser[], query: string) {
+  return ranked(
+    users.flatMap((user): SearchResult[] => {
+      const role = roleKinds[user.role as keyof typeof roleKinds];
+      if (!role) return [];
+      const status =
+        user.status === "SUSPENDED"
+          ? "Suspended"
+          : user.onboardingStatus === "INVITED"
+            ? "Invited"
+            : undefined;
+      return [
+        {
+          id: user.id,
+          kind: role.kind,
+          title: user.name,
+          subtitle: [role.label, user.description || user.email].join(" · "),
+          href: `${role.href}/${user.id}`,
+          image: user.image,
+          status,
+          // The API found them by name or email, so they all match; the
+          // name decides the order.
+          score: Math.max(
+            scoreMatch(query, user.name, [
+              user.displayName ?? "",
+              user.description ?? "",
+            ]),
+            10,
+          ),
+        },
+      ];
+    }),
+  );
+}
+
+const cohortStatusLabels: Record<Cohort["status"], string> = {
+  ONGOING: "Ongoing",
+  COMPLETED: "Completed",
+  TERMINATED: "Terminated",
+};
+
+export function cohortResults(cohorts: Cohort[], query: string) {
+  return ranked(
+    cohorts.map((cohort) => ({
+      id: cohort.id,
+      kind: "cohort",
+      title: cohortLabel(cohort.name),
+      subtitle: [cohort.year, cohortStatusLabels[cohort.status]]
+        .filter(Boolean)
+        .join(" · "),
+      href: `/admin/cohorts/${cohort.id}`,
+      score: scoreMatch(query, cohort.name, [cohort.year]),
+    })),
+  );
+}
+
+export function trackResults(tracks: Track[], query: string) {
+  return ranked(
+    tracks.map((track) => ({
+      id: track.id,
+      kind: "track",
+      title: track.name,
+      subtitle: track.description || "Track",
+      href: `/admin/tracks/${track.id}`,
+      status: track.status === "SUSPENDED" ? "Suspended" : undefined,
+      score: scoreMatch(query, track.name),
+    })),
+  );
+}
+
+/** A curriculum and everything in it: modules, lessons, assignments and resources. */
+export function curriculumResults(
+  curriculum: CurriculumRecord,
+  modules: CurriculumModule[] | undefined,
+  trackName: string | undefined,
+  query: string,
+) {
+  const base = `/admin/curriculum/${curriculum.id}`;
+  const draft = (status: string | undefined) =>
+    status === "DRAFT" ? "Draft" : undefined;
+  const results: SearchResult[] = [
+    {
+      id: curriculum.id,
+      kind: "curriculum",
+      title: curriculum.title,
+      subtitle: [trackName, curriculum.cohort?.name].filter(Boolean).join(" · ") ||
+        "Curriculum",
+      href: base,
+      status: draft(curriculum.publishStatus),
+      score: scoreMatch(query, curriculum.title),
+    },
+  ];
+
+  (modules ?? []).forEach((module, index) => {
+    const where = `Module ${index + 1} · ${curriculum.title}`;
+    const moduleHref = `${base}/modules/${module.id}`;
+    results.push({
+      id: module.id,
+      kind: "module",
+      title: module.title,
+      subtitle: where,
+      href: moduleHref,
+      status: draft(module.status),
+      score: scoreMatch(query, module.title),
+    });
+    module.lessons.forEach((lesson) => {
+      results.push({
+        id: lesson.id,
+        kind: "lesson",
+        title: lesson.title,
+        subtitle: `${module.title} · ${curriculum.title}`,
+        href: moduleHref,
+        score: scoreMatch(query, lesson.title),
+      });
+    });
+    module.assignments.forEach((assignment) => {
+      results.push({
+        id: assignment.id,
+        kind: "assignment",
+        title: assignment.title,
+        subtitle: where,
+        href: `${base}?${new URLSearchParams({ tab: "assignments", assignment: assignment.id })}`,
+        status: draft(assignment.status),
+        score: scoreMatch(query, assignment.title),
+      });
+    });
+    const resources = [
+      ...module.resources,
+      ...module.lessons.flatMap((lesson) => lesson.resources),
+    ];
+    resources.forEach((resource) => {
+      results.push({
+        id: resource.id,
+        kind: "resource",
+        title: resource.title || resource.name,
+        subtitle: where,
+        href: `${base}?${new URLSearchParams({ tab: "resources", resource: resource.id })}`,
+        status: draft(resource.status),
+        score: scoreMatch(query, resource.title || resource.name, [resource.name]),
+      });
+    });
+  });
+
+  return results;
+}
+
+const sessionDate = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function formatSessionDate(session: LiveSession) {
+  const [year, month, day] = session.date.split("-").map(Number);
+  return `${sessionDate.format(new Date(Date.UTC(year, month - 1, day)))} · ${session.startTime}`;
+}
+
+/**
+ * One result per session, or per repeating series: its next occurrence, or
+ * its latest one once they're all over, so a weekly class doesn't fill the list.
+ */
+export function sessionResults(
+  sessions: LiveSession[],
+  query: string,
+  now: number,
+) {
+  const series = new Map<string, LiveSession[]>();
+  for (const session of sessions) {
+    const key = session.seriesId ?? session.id;
+    series.set(key, [...(series.get(key) ?? []), session]);
+  }
+
+  return ranked(
+    Array.from(series.values()).map((occurrences) => {
+      const sorted = [...occurrences].sort((a, b) =>
+        a.startsAt.localeCompare(b.startsAt),
+      );
+      const session =
+        sorted.find((item) => Date.parse(item.endsAt) >= now) ??
+        sorted[sorted.length - 1];
+      const more = sorted.length - 1;
+      return {
+        id: session.id,
+        kind: "session" as const,
+        title: session.title,
+        subtitle: [
+          formatSessionDate(session),
+          session.hostName,
+          more > 0 && `${more} more in series`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        href: `/admin/live-sessions?session=${session.id}`,
+        status:
+          session.status === "live"
+            ? "Live"
+            : session.status === "completed"
+              ? "Ended"
+              : undefined,
+        score: scoreMatch(query, session.title, [
+          session.trackName,
+          session.hostName,
+        ]),
+      };
+    }),
+  );
+}
+
+// ---- Loading ---------------------------------------------------------------------
+
+function sessionWindow(today = new Date()) {
+  const day = (offset: number) =>
+    new Date(
+      Date.UTC(
+        today.getUTCFullYear(),
+        today.getUTCMonth(),
+        today.getUTCDate() + offset,
+      ),
+    ).toISOString();
+  return { from: day(-sessionWindowDays), to: day(sessionWindowDays + 1) };
+}
+
+const curriculumListQuery = {
+  queryKey: ["search", "curriculums"] as const,
+  queryFn: async () =>
+    (await api.get<Envelope<CurriculumRecord[]>>("/admin/curriculums")).data,
+  staleTime: 5 * 60_000,
+};
+
+export type SearchState = {
+  /** The debounced query the results are for. */
+  query: string;
+  results: Record<SearchGroup, SearchResult[]>;
+  loading: Record<SearchGroup, boolean>;
+  failed: Record<SearchGroup, boolean>;
+  /** How many people the API found, which can be more than it sent. */
+  peopleTotal: number;
+  retry: () => void;
+};
+
+/**
+ * Admin search. People are searched by the API; everything else has no search
+ * endpoint, so it's loaded once (when `enabled`) and filtered here.
+ */
+export function useAdminSearch(
+  rawQuery: string,
+  { enabled = true, debounce = 250 }: { enabled?: boolean; debounce?: number } = {},
+): SearchState {
+  const query = useDebounced(rawQuery.trim(), debounce);
+  const active = query.length >= minQueryLength;
+  const [range] = React.useState(sessionWindow);
+
+  const people = useQuery({
+    ...adminQueries.users({ search: query, limit: peopleLimit }),
+    enabled: enabled && active,
+  });
+  const cohorts = useQuery({ ...adminQueries.cohorts(), enabled });
+  const tracks = useQuery({ ...adminQueries.tracks(), enabled });
+  const curriculums = useQuery({ ...curriculumListQuery, enabled });
+  const sessions = useQuery({ ...liveSessionQueries.list(range), enabled });
+  const modules = useQueries({
+    queries: (curriculums.data ?? []).map((curriculum) => ({
+      ...curriculumApis.admin.queries.modules(curriculum.id),
+      enabled,
+    })),
+  });
+
+  const now = useCurrentMinute() ?? 0;
+  const trackNames = new Map(tracks.data?.map((track) => [track.id, track.name]));
+
+  const results: Record<SearchGroup, SearchResult[]> = {
+    people: active && people.data ? personResults(people.data.items, query) : [],
+    cohorts: active ? cohortResults(cohorts.data ?? [], query) : [],
+    tracks: active ? trackResults(tracks.data ?? [], query) : [],
+    curriculum: active
+      ? ranked(
+          (curriculums.data ?? []).flatMap((curriculum, index) =>
+            curriculumResults(
+              curriculum,
+              modules[index]?.data,
+              trackNames.get(curriculum.trackId),
+              query,
+            ),
+          ),
+        )
+      : [],
+    sessions: active ? sessionResults(sessions.data ?? [], query, now) : [],
+  };
+
+  const waiting = active && enabled;
+  return {
+    query: active ? query : "",
+    results,
+    loading: {
+      people: waiting && (people.isPending || rawQuery.trim() !== query),
+      cohorts: waiting && cohorts.isPending,
+      tracks: waiting && tracks.isPending,
+      curriculum:
+        waiting &&
+        (curriculums.isPending || modules.some((module) => module.isPending)),
+      sessions: waiting && sessions.isPending,
+    },
+    failed: {
+      people: people.isError,
+      cohorts: cohorts.isError,
+      tracks: tracks.isError,
+      curriculum: curriculums.isError || modules.some((module) => module.isError),
+      sessions: sessions.isError,
+    },
+    peopleTotal: people.data?.total ?? 0,
+    retry: () => {
+      for (const failed of [people, cohorts, tracks, curriculums, sessions, ...modules]) {
+        if (failed.isError) void failed.refetch();
+      }
+    },
+  };
+}
+
+// ---- Recent searches ---------------------------------------------------------------
+
+const recentKey = "rise.admin.recent-searches";
+const recentLimit = 5;
+
+function parseRecent(raw: string): string[] {
+  try {
+    const saved = JSON.parse(raw);
+    return Array.isArray(saved) ? saved.filter((item) => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+const recentChanged = "rise:recent-searches";
+
+function subscribeRecent(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(recentChanged, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(recentChanged, onChange);
+  };
+}
+
+function recentSnapshot() {
+  try {
+    return localStorage.getItem(recentKey) ?? "[]";
+  } catch {
+    return "[]";
+  }
+}
+
+const readRecent = () => parseRecent(recentSnapshot());
+
+/** The last few searches on this device, newest first. */
+export function useRecentSearches() {
+  const saved = React.useSyncExternalStore(
+    subscribeRecent,
+    recentSnapshot,
+    () => "[]",
+  );
+  const recent = React.useMemo(() => parseRecent(saved), [saved]);
+
+  const save = React.useCallback((next: string[]) => {
+    try {
+      localStorage.setItem(recentKey, JSON.stringify(next));
+    } catch {
+      // Private mode or a full store; the list just isn't kept.
+    }
+    window.dispatchEvent(new Event(recentChanged));
+  }, []);
+
+  return {
+    recent,
+    add: React.useCallback(
+      (query: string) => {
+        const trimmed = query.trim();
+        if (trimmed.length < minQueryLength) return;
+        const rest = readRecent().filter(
+          (item) => normalize(item) !== normalize(trimmed),
+        );
+        save([trimmed, ...rest].slice(0, recentLimit));
+      },
+      [save],
+    ),
+    remove: React.useCallback(
+      (query: string) => save(readRecent().filter((item) => item !== query)),
+      [save],
+    ),
+    clear: React.useCallback(() => save([]), [save]),
+  };
+}
+
+export function searchHref(query: string, group?: SearchGroup) {
+  const params = new URLSearchParams({ q: query.trim() });
+  if (group) params.set("tab", group);
+  return `/admin/search?${params}`;
+}

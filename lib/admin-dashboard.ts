@@ -88,8 +88,8 @@ export type UpcomingActivity = {
 };
 
 /**
- * PENDING-BACKEND: the API has no engagement, health, at-risk, grading queue
- * or activity feed data. These figures are placeholders so the
+ * PENDING-BACKEND: the API has no engagement, health, at-risk or activity
+ * feed data. These figures are placeholders so the
  * dashboard matches the design until it does.
  */
 export const dashboardMock = {
@@ -100,7 +100,6 @@ export const dashboardMock = {
     TrackKey,
     number
   >,
-  assignmentsAwaitingGrading: 12,
   recentActivity: [
     {
       id: "a1",

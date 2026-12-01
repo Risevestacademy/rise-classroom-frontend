@@ -3,7 +3,7 @@
 import * as React from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Add01, Filter, MoreHorizontal, Search01 } from "@/assets/icons";
+import { Add01, Filter, MoreHorizontal } from "@/assets/icons";
 import { AdminTopNav } from "@/components/AdminTopNav";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import {
@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pagination } from "@/components/ui/pagination";
+import { SearchField } from "@/components/ui/search-field";
 import { usePageParams } from "@/lib/use-page-params";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -206,21 +207,16 @@ export default function MentorsPage() {
 
         <section className="mt-6 overflow-hidden rounded-xl bg-surface-default">
           <div className="flex items-center justify-end gap-3 px-4 py-3 sm:px-6">
-            <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border-default p-2.5 text-text-muted sm:w-[281px] sm:flex-none">
-              <Search01 className="size-4 shrink-0" />
-              <span className="sr-only">Search by name or email</span>
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  // A new search starts from the first page again.
-                  setPage(1);
-                }}
-                placeholder="Search by name or email"
-                className="w-full min-w-0 bg-transparent font-work text-sm text-text-primary outline-none placeholder:text-text-muted"
-              />
-            </label>
+            <SearchField
+              value={search}
+              onValueChange={(value) => {
+                setSearch(value);
+                // A new search starts from the first page again.
+                setPage(1);
+              }}
+              placeholder="Search by name or email"
+              className="min-w-0 flex-1 sm:w-[281px] sm:flex-none"
+            />
             <button
               type="button"
               onClick={() => setFilterOpen(true)}

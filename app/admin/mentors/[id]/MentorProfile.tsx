@@ -32,17 +32,13 @@ import {
 } from "@/components/MentorOverviewCards";
 import { StatCard } from "@/components/StatCard";
 import { StudentsRoster } from "@/components/StudentsRoster";
-import { ActivityCard } from "@/components/student-profile/ActivityTab";
 import {
-  ActivityCardSkeleton,
   MenteeTableRowsSkeleton,
   MentorOverviewSkeleton,
   ProfileSummarySkeleton,
 } from "@/components/student-profile/skeletons";
 import {
-  ActivityTimeline,
   Card,
-  CardHeader,
   DetailItem,
   MessageButton,
 } from "@/components/student-profile/shared";
@@ -78,17 +74,13 @@ import { useOverallProgress } from "@/lib/student-profile";
 import { useCurrentMinute } from "@/lib/use-current-minute";
 import { useTabParam } from "@/lib/use-tab-param";
 import { cn } from "@/lib/utils";
-import {
-  instructorRecentActivity,
-  mentorActivity,
-  mentorActivityFilters,
-  type AssignedStudent,
-} from "./profile-data";
+import type { AssignedStudent } from "./profile-data";
 
 const tabs = [
   { value: "overview", label: "Overview" },
   { value: "students", label: "Students" },
-  { value: "activity", label: "Activity" },
+  // Hidden until the API has an activity feed.
+  // { value: "activity", label: "Activity" },
 ] as const;
 
 type Tab = (typeof tabs)[number]["value"];
@@ -199,14 +191,6 @@ export function MentorProfile({
 
           {mentor && tab === "overview" && <OverviewTab mentor={mentor} onTabChange={setTab} />}
           {mentor && tab === "students" && <StudentsTab mentor={mentor} />}
-          {mentor && tab === "activity" && (
-            <ActivityCard
-              subtitle={`Recent activity and mentoring history for ${mentor.name}.`}
-              filters={mentorActivityFilters}
-              groups={mentorActivity(mentor.name)}
-              className="max-w-[730px]"
-            />
-          )}
         </div>
       </main>
 
@@ -369,17 +353,6 @@ function OverviewTab({
           }
           onViewAll={() => router.push("/admin/calendar")}
         />
-        <Card className="gap-4">
-          <CardHeader title="Recent Activities" />
-          {/* The Overview shows the two most recent days. */}
-          <ActivityTimeline
-            groups={
-              isMentor
-                ? mentorActivity(mentor.name).slice(0, 2)
-                : instructorRecentActivity
-            }
-          />
-        </Card>
       </div>
     </div>
   );
@@ -388,7 +361,6 @@ function OverviewTab({
 function ProfileCard({ mentor }: { mentor: Mentor }) {
   const user: AdminUser = mentor.user;
 
-  // PENDING-BACKEND: the API has no job title for a mentor.
   const details = [
     { icon: Call02, value: user.phoneNumber || "--" },
     {
@@ -415,7 +387,9 @@ function ProfileCard({ mentor }: { mentor: Mentor }) {
             <p className="truncate text-2xl font-semibold text-text-primary">
               {nameWithDisplayName(mentor.user)}
             </p>
-            <p className="truncate font-work text-sm text-text-secondary">--</p>
+            <p className="truncate font-work text-sm text-text-secondary">
+              {user.description || "--"}
+            </p>
             <MentorBadges mentor={mentor} />
           </div>
         </div>
@@ -501,8 +475,6 @@ function TabSkeleton({ tab }: { tab: Tab }) {
       return <MentorOverviewSkeleton />;
     case "students":
       return <StudentsTabSkeleton />;
-    case "activity":
-      return <ActivityCardSkeleton className="max-w-[730px]" />;
   }
 }
 

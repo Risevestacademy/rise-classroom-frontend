@@ -68,12 +68,14 @@ function InputWrapper({
     <div
       className={cn(
         sizeVariant[size],
-        "flex items-center rounded-lg border border-border-default bg-transparent font-work text-text-primary transition-colors",
+        "flex items-center rounded-lg border border-border-strong bg-surface-default font-work text-text-primary transition-colors",
         "has-[input:placeholder-shown]:text-icon-muted",
         "hover:bg-surface-subtle",
         "has-[input:focus]:border-border-focus has-[input:focus]:bg-surface-subtle",
-        "has-[[data-disabled]]:border-border-default has-[[data-disabled]]:bg-transparent has-[[data-disabled]]:text-text-disabled",
-        "has-[[data-invalid]]:border-border-error has-[[data-invalid]]:bg-transparent has-[[data-invalid]]:text-text-error",
+        /* Locked fields get a filled, borderless look so they can't be mistaken for an empty field waiting for input. */
+        "has-[[data-disabled]]:border-transparent has-[[data-disabled]]:bg-neutral-200/70 has-[[data-disabled]]:text-text-secondary has-[[data-disabled]]:hover:bg-neutral-200/70",
+        "has-[[data-invalid]]:border-border-error has-[[data-invalid]]:bg-surface-default has-[[data-invalid]]:text-text-error",
+        "data-[invalid]:border-border-error",
         className
       )}
       {...props}
@@ -116,7 +118,7 @@ function Input(props: InputProps) {
         type={nativeInputType[type]}
         className={cn(
           "w-full outline-none placeholder:text-text-muted",
-          "disabled:cursor-not-allowed disabled:placeholder:text-text-disabled",
+          "disabled:cursor-not-allowed disabled:bg-transparent disabled:placeholder:text-text-disabled",
           "data-[invalid]:placeholder:text-text-error",
           className
         )}

@@ -8,7 +8,6 @@ import { Menu } from "@base-ui/react/menu";
 import { Filter, MoreVertical, Network, Plus } from "lucide-react";
 import { cn } from "cn";
 
-import { Search } from "@/assets/icons";
 import { AdminTopNav } from "@/components/AdminTopNav";
 import { CurriculumFilterDialog } from "@/features/curriculum/components/CurriculumFilterDialog";
 import { CurriculumStats } from "@/features/curriculum/components/CurriculumStats";
@@ -16,6 +15,7 @@ import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { SuccessToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SearchField } from "@/components/ui/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { curriculumApis } from "@/features/curriculum/api";
 import { trackDetails } from "@/features/curriculum/mappers";
@@ -50,11 +50,25 @@ export default function CurriculumPage({
     null,
   );
 
+  // The row goes as soon as the delete is confirmed, and comes back if it fails.
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => api.deleteCurriculum(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: api.keys.list() });
+    mutationFn: (target: Curriculum) => api.deleteCurriculum(target.id),
+    onMutate: async (target) => {
       setDeleteTarget(null);
+      await queryClient.cancelQueries({ queryKey: api.keys.list() });
+      const lists = queryClient.getQueriesData<Curriculum[]>({
+        queryKey: api.keys.list(),
+      });
+      queryClient.setQueriesData<Curriculum[]>(
+        { queryKey: api.keys.list() },
+        (list) => list?.filter((item) => item.id !== target.id),
+      );
+      return { lists };
+    },
+    onError: (_error, _target, context) => {
+      for (const [key, list] of context?.lists ?? []) {
+        queryClient.setQueryData(key, list);
+      }
     },
   });
 
@@ -94,6 +108,13 @@ export default function CurriculumPage({
           {!showEmptyState && <CreateCurriculumButton />}
         </div>
 
+        {deleteMutation.isError && (
+          <p role="alert" className="mt-4 text-sm text-text-error">
+            Couldn&apos;t delete &ldquo;{deleteMutation.variables.title}&rdquo;.
+            Please try again.
+          </p>
+        )}
+
         {curriculaQuery.isError ? (
           <p className="py-20 text-center text-sm text-neutral-400">
             {curriculaQuery.error.message}
@@ -118,16 +139,13 @@ export default function CurriculumPage({
         ) : (
           <div className="mt-6 flex flex-col gap-3">
             <div className="flex flex-col gap-3 rounded-xl bg-white p-4 sm:flex-row sm:justify-end">
-              <div className="flex h-11 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-neutral-400 sm:w-80">
-                <Search />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search curriculum"
-                  className="w-full bg-transparent text-sm text-neutral-800 placeholder:text-neutral-400 focus:outline-none"
-                />
-              </div>
+              <SearchField
+                size="medium"
+                value={search}
+                onValueChange={setSearch}
+                placeholder="Search curriculum"
+                className="sm:w-80"
+              />
               <Button
                 variant="secondary"
                 size="lg"
@@ -261,8 +279,7 @@ export default function CurriculumPage({
         open={deleteTarget !== null}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         itemName={deleteTarget?.title ?? ""}
-        isPending={deleteMutation.isPending}
-        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
       />
 
       {createdTitle && (

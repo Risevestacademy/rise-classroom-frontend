@@ -1,3 +1,4 @@
+import * as React from "react";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 
 import { curriculumApis } from "@/features/curriculum/api";
@@ -5,13 +6,16 @@ import type {
   CurriculumModule,
   CurriculumRecord,
 } from "@/features/curriculum/types";
-import type { AdminUser } from "@/lib/admin";
+import { adminQueries, type AdminUser } from "@/lib/admin";
 import { api, type Envelope, type Paginated } from "@/lib/api";
 import {
+  isForStudent,
   isMentorshipWith,
   liveSessionQueries,
+  nextOfEachSeries,
   stillAhead,
   toUpcomingSession,
+  upcomingRange,
 } from "@/lib/live-sessions";
 import { mentorQueries } from "@/lib/mentors";
 import { useCurrentMinute } from "@/lib/use-current-minute";
@@ -97,6 +101,9 @@ export type StudentProgress = {
   modules: ModuleProgress[];
 };
 
+export const lessonCount = (total: number) =>
+  `${total} ${total === 1 ? "lesson" : "lessons"}`;
+
 const percent = (completed: number, total: number) =>
   total === 0 ? null : Math.round((completed / total) * 100);
 
@@ -135,9 +142,10 @@ export function studentProgress(
 
 /**
  * The student's progress through their first track's curriculum. The overall
- * figure is the API's for that enrollment. PENDING-BACKEND: admins can't read
- * which lessons a student has completed (`/admin/progress` stays empty), so the
- * modules are listed without progress.
+ * figure and lesson counts are the API's for that enrollment. PENDING-BACKEND:
+ * admins can't read which lessons a student has completed (`/admin/progress`
+ * stays empty even for students with completed lessons), so the modules are
+ * listed with their lesson counts but no progress.
  */
 export function useStudentProgress(student: AdminUser) {
   const membership = student.studentProfile?.[0];
@@ -157,17 +165,18 @@ export function useStudentProgress(student: AdminUser) {
   const isPending =
     (cohortId.length > 0 && trackId.length > 0 && curriculum.isPending) ||
     (curriculumId.length > 0 && modules.isPending);
-  const overall =
-    enrollment?.progress?.percentage ??
-    student.learningProgress?.percentage ??
-    null;
+  const lessons = enrollment?.progress ?? student.learningProgress ?? null;
 
   return {
     isPending,
     error: curriculum.error ?? modules.error,
     progress: isPending
       ? undefined
-      : { ...studentProgress(modules.data ?? []), overall },
+      : {
+          ...studentProgress(modules.data ?? []),
+          overall: lessons?.percentage ?? null,
+          lessons,
+        },
   };
 }
 
@@ -293,6 +302,50 @@ export function useOverallProgress(targets: ProgressTarget[]) {
  * A student's sessions with their mentor. PENDING-BACKEND: who attended isn't
  * recorded, so only the sessions held so far are counted.
  */
+/**
+ * A mentor's job title. The mentor on a student record doesn't carry it, so
+ * it comes from the mentor's own user record.
+ */
+export function useMentorJobTitle(mentor: AdminUser["mentor"]) {
+  const user = useQuery({
+    ...adminQueries.user(mentor?.id ?? ""),
+    enabled: Boolean(mentor),
+  });
+  return user.data?.description || "--";
+}
+
+/** Sessions on the student's Overview before "View all". */
+const VISIBLE_SESSIONS = 3;
+
+/** The next sessions a student is invited to, each repeating one once. */
+export function useStudentSessions(student: AdminUser) {
+  const now = useCurrentMinute();
+  // Fixed when the profile opens, so the query isn't refetched every minute.
+  const [range] = React.useState(() => upcomingRange(Date.now()));
+  const list = useQuery(liveSessionQueries.list(range));
+  const memberships = student.studentProfile ?? [];
+  const invitedTo = {
+    cohortIds: new Set(memberships.flatMap((m) => (m.cohort ? [m.cohort.id] : []))),
+    trackIds: new Set(
+      memberships.flatMap((m) =>
+        (m.enrollment ?? []).flatMap((e) => (e.track ? [e.track.id] : [])),
+      ),
+    ),
+    mentor: student.mentor,
+  };
+  return {
+    loading: list.isPending || now === null,
+    failed: list.isError,
+    items:
+      now === null
+        ? []
+        : stillAhead(nextOfEachSeries(list.data ?? []), now)
+            .filter((session) => isForStudent(session, invitedTo))
+            .slice(0, VISIBLE_SESSIONS)
+            .map((session) => toUpcomingSession(session, now)),
+  };
+}
+
 export function useMentorshipSessions(mentor: AdminUser["mentor"]) {
   const now = useCurrentMinute();
   const list = useQuery({

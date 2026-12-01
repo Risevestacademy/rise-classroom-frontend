@@ -127,7 +127,8 @@ export function CalendarScreen({
     () =>
       (calendar.data ?? [])
         .filter((item) => inCohort(item, cohortId))
-        .filter((item) => !readOnly || isEventItem(item))
+        // Tasks are hidden everywhere until their screens are ready.
+        .filter(isEventItem)
         .map((item) => toCalendarEvent(item, `/${area}`))
         .map((event) => (readOnly ? { ...event, canEdit: false } : event)),
     [calendar.data, cohortId, area, readOnly],

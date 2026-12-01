@@ -30,6 +30,7 @@ export function AppSidebar({
   mobileTop,
   showUserMenu = true,
   footer,
+  onIntent,
 }: {
   homeHref: string;
   sections: NavSectionConfig[];
@@ -39,6 +40,8 @@ export function AppSidebar({
   showUserMenu?: boolean;
   /** Replaces the user card at the foot of the sidebar. */
   footer?: React.ReactNode;
+  /** Called when the user looks set to open a link, to start loading its data. */
+  onIntent?: (href: string) => void;
 }) {
   const pathname = usePathname();
   const { open, setOpen } = useSidebarNav();
@@ -93,6 +96,7 @@ export function AppSidebar({
               label={section.label}
               items={section.items}
               pathname={pathname}
+              onIntent={onIntent}
             />
           ))}
         </div>
@@ -105,6 +109,7 @@ export function AppSidebar({
                   key={item.href}
                   item={item}
                   isActive={isActivePath(pathname, item.href)}
+                  onIntent={onIntent}
                 />
               ))}
             </div>
@@ -130,10 +135,12 @@ function NavSection({
   label,
   items,
   pathname,
+  onIntent,
 }: {
   label: string;
   items: NavItem[];
   pathname: string;
+  onIntent?: (href: string) => void;
 }) {
   return (
     <div className="space-y-1">
@@ -145,20 +152,47 @@ function NavSection({
           key={item.href}
           item={item}
           isActive={isActivePath(pathname, item.href)}
+          onIntent={onIntent}
         />
       ))}
     </div>
   );
 }
 
+/* A pointer resting this long on a link counts as heading there; one just passing over doesn't. */
+const HOVER_INTENT_MS = 100;
+
+/** Pointer, focus and touch handlers that call `onIntent` once the user looks set to follow a link. */
+function useLinkIntent(onIntent: (() => void) | undefined) {
+  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const cancel = () => clearTimeout(timer.current);
+  React.useEffect(() => cancel, []);
+
+  if (!onIntent) return {};
+  return {
+    onMouseEnter: () => {
+      cancel();
+      timer.current = setTimeout(onIntent, HOVER_INTENT_MS);
+    },
+    onMouseLeave: cancel,
+    onFocus: onIntent,
+    onTouchStart: onIntent,
+  };
+}
+
 function SidebarNavItem({
   item,
   isActive,
+  onIntent,
 }: {
   item: NavItem;
   isActive: boolean;
+  onIntent?: (href: string) => void;
 }) {
   const Icon = item.icon;
+  const intent = useLinkIntent(
+    onIntent && !isActive ? () => onIntent(item.href) : undefined,
+  );
 
   return (
     <div className="relative flex w-full items-center px-2">
@@ -169,6 +203,7 @@ function SidebarNavItem({
       <Link
         href={item.href}
         data-tour={`nav:${item.href}`}
+        {...intent}
         className={cn(
           "flex h-10 w-full items-center gap-3 rounded-md px-3 text-sm font-medium",
           /* Makes room for a long title beside the count. */

@@ -23,8 +23,7 @@ export const actionsMenuItemClass =
 /**
  * The mentor or instructor actions menu: the "…" on a list row, or the "⋮"
  * button on their profile, which leaves out View profile. Only mentors can be
- * assigned students. PENDING-BACKEND: there's no delete endpoint, so Delete
- * doesn't do anything yet.
+ * assigned students.
  */
 export function MentorActionsMenu({
   mentor,
@@ -104,16 +103,13 @@ export function MentorActionsMenu({
                 }
                 closeOnClick={false}
                 onClick={() => deactivate.mutate()}
-                className={cn(actionsMenuItemClass, deactivate.isError && "text-text-error")}
+                className={cn(actionsMenuItemClass, "text-text-error")}
               >
                 {deactivate.isPending
                   ? "Deactivating…"
                   : deactivate.isError
                     ? getUpdateUserErrorMessage(deactivate.error)
                     : `Deactivate ${noun}`}
-              </Menu.Item>
-              <Menu.Item className="flex cursor-pointer p-2 text-text-error outline-none data-highlighted:bg-neutral-200">
-                Delete {noun}
               </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>

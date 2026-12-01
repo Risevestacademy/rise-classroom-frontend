@@ -129,11 +129,12 @@ describe("CalendarFilterDialog", () => {
       <CalendarFilterDialog open onOpenChange={vi.fn()} value={noFilters} onApply={onApply} />
     );
 
-    await user.click(screen.getByRole("checkbox", { name: /Tasks/ }));
+    expect(screen.queryByRole("checkbox", { name: /Tasks/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /Events/ }));
     await user.click(await screen.findByRole("checkbox", { name: "Backend" }));
     await user.click(screen.getByRole("button", { name: "Apply filters" }));
 
-    expect(onApply).toHaveBeenCalledWith({ kinds: ["task"], trackIds: ["track-2"] });
+    expect(onApply).toHaveBeenCalledWith({ kinds: ["event"], trackIds: ["track-2"] });
   });
 
   it("clears everything", async () => {

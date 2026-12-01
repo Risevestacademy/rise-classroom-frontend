@@ -100,7 +100,7 @@ export function DiscardChangesDialog({
           <Button variant="secondary" size="lg" onClick={onKeepEditing}>
             Keep editing
           </Button>
-          <Button size="lg" onClick={onDiscard}>
+          <Button variant="destructive" size="lg" onClick={onDiscard}>
             Discard
           </Button>
         </div>

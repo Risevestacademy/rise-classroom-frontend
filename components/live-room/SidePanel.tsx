@@ -33,6 +33,10 @@ export type PanelTab = "participants" | "chat";
 
 const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
 
+/* A thin dark scrollbar with its own lane, so it never sits over the right-aligned bubbles. */
+const roomScrollClass =
+  "-mr-3 pr-3 [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:var(--color-room-menu-border)_transparent]";
+
 /** The side panel's frame: a title, an optional count, and a close button. */
 function Panel({
   title,
@@ -160,7 +164,7 @@ export function ParticipantsPanel({
           Add people
         </button>
       )}
-      <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+      <ul className={cn("flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto", roomScrollClass)}>
         {participants.map((participant) => (
           <ParticipantRow
             key={participant.identity}
@@ -391,7 +395,7 @@ export function ChatPanel({
 
   return (
     <Panel title="Chat" opening={opening} leaving={leaving} onClose={onClose}>
-      <ol ref={listRef} aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+      <ol ref={listRef} aria-live="polite" className={cn("flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto", roomScrollClass)}>
         {messages.length === 0 && (
           <li className="m-auto max-w-[240px] text-center font-work text-sm text-room-text-muted">
             {loading ? "Loading messages…" : "Messages are only seen by people invited to this session."}

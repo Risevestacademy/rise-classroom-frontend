@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, type Envelope, type Paginated } from "@/lib/api";
 import type { OnboardingStatus, Role, UserStatus } from "@/lib/auth";
@@ -40,6 +40,8 @@ export type AdminUser = {
   displayName?: string | null;
   phoneNumber?: string | null;
   location?: string | null;
+  /** Short bio; mentors use it for their job title. */
+  description?: string | null;
   email: string;
   image?: string | null;
   role: Role;
@@ -170,7 +172,7 @@ export type MentorSummary = {
   unassignedStudents: number;
 };
 
-async function listUsers(filters: UserFilters = {}) {
+export async function listUsers(filters: UserFilters = {}) {
   const { data } = await api.get<
     Envelope<Paginated<AdminUser> & { summary?: MentorSummary }>
   >(
@@ -320,6 +322,45 @@ export type UpdateUserResult = {
 
 export function updateUser(id: string, input: UpdateUserInput) {
   return api.patch<Envelope<UpdateUserResult>>(`/admin/users/${id}`, input);
+}
+
+/* The fields the edit form changes; the update's reply may leave out the rest. */
+const editedFields = ["name", "firstName", "lastName", "displayName", "email", "status"] as const;
+
+/**
+ * Writes a user the API just saved into the cached lists and profile, rather
+ * than loading every people list again. A status change also moves them
+ * between counts and status-filtered lists, so only those are asked again.
+ */
+export function cacheUserUpdate(
+  queryClient: QueryClient,
+  user: AdminUser,
+  { statusChanged }: { statusChanged: boolean },
+) {
+  const edited = Object.fromEntries(
+    editedFields.filter((field) => field in user).map((field) => [field, user[field]]),
+  ) as Partial<AdminUser>;
+  const merge = (item: AdminUser) => (item.id === user.id ? { ...item, ...edited } : item);
+
+  queryClient.setQueryData<AdminUser>(adminKeys.user(user.id), (item) => item && merge(item));
+  queryClient.setQueriesData<Paginated<AdminUser>>(
+    {
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "admin" &&
+        queryKey[1] === "users" &&
+        typeof queryKey[2] === "object",
+    },
+    (page) => (Array.isArray(page?.items) ? { ...page, items: page.items.map(merge) } : page),
+  );
+  if (statusChanged) {
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "admin" &&
+        queryKey[1] === "users" &&
+        (queryKey[2] === "count" ||
+          (typeof queryKey[2] === "object" && queryKey[2] !== null && "status" in queryKey[2])),
+    });
+  }
 }
 
 export type UserDraft = Pick<
