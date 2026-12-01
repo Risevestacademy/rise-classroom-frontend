@@ -15,12 +15,18 @@ import {
   ArrowUpRight01,
   Calendar03,
   File02,
+  Mail02,
 } from "@/assets/icons";
 import { AdminTopNav } from "@/components/AdminTopNav";
 import { trackStyles } from "@/components/cohorts/CohortOverview";
 import { CircularProgress } from "@/components/ui/circular-progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminQueries } from "@/lib/admin";
+import {
+  attentionItems,
+  attentionQueries,
+  type AttentionItem,
+} from "@/lib/admin-attention";
 import { dashboardMock, toUpcomingActivity } from "@/lib/admin-dashboard";
 import {
   liveSessionQueries,
@@ -31,7 +37,6 @@ import {
 import { useCurrentMinute } from "@/lib/use-current-minute";
 import { ActivityTimeline } from "@/components/student-profile/shared";
 import { cohortQueries, trackKeyFor } from "@/lib/cohorts";
-import { daysLeftIn, weekRangeFor } from "@/lib/control-tower";
 import { useSelectedCohort } from "@/lib/selected-cohort";
 import { sessionQuery } from "@/lib/session-query";
 import { cn, greeting } from "@/lib/utils";
@@ -40,6 +45,7 @@ import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/MetricCard";
 import { AdminSetupChecklist } from "@/components/admin-setup/AdminSetup";
 import { DashboardEmptyState } from "@/components/DashboardEmptyState";
+import { AllClearState } from "@/components/platform-admin/AllClearState";
 
 const cardClass =
   "rounded-xl bg-surface-default shadow-[0_1px_3px_0_rgb(0_0_0/0.15)]";
@@ -68,14 +74,6 @@ const dateTones = [
   "bg-surface-brand text-text-info",
   "bg-[#fdeafc] text-[#960b93]",
 ];
-
-/** "Due today" on the last day of the week, counting down before that. */
-function checkInDue(now = new Date()) {
-  const days = daysLeftIn(weekRangeFor(now).weekEnd, now);
-  if (days <= 1) return "Due today";
-  if (days === 2) return "Due tomorrow";
-  return `Due in ${days - 1} days`;
-}
 
 /**
  * The admin dashboard. The server loads its figures first; with `loading` it
@@ -214,7 +212,7 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
             <AdminSetupChecklist fallback={<DashboardEmptyState />} />
           ) : (
             <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-[657fr_463fr]">
+              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[657fr_463fr]">
                 <section className={cn(cardClass, "flex flex-col gap-6 p-6")}>
                   <CardHeader
                     title="Program Health"
@@ -308,33 +306,13 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                     />
                   </div>
 
-                  <ul className="flex flex-col [&>li:last-child>a]:border-b-0">
-                    {/* PENDING-BACKEND: no at-risk data yet. */}
-                    <AttentionRow
-                      href="/admin/students"
-                      icon={UserMultiple}
-                      iconClassName="text-text-error"
-                      title="Student at risk"
-                      subtitle={`${dashboardMock.atRisk.newThisWeek} new this week`}
-                    />
-                    {/* PENDING-BACKEND: the control tower only has all-time
-                      check-in totals, not who has checked in this week. */}
-                    <AttentionRow
-                      href="/admin/students"
-                      icon={Calendar03}
-                      iconClassName="text-text-warning"
-                      title="This week's check ins"
-                      subtitle={checkInDue()}
-                    />
-                    {/* PENDING-BACKEND: admins can't list submissions awaiting grading. */}
-                    <AttentionRow
-                      href="/admin/curriculum"
-                      icon={File02}
-                      iconClassName="text-text-info"
-                      title={`${dashboardMock.assignmentsAwaitingGrading} assignments awaiting grading`}
-                      subtitle="Across all tracks"
-                    />
-                  </ul>
+                  {/* PENDING-BACKEND: at-risk students, check-ins and
+                    grading need engagement, attendance and submission data. */}
+                  <AttentionList
+                    cohortId={cohortId}
+                    enabled={isReady}
+                    tracks={activeTracks.isPending ? null : tracks}
+                  />
 
                   <div className="mt-auto flex justify-end">
                     <Button onClick={() => {router.push("/admin/reports")}} variant="tertiary" size="sm">
@@ -345,7 +323,7 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                 </section>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-[621fr_499fr]">
+              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[621fr_499fr]">
                 {/* PENDING-BACKEND: no activity feed yet. */}
                 <section className={cn(cardClass, "flex flex-col gap-3 p-6")}>
                   <CardHeader
@@ -430,6 +408,79 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
         </div>
       </main>
     </>
+  );
+}
+
+const attentionIcons: Record<AttentionItem["kind"], React.ComponentType<{ className?: string }>> = {
+  staffing: UserMultiple,
+  curriculum: File02,
+  invites: Mail02,
+  cohort: Calendar03,
+};
+
+const attentionTones: Record<AttentionItem["tone"], string> = {
+  error: "text-text-error",
+  warning: "text-text-warning",
+  info: "text-text-info",
+};
+
+function AttentionList({
+  cohortId,
+  enabled,
+  tracks,
+}: {
+  cohortId?: string;
+  enabled: boolean;
+  /** The cohort's tracks, or null while they load. */
+  tracks: { id: string; name: string }[] | null;
+}) {
+  const snapshot = useQuery({
+    ...attentionQueries.snapshot(cohortId ?? ""),
+    enabled: enabled && Boolean(cohortId),
+  });
+
+  const items =
+    snapshot.data && tracks ? attentionItems(snapshot.data, tracks) : null;
+
+  if (snapshot.isError) {
+    return (
+      <p className="font-work text-sm text-text-muted">
+        Couldn&apos;t check what needs your attention.
+      </p>
+    );
+  }
+  if (cohortId && !items) {
+    return (
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: 3 }, (_, index) => (
+          <Skeleton key={index} className="h-14 w-full" />
+        ))}
+      </div>
+    );
+  }
+
+  if (!items || items.length === 0) {
+    return (
+      <AllClearState
+        title="You're all caught up"
+        description="Nothing in this cohort needs your attention right now."
+      />
+    );
+  }
+
+  return (
+    <ul className="flex flex-col [&>li:last-child>a]:border-b-0">
+      {items.map((item) => (
+        <AttentionRow
+          key={item.id}
+          href={item.href}
+          icon={attentionIcons[item.kind]}
+          iconClassName={attentionTones[item.tone]}
+          title={item.title}
+          subtitle={item.subtitle}
+        />
+      ))}
+    </ul>
   );
 }
 

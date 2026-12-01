@@ -16,6 +16,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
+  cacheUserUpdate,
   getUpdateUserErrorMessage,
   updateUser,
   userChanges,
@@ -84,7 +85,9 @@ function EditUserForm({ user, onOpenChange, isSelf }: EditUserDialogProps) {
   const save = useMutation({
     mutationFn: (input: UpdateUserInput) => updateUser(user.id, input),
     onSuccess: ({ data }) => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+      cacheUserUpdate(queryClient, data.user, {
+        statusChanged: data.user.status !== user.status,
+      });
       setResult(data);
     },
   });

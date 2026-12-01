@@ -11,6 +11,8 @@ import {
   SettingsProvider,
   useSettings,
 } from "@/components/settings/SettingsContext";
+import { Badge } from "@/components/ui/badge";
+import { InfoNote } from "@/components/ui/info-note";
 import { SearchField } from "@/components/ui/search-field";
 import { SuccessToast } from "@/components/ui/toast";
 import {
@@ -25,6 +27,8 @@ export type ShellNavItem = {
   title: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
+  /** No backend yet: the menu marks it and the page shows read-only. */
+  comingSoon?: boolean;
 };
 
 const navIcons: Record<
@@ -71,7 +75,7 @@ export function SettingsShell({
           </h1>
           <SettingsSearch />
           <SettingsNav label={title} items={navItems} />
-          <div className="min-w-0">{children}</div>
+          <SettingsContent items={navItems}>{children}</SettingsContent>
         </div>
       </main>
       <SettingsToast />
@@ -91,12 +95,11 @@ function SettingsNav({
   return (
     <nav
       aria-label={label}
-      className="-mx-4 flex gap-1 self-start overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
+      className="-mx-4 flex gap-1 self-start overflow-x-auto px-4 lg:sticky lg:top-6 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
     >
       {items.map((item) => {
         const Icon = item.icon;
-        const isActive =
-          pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const isActive = activeItem([item], pathname) !== undefined;
         return (
           <Link
             key={item.key}
@@ -109,10 +112,48 @@ function SettingsNav({
           >
             <Icon className="size-4 shrink-0" />
             {item.title}
+            {item.comingSoon && (
+              <Badge variant="light" className="ml-auto">
+                Soon
+              </Badge>
+            )}
           </Link>
         );
       })}
     </nav>
+  );
+}
+
+function activeItem(items: ShellNavItem[], pathname: string) {
+  return items.find(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+  );
+}
+
+/* Sections without a backend stay visible for the demo, but can't be changed. */
+function SettingsContent({
+  items,
+  children,
+}: {
+  items: ShellNavItem[];
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  if (!activeItem(items, pathname)?.comingSoon) {
+    return <div className="min-w-0">{children}</div>;
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <InfoNote title="Coming soon">
+        <p>
+          You can preview these settings, but they can&apos;t be changed yet.
+        </p>
+      </InfoNote>
+      <div inert className="opacity-60 select-none">
+        {children}
+      </div>
+    </div>
   );
 }
 

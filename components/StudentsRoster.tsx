@@ -15,7 +15,6 @@ import { actionsMenuPopupClass } from "@/components/MentorActionsMenu";
 import {
   needsAttention,
   progressLabel,
-  progressTone,
   StudentName,
   studentStatusPill,
 } from "@/components/MentorOverviewCards";
@@ -150,7 +149,6 @@ export function StudentsRoster({
             <tbody>
               {loading && <MenteeTableRowsSkeleton />}
               {rows.map((student) => {
-                const tone = progressTone(student);
                 const pill = studentStatusPill[student.status];
                 return (
                   <tr key={student.email} className="h-[69px] border-b border-border-default">
@@ -176,8 +174,8 @@ export function StudentsRoster({
                     </td>
                     <td className="px-2.5 py-3">
                       <div className="flex items-center gap-4">
-                        <span className={cn("w-9 text-lg/6 font-semibold", tone.text)}>{progressLabel(student)}</span>
-                        <ProgressBar value={student.progress ?? 0} fillClassName={tone.bar} className="w-[150px]" />
+                        <span className="w-9 text-lg/6 font-semibold text-text-primary">{progressLabel(student)}</span>
+                        <ProgressBar value={student.progress ?? 0} className="w-[150px]" />
                       </div>
                     </td>
                     <td className="px-2.5">

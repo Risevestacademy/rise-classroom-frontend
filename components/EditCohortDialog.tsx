@@ -24,7 +24,6 @@ import {
   type CohortFormValues,
 } from "@/components/CohortFormFields";
 import {
-  adminKeys,
   adminQueries,
   getCohortErrorMessage,
   updateCohort,
@@ -32,6 +31,7 @@ import {
   type CohortStatus,
   type UpdateCohortInput,
 } from "@/lib/admin";
+import { cacheCohortUpdate } from "@/lib/cohorts";
 import { ApiError } from "@/lib/api";
 
 function getLoadErrorMessage(error: unknown) {
@@ -114,8 +114,8 @@ function EditCohortForm({
 
   const updateCohortMutation = useMutation({
     mutationFn: (input: UpdateCohortInput) => updateCohort(cohort.id, input),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.allCohorts() });
+    onSuccess: ({ data }) => {
+      cacheCohortUpdate(queryClient, data);
       onDone();
     },
   });
