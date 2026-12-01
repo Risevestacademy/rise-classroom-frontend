@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Magnet } from "lucide-react";
 
 import {
@@ -35,12 +35,12 @@ import {
   upcomingRange,
 } from "@/lib/live-sessions";
 import { useCurrentMinute } from "@/lib/use-current-minute";
-import { ActivityTimeline } from "@/components/student-profile/shared";
 import { cohortQueries, trackKeyFor } from "@/lib/cohorts";
 import { useSelectedCohort } from "@/lib/selected-cohort";
 import { sessionQuery } from "@/lib/session-query";
 import { cn, greeting } from "@/lib/utils";
 import type { TrackKey } from "@/app/admin/cohorts/cohort-data";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/MetricCard";
 import { AdminSetupChecklist } from "@/components/admin-setup/AdminSetup";
@@ -287,12 +287,13 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                     </div>
                   </div>
 
+                  {/* Hidden with the Reports page.
                   <div className="mt-auto flex justify-end">
                     <Button onClick={() => {router.push("/admin/reports")}} variant="tertiary" size="sm">
                       View detailed progress
                       <ArrowRight02 className="size-4" />
                     </Button>
-                  </div>
+                  </div> */}
                 </section>
 
                 <section className={cn(cardClass, "flex flex-col gap-6 p-6 xl:min-h-[390px]")}>
@@ -314,36 +315,31 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                     tracks={activeTracks.isPending ? null : tracks}
                   />
 
+                  {/* Hidden with the Reports page.
                   <div className="mt-auto flex justify-end">
                     <Button onClick={() => {router.push("/admin/reports")}} variant="tertiary" size="sm">
                       View all
                       <ArrowRight02 className="size-4" />
                     </Button>
-                  </div>
+                  </div> */}
                 </section>
               </div>
 
               <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[621fr_499fr]">
-                {/* PENDING-BACKEND: no activity feed yet. */}
                 <section className={cn(cardClass, "flex flex-col gap-3 p-6")}>
                   <CardHeader
-                    title="Recent Activity"
-                    subtitle="Whats happening across your program"
-                    action={<Button onClick={() => {router.push("/admin/activity-log")}} variant="tertiary" size="sm">
+                    title="Tracks"
+                    subtitle="Who's on each track in this cohort"
+                    action={<Button onClick={() => {router.push("/admin/tracks")}} variant="tertiary" size="sm">
                       View all
                       <ArrowRight02 className="size-4" />
                     </Button>}
                   />
-                  <ActivityTimeline
-                    groups={[
-                      {
-                        items: dashboardMock.recentActivity.map((item) => ({
-                          time: item.time,
-                          title: item.message,
-                          detail: item.track.name,
-                        })),
-                      },
-                    ]}
+                  <TrackOverview
+                    cohortId={cohortId}
+                    enabled={isReady}
+                    tracks={activeTracks.isPending ? null : tracks}
+                    tracksFailed={activeTracks.isError}
                   />
                 </section>
 
@@ -408,6 +404,114 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
         </div>
       </main>
     </>
+  );
+}
+
+const plural = (count: number, noun: string) =>
+  `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/**
+ * The cohort's active tracks: how many students, instructors and mentors each
+ * has, and whether its curriculum is published. Staff and curricula come from
+ * the attention snapshot, so only the student counts are extra requests.
+ */
+function TrackOverview({
+  cohortId,
+  enabled,
+  tracks,
+  tracksFailed,
+}: {
+  cohortId?: string;
+  enabled: boolean;
+  /** The cohort's tracks, or null while they load. */
+  tracks: { id: string; name: string }[] | null;
+  tracksFailed: boolean;
+}) {
+  const snapshot = useQuery({
+    ...attentionQueries.snapshot(cohortId ?? ""),
+    enabled: enabled && Boolean(cohortId),
+  });
+  const students = useQueries({
+    queries: (tracks ?? []).map((track) => ({
+      ...adminQueries.userCount({ role: "STUDENT", cohortId, trackId: track.id }),
+      enabled,
+    })),
+  });
+
+  if (tracksFailed || snapshot.isError) {
+    return (
+      <p className="font-work text-sm text-text-muted">
+        Couldn&apos;t load this cohort&apos;s tracks.
+      </p>
+    );
+  }
+  if (!tracks || (cohortId && !snapshot.data)) {
+    return (
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: 3 }, (_, index) => (
+          <Skeleton key={index} className="h-14 w-full" />
+        ))}
+      </div>
+    );
+  }
+  if (tracks.length === 0) {
+    return (
+      <p className="font-work text-sm text-text-muted">
+        No active tracks in this cohort yet.
+      </p>
+    );
+  }
+
+  return (
+    <ul className="flex flex-col [&>li:last-child>a]:border-b-0">
+      {tracks.map((track, index) => {
+        const key = trackKeyFor(track.name, index);
+        const Icon = trackStyles[key].icon;
+        const staff = snapshot.data?.staffByTrack.get(track.id);
+        const studentCount = students[index]?.data;
+        const published = snapshot.data?.publishedCurriculumTrackIds.has(track.id);
+        return (
+          <li key={track.id}>
+            <Link
+              href={`/admin/tracks/${track.id}`}
+              className="flex items-center justify-between gap-3 border-b border-border-default p-2 hover:bg-neutral-50"
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <span
+                  className={cn(
+                    "flex size-12 shrink-0 items-center justify-center rounded-lg bg-surface-brand",
+                    healthIconTones[key],
+                  )}
+                >
+                  <Icon className="size-6" />
+                </span>
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="truncate font-work text-sm text-text-primary">
+                    {track.name}
+                  </span>
+                  <span className="font-work text-[13px] leading-[18px] text-text-secondary">
+                    {studentCount === undefined
+                      ? "-- students"
+                      : plural(studentCount, "student")}
+                    {" · "}
+                    {plural(staff?.instructors ?? 0, "instructor")}
+                    {" · "}
+                    {plural(staff?.mentors ?? 0, "mentor")}
+                  </span>
+                </span>
+              </span>
+              <Badge
+                variant="light"
+                status={published ? "success" : "warning"}
+                className="shrink-0 font-medium"
+              >
+                {published ? "Curriculum published" : "Not published"}
+              </Badge>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

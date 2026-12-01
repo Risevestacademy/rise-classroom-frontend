@@ -331,7 +331,7 @@ export function StudentOverviewSkeleton() {
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <AttendanceCardSkeleton />
-        <RecentActivitiesSkeleton title="Recent Activites" />
+        <UpcomingSessionsSkeleton />
         <OverviewNotesSkeleton />
       </div>
     </div>
@@ -769,7 +769,6 @@ export function MentorOverviewSkeleton() {
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <UpcomingSessionsSkeleton />
-        <RecentActivitiesSkeleton title="Recent Activities" />
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import * as React from "react";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 
 import { curriculumApis } from "@/features/curriculum/api";
@@ -8,10 +9,13 @@ import type {
 import { adminQueries, type AdminUser } from "@/lib/admin";
 import { api, type Envelope, type Paginated } from "@/lib/api";
 import {
+  isForStudent,
   isMentorshipWith,
   liveSessionQueries,
+  nextOfEachSeries,
   stillAhead,
   toUpcomingSession,
+  upcomingRange,
 } from "@/lib/live-sessions";
 import { mentorQueries } from "@/lib/mentors";
 import { useCurrentMinute } from "@/lib/use-current-minute";
@@ -308,6 +312,38 @@ export function useMentorJobTitle(mentor: AdminUser["mentor"]) {
     enabled: Boolean(mentor),
   });
   return user.data?.description || "--";
+}
+
+/** Sessions on the student's Overview before "View all". */
+const VISIBLE_SESSIONS = 3;
+
+/** The next sessions a student is invited to, each repeating one once. */
+export function useStudentSessions(student: AdminUser) {
+  const now = useCurrentMinute();
+  // Fixed when the profile opens, so the query isn't refetched every minute.
+  const [range] = React.useState(() => upcomingRange(Date.now()));
+  const list = useQuery(liveSessionQueries.list(range));
+  const memberships = student.studentProfile ?? [];
+  const invitedTo = {
+    cohortIds: new Set(memberships.flatMap((m) => (m.cohort ? [m.cohort.id] : []))),
+    trackIds: new Set(
+      memberships.flatMap((m) =>
+        (m.enrollment ?? []).flatMap((e) => (e.track ? [e.track.id] : [])),
+      ),
+    ),
+    mentor: student.mentor,
+  };
+  return {
+    loading: list.isPending || now === null,
+    failed: list.isError,
+    items:
+      now === null
+        ? []
+        : stillAhead(nextOfEachSeries(list.data ?? []), now)
+            .filter((session) => isForStudent(session, invitedTo))
+            .slice(0, VISIBLE_SESSIONS)
+            .map((session) => toUpcomingSession(session, now)),
+  };
 }
 
 export function useMentorshipSessions(mentor: AdminUser["mentor"]) {

@@ -73,8 +73,8 @@ function FilterForm({
   const area = useCalendarArea();
   // Mentors can't list tracks, and their sessions aren't tied to one.
   const byTrack = area === "admin";
-  /* Students' calendars have no tasks to filter by. */
-  const kinds = contentTypes.filter(({ kind }) => area !== "student" || kind !== "task");
+  /* Tasks are hidden until their screens are ready. */
+  const kinds = contentTypes.filter(({ kind }) => kind !== "task");
   const tracksQuery = useQuery({
     ...adminQueries.tracks("ACTIVE"),
     enabled: byTrack,
