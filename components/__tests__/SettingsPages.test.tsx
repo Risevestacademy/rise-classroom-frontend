@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
+import { SettingsProvider } from "@/components/settings/SettingsContext";
 import { RolePermissions } from "@/components/settings/RolePermissions";
 import { SystemPreferencePage } from "@/components/settings/SystemPreferencePages";
 import { findAcademyRole } from "@/lib/role-permissions";
 import { findSystemPreferencePage } from "@/lib/system-preferences";
+import { envelope, mockApi, renderWithClient } from "@/test/utils";
 
 function renderRole(slug: string) {
   render(<RolePermissions role={findAcademyRole(slug)!} />);
@@ -51,19 +53,78 @@ describe("RolePermissions", () => {
   });
 });
 
-describe("NotificationSettings", () => {
-  it("stops an event's recipients being changed while it's off", async () => {
-    const user = userEvent.setup();
-    render(<NotificationSettings />);
+const notificationRecord = {
+  channels: { inApp: true, email: false },
+  channelAvailability: { inApp: true, email: false },
+  events: {
+    newAssignments: { enabled: true, recipients: ["STUDENT"] },
+    upcomingClass: { enabled: true, recipients: ["STUDENT", "INSTRUCTOR"] },
+    assignmentSubmission: { enabled: true, recipients: ["INSTRUCTOR"] },
+    gradePublished: { enabled: true, recipients: ["STUDENT"] },
+    announcement: { enabled: true, recipients: ["STUDENT", "MENTOR"] },
+    mentorshipCheckin: { enabled: false, recipients: ["MENTOR"] },
+  },
+  recipientDefaults: { students: true, instructors: true, admins: true, mentors: false },
+};
 
-    const recipients = screen.getByRole("combobox", {
-      name: 'Who receives "New assignments"',
+function renderNotifications() {
+  const api = mockApi({
+    "GET /admin/notification-settings": envelope(notificationRecord),
+    "PATCH /admin/notification-settings": (patch: unknown) =>
+      envelope({
+        ...notificationRecord,
+        events: {
+          ...notificationRecord.events,
+          ...(patch as { events?: object }).events,
+        },
+      }),
+  });
+  return {
+    api,
+    ...renderWithClient(
+      <SettingsProvider>
+        <NotificationSettings />
+      </SettingsProvider>,
+    ),
+  };
+}
+
+describe("NotificationSettings", () => {
+  it("shows the academy's saved settings", async () => {
+    renderNotifications();
+
+    const recipients = await screen.findByRole("combobox", {
+      name: 'Who receives "Upcoming class"',
     });
     expect(recipients).toHaveTextContent("Students");
+    expect(recipients).toHaveTextContent("Instructors");
+    expect(screen.getByRole("switch", { name: "Mentorship check-in" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Mentors" })).not.toBeChecked();
+  });
+
+  it("keeps email off until it can be sent", async () => {
+    renderNotifications();
+
+    const email = await screen.findByRole("switch", { name: "Email notifications" });
+    expect(email).toHaveAttribute("data-disabled");
+    expect(screen.getByText("Coming soon")).toBeInTheDocument();
+  });
+
+  it("saves an event being turned off and locks its recipients", async () => {
+    const { api, user } = renderNotifications();
+    const recipients = await screen.findByRole("combobox", {
+      name: 'Who receives "New assignments"',
+    });
     expect(recipients).not.toHaveAttribute("data-disabled");
 
     await user.click(screen.getByRole("switch", { name: "New assignments" }));
+
     expect(recipients).toHaveAttribute("data-disabled");
+    await waitFor(() =>
+      expect(api.bodies("PATCH /admin/notification-settings")).toEqual([
+        { events: { newAssignments: { enabled: false } } },
+      ]),
+    );
   });
 });
 

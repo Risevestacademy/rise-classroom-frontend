@@ -65,6 +65,7 @@ import {
   type AdminUser,
 } from "@/lib/admin";
 import {
+  lessonCount,
   useMentorJobTitle,
   useMentorshipSessions,
   useStudentDeadlines,
@@ -510,7 +511,7 @@ function ProgressCard({
               const tone = moduleTones[item.tone];
               const Icon = tone.icon;
               return (
-                <li key={item.id} className="flex items-center gap-3">
+                <li key={item.id} className="flex items-start gap-3">
                   <span
                     className={cn(
                       "flex size-8 shrink-0 items-center justify-center rounded-lg",
@@ -520,15 +521,24 @@ function ProgressCard({
                     <Icon className="size-5" />
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-start justify-between gap-3">
                       <span
                         title={item.name}
-                        className="truncate font-work text-sm font-medium text-text-primary"
+                        className="line-clamp-2 font-work text-sm font-medium text-text-primary"
                       >
                         {item.name}
                       </span>
-                      <span className="shrink-0 font-work text-sm font-medium text-text-primary">
-                        {item.progress === null ? "--" : `${item.progress}%`}
+                      <span
+                        className={cn(
+                          "shrink-0 font-work text-sm font-medium",
+                          item.progress === null
+                            ? "text-text-secondary"
+                            : "text-text-primary",
+                        )}
+                      >
+                        {item.progress === null
+                          ? lessonCount(item.total)
+                          : `${item.progress}%`}
                       </span>
                     </div>
                     <ProgressBar value={item.progress ?? 0} fillClassName={tone.bar} />

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { Filter, MoreHorizontal } from "@/assets/icons";
@@ -132,8 +132,13 @@ export function AdminPeopleTable({
   const router = useRouter();
   const [search, setSearch] = React.useState("");
   const { page, setPage, pageSize, setPageSize } = usePageParams();
+  const searchParams = useSearchParams();
+  // The dashboard links here with ?onboardingStatus=INVITED.
   const [filterValues, setFilterValues] = React.useState<PeopleFilterValues>(
-    {},
+    (): PeopleFilterValues => {
+      const onboarding = searchParams.get("onboardingStatus");
+      return onboarding ? { onboardingStatus: [onboarding] } : {};
+    },
   );
   const [filterOpen, setFilterOpen] = React.useState(false);
   const selection = useRowSelection((user: AdminUser) => user.id);

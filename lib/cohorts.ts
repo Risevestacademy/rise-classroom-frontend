@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
 import {
   adminKeys,
@@ -84,7 +84,7 @@ export type CohortDetail = CohortSummary & {
 };
 
 /** The API has no "upcoming" status; an ongoing cohort that hasn't started yet is shown as upcoming. */
-function uiStatus(cohort: Cohort, now = new Date()): CohortStatus {
+export function uiStatus(cohort: Cohort, now = new Date()): CohortStatus {
   if (cohort.status === "TERMINATED") return "terminated";
   if (cohort.status === "COMPLETED") return "completed";
   return new Date(cohort.startDate) > now ? "upcoming" : "active";
@@ -99,7 +99,7 @@ function formatDate(value: string) {
   });
 }
 
-function daysUntil(date: string, now = new Date()) {
+export function daysUntil(date: string, now = new Date()) {
   const ms = new Date(date).getTime() - now.getTime();
   return Math.max(0, Math.ceil(ms / DAY_MS));
 }
@@ -181,7 +181,7 @@ export function toCohortStudent(
   };
 }
 
-async function listInstructorTracks(cohortId?: string) {
+export async function listInstructorTracks(cohortId?: string) {
   const { data } = await api.get<Envelope<InstructorTrack[]>>(
     "/admin/instructor-tracks",
     { query: { cohortId } },
@@ -536,6 +536,8 @@ export const cohortQueries = {
     queryOptions({
       queryKey: cohortKeys.summaries(),
       queryFn: listCohortSummaries,
+      // Changes made here are written into the cache, so it rarely needs asking again.
+      staleTime: 5 * 60_000,
     }),
 
   detail: (id: string) =>
@@ -556,3 +558,44 @@ export const cohortQueries = {
       queryFn: listAssignedTrackIds,
     }),
 };
+
+const apiStatuses = new Set<unknown>(["ONGOING", "COMPLETED", "TERMINATED"]);
+
+/** The cohort lists filtered by status, e.g. ongoing ones for invites. */
+const isFilteredCohortList = ({ queryKey }: { queryKey: readonly unknown[] }) =>
+  queryKey[0] === "admin" &&
+  queryKey[1] === "cohorts" &&
+  queryKey.length === 3 &&
+  apiStatuses.has(queryKey[2]);
+
+/**
+ * Writes a cohort the API just saved into every cached view of it. Status and
+ * dates don't change who is on the cohort, so its people lists (the costly part
+ * of the cohort page) are kept rather than loaded again.
+ */
+export function cacheCohortUpdate(queryClient: QueryClient, cohort: Cohort) {
+  const replace = (list: Cohort[] | undefined) =>
+    list?.map((item) => (item.id === cohort.id ? cohort : item));
+  const resummarize = <T extends CohortSummary>(summary: T): T => ({
+    ...summary,
+    ...toSummary(cohort, summary.students, summary.tracks),
+  });
+
+  queryClient.setQueryData(adminKeys.cohort(cohort.id), cohort);
+  queryClient.setQueryData(adminKeys.cohorts(), replace);
+  queryClient.setQueryData<CohortSummary[]>(cohortKeys.summaries(), (list) =>
+    list?.map((item) => (item.id === cohort.id ? resummarize(item) : item)),
+  );
+  queryClient.setQueryData<CohortDetail>(cohortKeys.detail(cohort.id), (detail) =>
+    detail && resummarize(detail),
+  );
+  queryClient.invalidateQueries({ predicate: isFilteredCohortList });
+  queryClient.invalidateQueries({ queryKey: ["admin", "attention", cohort.id] });
+}
+
+/** After adding a cohort: only the lists change, not any cohort's people. */
+export function refreshCohortLists(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: adminKeys.cohorts(), exact: true });
+  queryClient.invalidateQueries({ queryKey: cohortKeys.summaries() });
+  queryClient.invalidateQueries({ predicate: isFilteredCohortList });
+}

@@ -50,11 +50,25 @@ export default function CurriculumPage({
     null,
   );
 
+  // The row goes as soon as the delete is confirmed, and comes back if it fails.
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => api.deleteCurriculum(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: api.keys.list() });
+    mutationFn: (target: Curriculum) => api.deleteCurriculum(target.id),
+    onMutate: async (target) => {
       setDeleteTarget(null);
+      await queryClient.cancelQueries({ queryKey: api.keys.list() });
+      const lists = queryClient.getQueriesData<Curriculum[]>({
+        queryKey: api.keys.list(),
+      });
+      queryClient.setQueriesData<Curriculum[]>(
+        { queryKey: api.keys.list() },
+        (list) => list?.filter((item) => item.id !== target.id),
+      );
+      return { lists };
+    },
+    onError: (_error, _target, context) => {
+      for (const [key, list] of context?.lists ?? []) {
+        queryClient.setQueryData(key, list);
+      }
     },
   });
 
@@ -93,6 +107,13 @@ export default function CurriculumPage({
           </div>
           {!showEmptyState && <CreateCurriculumButton />}
         </div>
+
+        {deleteMutation.isError && (
+          <p role="alert" className="mt-4 text-sm text-text-error">
+            Couldn&apos;t delete &ldquo;{deleteMutation.variables.title}&rdquo;.
+            Please try again.
+          </p>
+        )}
 
         {curriculaQuery.isError ? (
           <p className="py-20 text-center text-sm text-neutral-400">
@@ -258,8 +279,7 @@ export default function CurriculumPage({
         open={deleteTarget !== null}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         itemName={deleteTarget?.title ?? ""}
-        isPending={deleteMutation.isPending}
-        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
       />
 
       {createdTitle && (

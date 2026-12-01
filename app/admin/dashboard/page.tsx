@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { HydrationBoundary } from "@tanstack/react-query";
 
 import { adminQueries } from "@/lib/admin";
+import { attentionQueries } from "@/lib/admin-attention";
 import { cohortQueries } from "@/lib/cohorts";
 import {
   dehydrateServerQueries,
@@ -40,6 +41,7 @@ async function LoadedDashboard() {
         adminQueries.userCount({ role: "STUDENT", status: "ACTIVE", cohortId }),
       ),
     cohortId && prefetch(cohortQueries.trackIds(cohortId)),
+    cohortId && prefetch(attentionQueries.snapshot(cohortId)),
   ]);
 
   return (

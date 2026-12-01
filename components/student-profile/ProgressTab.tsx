@@ -6,8 +6,12 @@ import { Menu } from "@base-ui/react/menu";
 import { File01, MoreHorizontal } from "@/assets/icons";
 import { CohortEmptyState } from "@/components/cohorts/CohortEmptyState";
 import { Button } from "@/components/ui/button";
-import type { AdminUser } from "@/lib/admin";
-import { useStudentProgress, type ModuleProgress } from "@/lib/student-profile";
+import type { AdminUser, LearningProgress } from "@/lib/admin";
+import {
+  lessonCount,
+  useStudentProgress,
+  type ModuleProgress,
+} from "@/lib/student-profile";
 import { cn } from "@/lib/utils";
 import type {
   LearningItem,
@@ -67,6 +71,7 @@ export function ProgressTab({
     <Modules
       modules={progress.modules}
       overall={progress.overall}
+      lessons={progress.lessons}
       track={track}
       cohort={cohort}
     />
@@ -79,11 +84,13 @@ const percentLabel = (value: number | null) =>
 function Modules({
   modules,
   overall,
+  lessons,
   track,
   cohort,
 }: {
   modules: ModuleProgress[];
   overall: number | null;
+  lessons: LearningProgress | null;
   track?: string;
   cohort?: string;
 }) {
@@ -121,6 +128,11 @@ function Modules({
           </div>
         </div>
         <ProgressBar value={overall ?? 0} />
+        {lessons && (
+          <p className="font-work text-[13px]/[18px] text-text-secondary">
+            {lessons.completedLessons} of {lessons.totalLessons} lessons completed
+          </p>
+        )}
 
         <ul className="flex flex-col">
           {modules.map((item) => {
@@ -152,7 +164,9 @@ function Modules({
                     </span>
                   </span>
                   <span className="shrink-0 font-work text-sm font-medium tracking-[-0.01em] text-text-primary">
-                    {percentLabel(item.progress)}
+                    {item.progress === null
+                      ? lessonCount(item.total)
+                      : `${item.progress}%`}
                   </span>
                 </button>
               </li>
@@ -186,12 +200,11 @@ function Modules({
                 </span>
                 <ProgressBar value={current.progress ?? 0} className="flex-1" />
               </div>
-              {current.progress !== null && (
-                <p className="font-work text-sm text-text-secondary">
-                  {current.completed} of {current.total} learning items
-                  completed
-                </p>
-              )}
+              <p className="font-work text-sm text-text-secondary">
+                {current.progress === null
+                  ? lessonCount(current.total)
+                  : `${current.completed} of ${current.total} learning items completed`}
+              </p>
             </div>
           </div>
         </Card>

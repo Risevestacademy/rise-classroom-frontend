@@ -97,6 +97,9 @@ export type StudentProgress = {
   modules: ModuleProgress[];
 };
 
+export const lessonCount = (total: number) =>
+  `${total} ${total === 1 ? "lesson" : "lessons"}`;
+
 const percent = (completed: number, total: number) =>
   total === 0 ? null : Math.round((completed / total) * 100);
 
@@ -135,9 +138,10 @@ export function studentProgress(
 
 /**
  * The student's progress through their first track's curriculum. The overall
- * figure is the API's for that enrollment. PENDING-BACKEND: admins can't read
- * which lessons a student has completed (`/admin/progress` stays empty), so the
- * modules are listed without progress.
+ * figure and lesson counts are the API's for that enrollment. PENDING-BACKEND:
+ * admins can't read which lessons a student has completed (`/admin/progress`
+ * stays empty even for students with completed lessons), so the modules are
+ * listed with their lesson counts but no progress.
  */
 export function useStudentProgress(student: AdminUser) {
   const membership = student.studentProfile?.[0];
@@ -157,17 +161,18 @@ export function useStudentProgress(student: AdminUser) {
   const isPending =
     (cohortId.length > 0 && trackId.length > 0 && curriculum.isPending) ||
     (curriculumId.length > 0 && modules.isPending);
-  const overall =
-    enrollment?.progress?.percentage ??
-    student.learningProgress?.percentage ??
-    null;
+  const lessons = enrollment?.progress ?? student.learningProgress ?? null;
 
   return {
     isPending,
     error: curriculum.error ?? modules.error,
     progress: isPending
       ? undefined
-      : { ...studentProgress(modules.data ?? []), overall },
+      : {
+          ...studentProgress(modules.data ?? []),
+          overall: lessons?.percentage ?? null,
+          lessons,
+        },
   };
 }
 

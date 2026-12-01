@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { controlTowerQueries } from "@/lib/control-tower";
+import { canSpareTheNetwork } from "@/lib/prefetch-network";
 import { profileQueries } from "@/lib/profile";
 import { studentQueries } from "@/lib/student";
 import { studentAssignmentQueries } from "@/lib/student-assignments";
@@ -60,17 +61,6 @@ const prefetchers: Record<string, Prefetcher> = {
       queryClient.prefetchQuery(profileQueries.mentor()),
     ]),
 };
-
-/* Prefetching is extra traffic, so it's skipped where the network can't spare it. */
-function canSpareTheNetwork() {
-  const connection = (
-    navigator as Navigator & {
-      connection?: { saveData?: boolean; effectiveType?: string };
-    }
-  ).connection;
-  if (!connection) return true;
-  return !connection.saveData && !/(^|-)2g$/.test(connection.effectiveType ?? "");
-}
 
 /**
  * Starts loading a page's data when the student shows they're heading there.

@@ -23,11 +23,11 @@ import {
   type CohortFormValues,
 } from "@/components/CohortFormFields";
 import {
-  adminKeys,
   createCohort,
   getCohortErrorMessage,
   type CreateCohortInput,
 } from "@/lib/admin";
+import { refreshCohortLists } from "@/lib/cohorts";
 
 type Step = "basics" | "review" | "success";
 
@@ -42,7 +42,7 @@ export function CreateCohortDialog() {
   const createCohortMutation = useMutation({
     mutationFn: (input: CreateCohortInput) => createCohort(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.allCohorts() });
+      refreshCohortLists(queryClient);
       setStep("success");
     },
   });
