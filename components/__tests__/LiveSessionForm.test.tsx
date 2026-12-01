@@ -318,7 +318,7 @@ describe("A mentor scheduling their own session", () => {
     await user.type(screen.getByPlaceholderText("Add title"), "Weekly check-in");
     await user.click(screen.getByRole("radio", { name: "Live session" }));
     await user.click(screen.getByRole("combobox", { name: /^Who it/ }));
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
       "One-on-one mentorship",
       "Mentorship group",
     ]);
