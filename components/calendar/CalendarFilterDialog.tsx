@@ -6,7 +6,7 @@ import {
   CalendarDialogActions,
   CalendarDialogHeader,
 } from "@/components/calendar/CalendarDialog";
-import { useCalendarArea, useCalendarTracks } from "@/components/calendar/CalendarArea";
+import { useCalendarTracks } from "@/components/calendar/CalendarArea";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   FilterOption,
@@ -68,11 +68,10 @@ function FilterForm({
   onApply: (filters: CalendarFilters) => void;
 }) {
   const [filters, setFilters] = React.useState(initial);
-  const area = useCalendarArea();
   /* Mentors can't list tracks, and their sessions aren't tied to one. */
   const { byTrack, isPending: tracksPending, tracks } = useCalendarTracks();
-  /* Students' calendars have no tasks to filter by. */
-  const kinds = contentTypes.filter(({ kind }) => area !== "student" || kind !== "task");
+  /* Tasks are hidden until their screens are ready, as on the calendar and its forms. Students' calendars have no tasks either. */
+  const kinds = contentTypes.filter(({ kind }) => kind !== "task");
 
   return (
     <form
