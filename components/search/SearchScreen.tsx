@@ -13,17 +13,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   minQueryLength,
   peopleLimit,
-  searchGroups,
+  searchScopes,
   searchHref,
   sessionWindowDays,
-  useAdminSearch,
+  useScopedSearch,
   useRecentSearches,
   type SearchGroup,
+  type SearchScope,
   type SearchState,
 } from "@/lib/search";
 import { useTabParam } from "@/lib/use-tab-param";
 
-const tabs = [{ value: "all", label: "All" }, ...searchGroups] as const;
+const allTab = { value: "all", label: "All" } as const;
 
 /** Results per group on the All tab. */
 const preview = 5;
@@ -31,12 +32,14 @@ const preview = 5;
 /** Saved as a recent search once the query has stayed put this long. */
 const settleMs = 1500;
 
-/** Every admin search result, grouped by kind, for the `?q=` in the URL. */
-export function SearchScreen() {
+/** Every search result in one area, grouped by kind, for the `?q=` in the URL. */
+export function SearchScreen({ scope = "admin" }: { scope?: SearchScope }) {
+  const { groups, intro, peopleNote, searchable, startTitle } = searchScopes[scope];
+  const tabs = [allTab, ...groups];
   const query = useSearchParams().get("q") ?? "";
   const [tab, setTab] = useTabParam(tabs);
-  const search = useAdminSearch(query);
-  const { recent, add, remove, clear } = useRecentSearches();
+  const search = useScopedSearch(scope, query);
+  const { recent, add, remove, clear } = useRecentSearches(scope);
 
   React.useEffect(() => {
     if (!search.query) return;
@@ -47,7 +50,7 @@ export function SearchScreen() {
   const trimmed = query.trim();
   const searching = trimmed.length >= minQueryLength;
   const loadingAny = Object.values(search.loading).some(Boolean);
-  const total = searchGroups.reduce(
+  const total = groups.reduce(
     (sum, { value }) => sum + search.results[value].length,
     0,
   );
@@ -71,7 +74,7 @@ export function SearchScreen() {
         <h1 className="text-2xl font-semibold text-text-primary">Search</h1>
         <p className="font-work text-sm text-text-secondary" aria-live="polite">
           {!searching
-            ? "Find people, cohorts, tracks, curriculum and live sessions."
+            ? intro
             : loadingAny
               ? `Searching for “${trimmed}”…`
               : `${total} ${total === 1 ? "result" : "results"} for “${trimmed}”`}
@@ -94,6 +97,8 @@ export function SearchScreen() {
           recent={recent}
           onRemove={remove}
           onClear={clear}
+          scope={scope}
+          title={startTitle}
         />
       ) : (
         <>
@@ -106,10 +111,10 @@ export function SearchScreen() {
           />
 
           {!loadingAny && total === 0 && !hasFailure(search) ? (
-            <NoResults query={trimmed} />
+            <NoResults query={trimmed} searchable={searchable} />
           ) : tab === "all" ? (
             <div className="mt-6 flex flex-col gap-4">
-              {searchGroups.map(({ value, label }) => (
+              {groups.map(({ value, label }) => (
                 <GroupSection
                   key={value}
                   group={value}
@@ -132,7 +137,7 @@ export function SearchScreen() {
           )}
 
           <p className="mt-6 font-work text-xs text-text-muted">
-            People are matched by name or email. Live sessions are searched{" "}
+            {peopleNote} Live sessions are searched{" "}
             {sessionWindowDays} days either side of today.
           </p>
         </>
@@ -254,7 +259,7 @@ function ResultSkeleton() {
   );
 }
 
-function NoResults({ query }: { query: string }) {
+function NoResults({ query, searchable }: { query: string; searchable: string }) {
   return (
     <div className="flex flex-col items-center px-4 pt-20 pb-16 text-center">
       <span className="flex size-20 items-center justify-center rounded-full bg-surface-brand text-icon-brand">
@@ -264,8 +269,7 @@ function NoResults({ query }: { query: string }) {
         No results for “{query}”
       </p>
       <p className="mt-1 max-w-[372px] font-work text-sm text-text-secondary">
-        Check the spelling, or try a shorter word. You can search names and
-        emails, cohorts, tracks, curriculum content and live session titles.
+        Check the spelling, or try a shorter word. {searchable}
       </p>
     </div>
   );
@@ -276,11 +280,15 @@ function StartState({
   recent,
   onRemove,
   onClear,
+  scope,
+  title,
 }: {
   short: boolean;
   recent: string[];
   onRemove: (query: string) => void;
   onClear: () => void;
+  scope: SearchScope;
+  title: string;
 }) {
   if (recent.length === 0 || short) {
     return (
@@ -289,7 +297,7 @@ function StartState({
           <Search01 className="size-8" />
         </span>
         <p className="mt-4 text-xl font-semibold text-text-primary">
-          {short ? "Keep typing" : "Search the academy"}
+          {short ? "Keep typing" : title}
         </p>
         <p className="mt-1 max-w-[372px] font-work text-sm text-text-secondary">
           {short
@@ -321,7 +329,7 @@ function StartState({
         {recent.map((query) => (
           <li key={query} className="flex items-center gap-1">
             <Link
-              href={searchHref(query)}
+              href={searchHref(query, undefined, scope)}
               className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 font-work text-sm text-text-primary hover:bg-surface-subtle"
             >
               <Time04 className="size-4 shrink-0 text-icon-secondary" />

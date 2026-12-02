@@ -1,17 +1,19 @@
 "use client";
 
 import {
+  /* Icons for the hidden Reports, Announcements, Messages, Settings and Integration links.
   BarChart3,
-  Bell,
   Blocks,
+  Megaphone,
+  MessageSquare,
+  Settings,
+  */
+  Bell,
   BookOpen,
   CalendarDays,
   FileCheck,
   FolderKanban,
   LayoutDashboard,
-  Megaphone,
-  MessageSquare,
-  Settings,
   TrendingUp,
   Users,
   Video,
@@ -50,18 +52,26 @@ const teachingNavItems: NavItem[] = [
 
 const insightsNavItems: NavItem[] = [
   { title: "Student Progress", href: "/instructor/student-progress", icon: TrendingUp },
+  /* Hidden until the page is built.
   { title: "Reports", href: "/instructor/reports", icon: BarChart3 },
+  */
 ];
 
 const communicationNavItems: NavItem[] = [
+  /* Hidden until the pages are built.
   { title: "Announcements", href: "/instructor/announcements", icon: Megaphone },
   { title: "Messages", href: "/instructor/messages", icon: MessageSquare },
+  */
   { title: "Notifications", href: "/instructor/notifications", icon: Bell },
 ];
 
 const accountNavItems: NavItem[] = [
+  /* Hidden: the navbar's profile menu opens the settings page.
   { title: "Settings", href: "/instructor/settings", icon: Settings },
+  */
+  /* Hidden until the page is built.
   { title: "Integration", href: "/instructor/integration", icon: Blocks },
+  */
 ];
 
 export function InstructorSidebar() {
@@ -117,17 +127,19 @@ export function InstructorSidebar() {
           <NavSection label="Communication" items={communicationNavItems} pathname={pathname} />
         </div>
 
-        <div className="px-3.5 mb-3">
-          <div className="space-y-1">
-            {accountNavItems.map((item) => (
-              <SidebarNavItem
-                key={item.href}
-                item={item}
-                isActive={pathname === item.href}
-              />
-            ))}
+        {accountNavItems.length > 0 && (
+          <div className="px-3.5 mb-3">
+            <div className="space-y-1">
+              {accountNavItems.map((item) => (
+                <SidebarNavItem
+                  key={item.href}
+                  item={item}
+                  isActive={pathname === item.href}
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <SidebarOrganization />
       </aside>
