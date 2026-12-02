@@ -3,8 +3,9 @@
 import Link from "next/link";
 
 import { ChevronRight, Menu } from "lucide-react";
-import { Calendar, Search } from "@/assets/icons";
+import { Calendar } from "@/assets/icons";
 import { ProfileMenu } from "@/components/ProfileMenu";
+import { TopNavSearch } from "@/components/search/SearchBox";
 import { useInstructorNav } from "./InstructorNavContext";
 import { InstructorNotificationsPopover } from "./InstructorNotificationsPopover";
 
@@ -57,14 +58,7 @@ export function InstructorNavbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-        <div className="hidden h-10 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-neutral-300 md:flex md:w-48 lg:w-64">
-          <Search />
-          <input
-            type="search"
-            placeholder="Search"
-            className="w-full bg-transparent text-sm text-neutral-800 placeholder:text-neutral-300 focus:outline-none"
-          />
-        </div>
+        <TopNavSearch scope="instructor" />
 
         <Link
           href="/instructor/calendar"

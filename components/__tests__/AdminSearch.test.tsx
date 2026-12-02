@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { SearchScreen } = await import("@/components/search/SearchScreen");
-const { AdminSearchBox } = await import("@/components/search/AdminSearchBox");
+const { SearchBox } = await import("@/components/search/SearchBox");
 
 const people = {
   items: [
@@ -119,13 +119,13 @@ describe("SearchScreen", () => {
   });
 });
 
-describe("AdminSearchBox", () => {
+describe("SearchBox (admin)", () => {
   it("shows quick results and opens the search page on Enter", async () => {
     pathname = "/admin/dashboard";
     window.history.replaceState(null, "", "/admin/dashboard");
     mockSearchApi();
     const user = userEvent.setup();
-    renderWithClient(<AdminSearchBox />);
+    renderWithClient(<SearchBox />);
 
     const box = screen.getByRole("combobox", { name: "Search people, cohorts, curriculum and sessions" });
     await user.type(box, "ada");
@@ -143,7 +143,7 @@ describe("AdminSearchBox", () => {
     pathname = "/admin/dashboard";
     mockSearchApi();
     const user = userEvent.setup();
-    renderWithClient(<AdminSearchBox />);
+    renderWithClient(<SearchBox />);
 
     await user.type(screen.getByRole("combobox"), "ada");
     await screen.findByRole("option", { name: /Ada Obi/ });

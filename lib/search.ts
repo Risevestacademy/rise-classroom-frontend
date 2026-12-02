@@ -14,6 +14,11 @@ import {
 } from "@/lib/admin";
 import { api, type Envelope } from "@/lib/api";
 import { cohortLabel } from "@/lib/cohorts";
+import {
+  instructorQueries,
+  type InstructorStudent,
+  type InstructorTrack,
+} from "@/lib/instructor";
 import { liveSessionQueries, type LiveSession } from "@/lib/live-sessions";
 import { useCurrentMinute } from "@/lib/use-current-minute";
 import { useDebounced } from "@/lib/use-debounced";
@@ -27,6 +32,47 @@ export const searchGroups = [
 ] as const;
 
 export type SearchGroup = (typeof searchGroups)[number]["value"];
+
+/* Whose search it is. Each area searches only what its role can open, and links into its own pages. */
+export type SearchScope = "admin" | "instructor";
+
+type ScopeConfig = {
+  groups: readonly { value: SearchGroup; label: string }[];
+  /* The top bar box's accessible name. */
+  label: string;
+  /* Under the search page's title before anything is typed. */
+  intro: string;
+  startTitle: string;
+  /* What the empty results suggest searching for. */
+  searchable: string;
+  peopleNote: string;
+};
+
+export const searchScopes: Record<SearchScope, ScopeConfig> = {
+  admin: {
+    groups: searchGroups,
+    label: "Search people, cohorts, curriculum and sessions",
+    intro: "Find people, cohorts, tracks, curriculum and live sessions.",
+    startTitle: "Search the academy",
+    searchable:
+      "You can search names and emails, cohorts, tracks, curriculum content and live session titles.",
+    peopleNote: "People are matched by name or email.",
+  },
+  instructor: {
+    groups: [
+      { value: "people", label: "Students" },
+      { value: "tracks", label: "My tracks" },
+      { value: "curriculum", label: "Curriculum" },
+      { value: "sessions", label: "Live sessions" },
+    ],
+    label: "Search students, tracks, curriculum and sessions",
+    intro: "Find your students, tracks, curriculum and live sessions.",
+    startTitle: "Search your teaching",
+    searchable:
+      "You can search your students' names and emails, your tracks, curriculum content and live session titles.",
+    peopleNote: "Students are matched by name or email.",
+  },
+};
 
 export type SearchResultKind =
   | "student"
@@ -232,14 +278,54 @@ export function trackResults(tracks: Track[], query: string) {
   );
 }
 
+/* An instructor's students, from every track and cohort they teach. A student on two of them shows once. */
+export function studentResults(students: InstructorStudent[], query: string) {
+  const byUser = new Map(students.map((student) => [student.user.id, student]));
+  return ranked(
+    Array.from(byUser.values()).map(({ user }) => ({
+      id: user.id,
+      kind: "student" as const,
+      title: user.name,
+      subtitle: `Student · ${user.email}`,
+      href: `/instructor/students/${user.id}`,
+      status:
+        user.status === "SUSPENDED"
+          ? "Suspended"
+          : user.onboardingStatus === "INVITED"
+            ? "Invited"
+            : undefined,
+      score: scoreMatch(query, user.name, [user.email]),
+    })),
+  );
+}
+
+/* An instructor's tracks. They're assigned per track and cohort, so each pairing is its own result. */
+export function instructorTrackResults(assignments: InstructorTrack[], query: string) {
+  return ranked(
+    assignments.map((assignment) => {
+      const cohort = assignment.cohort ? cohortLabel(assignment.cohort.name) : "";
+      return {
+        id: assignment.id,
+        kind: "track" as const,
+        title: assignment.track.name,
+        subtitle: cohort || assignment.track.description || "Track",
+        href: `/instructor/my-tracks/${assignment.id}`,
+        status: assignment.track.status === "SUSPENDED" ? "Suspended" : undefined,
+        score: scoreMatch(query, assignment.track.name, [cohort]),
+      };
+    }),
+  );
+}
+
 /** A curriculum and everything in it: modules, lessons, assignments and resources. */
 export function curriculumResults(
   curriculum: CurriculumRecord,
   modules: CurriculumModule[] | undefined,
   trackName: string | undefined,
   query: string,
+  scope: SearchScope = "admin",
 ) {
-  const base = `/admin/curriculum/${curriculum.id}`;
+  const base = `/${scope}/curriculum/${curriculum.id}`;
   const draft = (status: string | undefined) =>
     status === "DRAFT" ? "Draft" : undefined;
   const results: SearchResult[] = [
@@ -329,6 +415,7 @@ export function sessionResults(
   sessions: LiveSession[],
   query: string,
   now: number,
+  scope: SearchScope = "admin",
 ) {
   const series = new Map<string, LiveSession[]>();
   for (const session of sessions) {
@@ -356,7 +443,7 @@ export function sessionResults(
         ]
           .filter(Boolean)
           .join(" · "),
-        href: `/admin/live-sessions?session=${session.id}`,
+        href: `/${scope}/live-sessions?session=${session.id}`,
         status:
           session.status === "live"
             ? "Live"
@@ -386,12 +473,13 @@ function sessionWindow(today = new Date()) {
   return { from: day(-sessionWindowDays), to: day(sessionWindowDays + 1) };
 }
 
-const curriculumListQuery = {
-  queryKey: ["search", "curriculums"] as const,
+/* The bare records. The curriculum screens' list also counts students and finds instructors, which search doesn't need. */
+const curriculumListQuery = (scope: SearchScope) => ({
+  queryKey: ["search", "curriculums", scope] as const,
   queryFn: async () =>
-    (await api.get<Envelope<CurriculumRecord[]>>("/admin/curriculums")).data,
+    (await api.get<Envelope<CurriculumRecord[]>>(`/${scope}/curriculums`)).data,
   staleTime: 5 * 60_000,
-};
+});
 
 export type SearchState = {
   /** The debounced query the results are for. */
@@ -422,7 +510,7 @@ export function useAdminSearch(
   });
   const cohorts = useQuery({ ...adminQueries.cohorts(), enabled });
   const tracks = useQuery({ ...adminQueries.tracks(), enabled });
-  const curriculums = useQuery({ ...curriculumListQuery, enabled });
+  const curriculums = useQuery({ ...curriculumListQuery("admin"), enabled });
   const sessions = useQuery({ ...liveSessionQueries.list(range), enabled });
   const modules = useQueries({
     queries: (curriculums.data ?? []).map((curriculum) => ({
@@ -482,9 +570,110 @@ export function useAdminSearch(
   };
 }
 
+/* Instructor search: only their own tracks, the students on them, their curricula and the live sessions they can see. Nothing here has a search endpoint, so it's all loaded once (when `enabled`) and filtered here. */
+export function useInstructorSearch(
+  rawQuery: string,
+  { enabled = true, debounce = 250 }: { enabled?: boolean; debounce?: number } = {},
+): SearchState {
+  const query = useDebounced(rawQuery.trim(), debounce);
+  const active = query.length >= minQueryLength;
+  const [range] = React.useState(sessionWindow);
+
+  const assignments = useQuery({ ...instructorQueries.myTracks(), enabled });
+  const students = useQueries({
+    queries: (assignments.data ?? []).map(({ trackId, cohortId }) => ({
+      ...instructorQueries.students({ trackId, cohortId }),
+      enabled,
+    })),
+  });
+  const curriculums = useQuery({ ...curriculumListQuery("instructor"), enabled });
+  const sessions = useQuery({ ...liveSessionQueries.list(range), enabled });
+  const modules = useQueries({
+    queries: (curriculums.data ?? []).map((curriculum) => ({
+      ...curriculumApis.instructor.queries.modules(curriculum.id),
+      enabled,
+    })),
+  });
+
+  const now = useCurrentMinute() ?? 0;
+  const trackNames = new Map(
+    assignments.data?.map((assignment) => [assignment.trackId, assignment.track.name]),
+  );
+
+  const results: Record<SearchGroup, SearchResult[]> = {
+    people: active
+      ? studentResults(students.flatMap((list) => list.data ?? []), query)
+      : [],
+    cohorts: [],
+    tracks: active ? instructorTrackResults(assignments.data ?? [], query) : [],
+    curriculum: active
+      ? ranked(
+          (curriculums.data ?? []).flatMap((curriculum, index) =>
+            curriculumResults(
+              curriculum,
+              modules[index]?.data,
+              trackNames.get(curriculum.trackId),
+              query,
+              "instructor",
+            ),
+          ),
+        )
+      : [],
+    sessions: active
+      ? sessionResults(sessions.data ?? [], query, now, "instructor")
+      : [],
+  };
+
+  const waiting = active && enabled;
+  return {
+    query: active ? query : "",
+    results,
+    loading: {
+      people:
+        waiting &&
+        (assignments.isPending || students.some((list) => list.isPending)),
+      cohorts: false,
+      tracks: waiting && assignments.isPending,
+      curriculum:
+        waiting &&
+        (curriculums.isPending || modules.some((module) => module.isPending)),
+      sessions: waiting && sessions.isPending,
+    },
+    failed: {
+      people: assignments.isError || students.some((list) => list.isError),
+      cohorts: false,
+      tracks: assignments.isError,
+      curriculum: curriculums.isError || modules.some((module) => module.isError),
+      sessions: sessions.isError,
+    },
+    /* Every student is loaded, so there's never more than shown. */
+    peopleTotal: 0,
+    retry: () => {
+      for (const failed of [assignments, curriculums, sessions, ...students, ...modules]) {
+        if (failed.isError) void failed.refetch();
+      }
+    },
+  };
+}
+
+const scopeSearches = {
+  admin: useAdminSearch,
+  instructor: useInstructorSearch,
+} satisfies Record<SearchScope, typeof useAdminSearch>;
+
+/* The search for one area. `scope` must stay the same for the component's life, which it does: each area renders its own. */
+export function useScopedSearch(
+  scope: SearchScope,
+  rawQuery: string,
+  options?: { enabled?: boolean; debounce?: number },
+) {
+  return scopeSearches[scope](rawQuery, options);
+}
+
 // ---- Recent searches ---------------------------------------------------------------
 
-const recentKey = "rise.admin.recent-searches";
+/* Kept apart per area, so an instructor's searches never show up for an admin on a shared device. */
+const recentKey = (scope: SearchScope) => `rise.${scope}.recent-searches`;
 const recentLimit = 5;
 
 function parseRecent(raw: string): string[] {
@@ -507,33 +696,38 @@ function subscribeRecent(onChange: () => void) {
   };
 }
 
-function recentSnapshot() {
+function recentSnapshot(scope: SearchScope) {
   try {
-    return localStorage.getItem(recentKey) ?? "[]";
+    return localStorage.getItem(recentKey(scope)) ?? "[]";
   } catch {
     return "[]";
   }
 }
 
-const readRecent = () => parseRecent(recentSnapshot());
-
 /** The last few searches on this device, newest first. */
-export function useRecentSearches() {
+export function useRecentSearches(scope: SearchScope = "admin") {
   const saved = React.useSyncExternalStore(
     subscribeRecent,
-    recentSnapshot,
+    () => recentSnapshot(scope),
     () => "[]",
   );
   const recent = React.useMemo(() => parseRecent(saved), [saved]);
+  const readRecent = React.useCallback(
+    () => parseRecent(recentSnapshot(scope)),
+    [scope],
+  );
 
-  const save = React.useCallback((next: string[]) => {
-    try {
-      localStorage.setItem(recentKey, JSON.stringify(next));
-    } catch {
-      // Private mode or a full store; the list just isn't kept.
-    }
-    window.dispatchEvent(new Event(recentChanged));
-  }, []);
+  const save = React.useCallback(
+    (next: string[]) => {
+      try {
+        localStorage.setItem(recentKey(scope), JSON.stringify(next));
+      } catch {
+        // Private mode or a full store; the list just isn't kept.
+      }
+      window.dispatchEvent(new Event(recentChanged));
+    },
+    [scope],
+  );
 
   return {
     recent,
@@ -546,18 +740,22 @@ export function useRecentSearches() {
         );
         save([trimmed, ...rest].slice(0, recentLimit));
       },
-      [save],
+      [readRecent, save],
     ),
     remove: React.useCallback(
       (query: string) => save(readRecent().filter((item) => item !== query)),
-      [save],
+      [readRecent, save],
     ),
     clear: React.useCallback(() => save([]), [save]),
   };
 }
 
-export function searchHref(query: string, group?: SearchGroup) {
+export function searchHref(
+  query: string,
+  group?: SearchGroup,
+  scope: SearchScope = "admin",
+) {
   const params = new URLSearchParams({ q: query.trim() });
   if (group) params.set("tab", group);
-  return `/admin/search?${params}`;
+  return `/${scope}/search?${params}`;
 }
