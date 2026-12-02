@@ -1,4 +1,5 @@
 import { FaqAccordion } from "@/components/landing/FaqAccordion";
+import { GridRow } from "@/components/landing/GridRow";
 
 const FAQS = [
   {
@@ -35,30 +36,20 @@ const FAQS = [
 
 export function FaqSection() {
   return (
-    <section
-      id="faq"
-      data-bg="#F5F6FF"
-      className="bg-brand-50 px-4 pt-[72px] pb-[44px] lg:pt-[100px]"
-    >
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-10 lg:flex-row lg:justify-between lg:gap-0">
-        <div className="font-tomato lg:w-[328px]">
-          <h2
-            data-reveal="words"
-            className="text-[32px] leading-[40px] font-semibold text-text-primary lg:text-[40px] lg:leading-[48px]"
-          >
-            Totally fair to ask.
-          </h2>
-          <p
-            data-reveal="up"
-            className="mt-[12px] max-w-[322px] text-[16px] leading-6 font-medium text-text-secondary"
-          >
-            Everything you need to know about getting started with Rise
-            Classroom
-          </p>
+    <section id="faq" aria-labelledby="faq-title" className="font-landing">
+      <GridRow innerClassName="pt-12 pb-10 lg:px-10 lg:pt-[100px]">
+        <div className="flex flex-col gap-10 lg:flex-row lg:justify-between lg:gap-0">
+          <div className="lg:w-[268px]">
+            <h2 id="faq-title" data-reveal="lines" className="text-[32px] leading-[48px] font-medium text-text-primary">
+              Totally fair to ask.
+            </h2>
+            <p data-reveal="lines" className="mt-1 text-[16px] leading-6 font-medium text-text-secondary">
+              Everything you need to know about getting started with Rise Classroom.
+            </p>
+          </div>
+          <FaqAccordion items={FAQS} />
         </div>
-
-        <FaqAccordion items={FAQS} />
-      </div>
+      </GridRow>
     </section>
   );
 }

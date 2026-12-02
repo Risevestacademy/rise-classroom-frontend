@@ -5,21 +5,19 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 
 import { gsap, MEDIA, ScrollTrigger, useGSAP } from "./gsap";
-import { hoverTilt, magneticButtons } from "./interactions";
-import { heroDashboardTilt, heroIntro } from "./intro";
+import { heroTilt, magneticButtons, navPill } from "./interactions";
+import { heroIntro } from "./intro";
 import {
-  backgroundMorph,
-  footerReveal,
+  footerDusk,
+  gridLines,
+  heroExit,
   keywordMarquee,
   navAutoHide,
   navScrolledState,
-  pricingCards,
   revealGroups,
   scrollReveals,
-  solutionCards,
-  testimonialsExpand,
-  valueCards,
-  valueDeal,
+  showcaseRise,
+  valueIcons,
 } from "./scroll";
 
 /**
@@ -51,76 +49,47 @@ export function LandingMotion({ sections = true }: { sections?: boolean }) {
     };
   }, []);
 
-  // A sticky footer taller than the screen never shows its top, so pull its
-  // pinned edge down by the overflow.
-  useEffect(() => {
-    const footer = document.querySelector<HTMLElement>("[data-landing-footer]");
-    if (!footer) return;
-
-    const fit = () => {
-      // The strip tucked under main (negative margin) doesn't need to show.
-      const tucked = -parseFloat(getComputedStyle(footer).marginTop) || 0;
-      const overflow = Math.min(
-        0,
-        window.innerHeight - (footer.offsetHeight - tucked),
-      );
-      footer.style.setProperty("--footer-offset", `${overflow}px`);
-    };
-    fit();
-
-    const observer = new ResizeObserver(fit);
-    observer.observe(footer);
-    window.addEventListener("resize", fit);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", fit);
-    };
-  }, []);
-
   useGSAP(() => {
     navScrolledState();
 
     const mm = gsap.matchMedia();
 
     if (!sections) {
-      mm.add(MEDIA.motion, () => {
-        navAutoHide();
-        footerReveal();
-      });
+      mm.add(MEDIA.motion, () => navAutoHide());
       mm.add(MEDIA.reduce, () => navAutoHide({ followScroll: false }));
+      mm.add(MEDIA.finePointer, () => {
+        const cleanups = [magneticButtons(), navPill()];
+        return () => cleanups.forEach((cleanup) => cleanup());
+      });
       return;
     }
 
-    mm.add(MEDIA.motion, () => {
+    mm.add(MEDIA.motion, (context) => {
       heroIntro();
       navAutoHide();
-      backgroundMorph();
-      scrollReveals();
+      // Split text only once the fonts are in: a late font forces a re-split,
+      // and re-splitting while ScrollTrigger is measuring breaks its refresh.
+      const reveals = context.add("reveals", () => {
+        scrollReveals();
+        ScrollTrigger.refresh();
+      }) as () => void;
+      document.fonts.ready.then(() => reveals());
+      gridLines();
+      valueIcons();
       keywordMarquee();
-      solutionCards();
-      footerReveal();
+      heroExit();
+      showcaseRise();
+      footerDusk();
     });
 
-    // Without motion the nav still gets out of the way of the stuck tabs and
-    // the footer, just instantly.
+    // Without motion the nav still gets out of the way, just instantly.
     mm.add(MEDIA.reduce, () => navAutoHide({ followScroll: false }));
 
-    mm.add(MEDIA.desktop, () => {
-      heroDashboardTilt();
-      valueDeal();
-      revealGroups({ perItem: false });
-      pricingCards({ perItem: false });
-      testimonialsExpand();
-    });
-
-    mm.add(MEDIA.mobile, () => {
-      valueCards();
-      revealGroups({ perItem: true });
-      pricingCards({ perItem: true });
-    });
+    mm.add(MEDIA.desktop, () => revealGroups({ perItem: false }));
+    mm.add(MEDIA.mobile, () => revealGroups({ perItem: true }));
 
     mm.add(MEDIA.finePointer, () => {
-      const cleanups = [hoverTilt(), magneticButtons()];
+      const cleanups = [heroTilt(), magneticButtons(), navPill()];
       return () => cleanups.forEach((cleanup) => cleanup());
     });
   });

@@ -105,6 +105,11 @@
   --color-avatar-red-text: #710e21;
 
   /* Live session room (dark) */
+  /* Landing page */
+  --color-landing-line: #dddddd;
+  --color-landing-lavender: #b9a8f5;
+  --color-landing-mute: #8c8c8c;
+  --color-landing-ink: #1e1e1e;
   --color-room-canvas: #1e1e1e;
   --color-room-panel: #212224;
   --color-room-panel-raised: #303234;
@@ -198,6 +203,8 @@
   --font-lato: var(--font-lato-family), system-ui, sans-serif;
   --font-work: var(--font-work-sans), system-ui, sans-serif;
   --font-tomato: var(--font-tomato-grotesk), system-ui, sans-serif;
+  /* Landing page body text: Lato 2.0, which has the Medium weights. */
+  --font-landing: var(--font-lato2-family), var(--font-lato-family), system-ui, sans-serif;
 
   /* Radius */
   --radius-xs: 2px;
@@ -467,4 +474,112 @@ input[type="search"]::-webkit-search-decoration {
 @keyframes room-status-halo {
   0% { opacity: 0.35; scale: 1; }
   100% { opacity: 0; scale: 1.9; }
+}
+
+/* ---- Landing page: cursor follower (components/landing/LandingCursor.tsx) ---- */
+/* 8px by default, 20px over links; drawn at 20px and scaled down so it stays crisp. */
+.landing-cursor-dot {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  pointer-events: none;
+  contain: layout style size;
+  /* White inverted: black on light sections, white on the navy footer. */
+  mix-blend-mode: difference;
+}
+.landing-cursor-dot[data-on] {
+  display: block;
+}
+.landing-cursor-dot::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transform: scale(0.4);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.landing-cursor-dot.-pointer::before {
+  transform: scale(1);
+}
+.landing-cursor-dot.-active::before {
+  transform: scale(0.3);
+}
+.landing-cursor-dot.-pointer.-active::before {
+  transform: scale(0.8);
+}
+.landing-cursor-dot.-hidden::before {
+  transform: scale(0);
+}
+
+/* Links that underline from the left on hover. */
+.landing-underline {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 1px;
+  transition:
+    background-size 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.3s;
+}
+@media (hover: hover) {
+  .landing-underline:hover {
+    background-size: 100% 1px;
+  }
+}
+
+@keyframes landing-drift {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 14px -10px;
+  }
+}
+@keyframes landing-ring {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  15%,
+  45%,
+  75% {
+    rotate: -14deg;
+  }
+  30%,
+  60% {
+    rotate: 14deg;
+  }
+}
+@keyframes landing-pan {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 100% 100%;
+  }
+}
+/* A screen wipes up into its frame, drifting up into place inside the mask. */
+@keyframes landing-wipe {
+  from {
+    clip-path: inset(100% 0% 0% 0%);
+  }
+  to {
+    clip-path: inset(0% 0% 0% 0%);
+  }
+}
+@keyframes landing-wipe-image {
+  from {
+    translate: 0 18%;
+    scale: 1.12;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[landing-"],
+  [class*="animation:landing-"] {
+    animation: none !important;
+  }
 }
