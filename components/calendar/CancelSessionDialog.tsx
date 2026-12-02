@@ -143,7 +143,7 @@ function CancelSessionForm({
           {text.keep}
         </Button>
         <Button
-          variant="primary"
+          variant="destructive"
           size="medium"
           disabled={cancel.isPending}
           onClick={() => cancel.mutate()}

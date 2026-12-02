@@ -1,5 +1,7 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
+
 import {
   DashboardSquare01,
   Video02,
@@ -10,8 +12,8 @@ import {
   Cohorts,
   Track,
   Structure01,
-  Activity02,
-  Coins01,
+  // Activity02,
+  // Coins01,
   Message01,
   Notification02,
   Marketing,
@@ -19,6 +21,8 @@ import {
 import { AdminCohortSelect } from "@/components/AdminCohortSelect";
 import { AppSidebar, type NavSectionConfig } from "@/components/AppSidebar";
 import { SidebarOrganization } from "@/components/SidebarOrganization";
+import { prefetchAdminPage } from "@/lib/admin-prefetch";
+import { useSelectedCohort } from "@/lib/selected-cohort";
 
 const sections: NavSectionConfig[] = [
   {
@@ -50,13 +54,14 @@ const sections: NavSectionConfig[] = [
       { title: "Curriculum", href: "/admin/curriculum", icon: Structure01 },
     ],
   },
-  {
-    label: "Insight",
-    items: [
-      { title: "Reports", href: "/admin/reports", icon: Coins01 },
-      { title: "Activity Log", href: "/admin/activity-log", icon: Activity02 },
-    ],
-  },
+  // Hidden until the API has reports and an activity feed.
+  // {
+  //   label: "Insight",
+  //   items: [
+  //     { title: "Reports", href: "/admin/reports", icon: Coins01 },
+  //     { title: "Activity Log", href: "/admin/activity-log", icon: Activity02 },
+  //   ],
+  // },
   {
     label: "Communication",
     items: [
@@ -68,10 +73,16 @@ const sections: NavSectionConfig[] = [
 ];
 
 export function AdminSidebar() {
+  const queryClient = useQueryClient();
+  const { cohortId, isReady } = useSelectedCohort();
+
   return (
     <AppSidebar
       homeHref="/admin/dashboard"
       sections={sections}
+      onIntent={(href) => {
+        if (isReady) prefetchAdminPage(queryClient, href, cohortId);
+      }}
       mobileTop={<AdminCohortSelect className="w-full max-w-none" />}
       footer={<SidebarOrganization />}
     />

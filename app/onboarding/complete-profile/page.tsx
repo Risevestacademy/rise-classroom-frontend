@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { AlertCircle, MapPin } from "lucide-react"
 import { isValidPhoneNumber } from "libphonenumber-js"
 
-import { User } from "@/assets/icons"
+import { SquareLock, User } from "@/assets/icons"
 import { FormField } from "@/components/ui/field"
 import { Button } from "@/components/ui/button"
 import { AuthShell } from "@/components/AuthShell"
@@ -39,6 +39,29 @@ type PhoneValue = { country: CountryCode; national: string; e164: string }
 function isPhoneValid(phone: PhoneValue) {
   return phone.e164 !== "" && isValidPhoneNumber(phone.e164)
 }
+
+type ProfileErrors = {
+  displayName?: string
+  phoneNumber?: string
+  location?: string
+}
+
+function profileErrors(
+  displayName: string,
+  phone: PhoneValue,
+  location: string
+): ProfileErrors {
+  const errors: ProfileErrors = {}
+  if (!displayName.trim()) errors.displayName = "Enter a display name"
+  if (!phone.national.trim()) errors.phoneNumber = "Enter your phone number"
+  else if (!isPhoneValid(phone))
+    errors.phoneNumber = "Enter a valid phone number for that country"
+  if (!location.trim()) errors.location = "Enter your location"
+  return errors
+}
+
+/* Order matters: the first field with an error gets focus on submit. */
+const profileFieldOrder = ["displayName", "phoneNumber", "location"] as const
 
 function stepContent(step: StepId, copy: OnboardingCopy) {
   switch (step) {
@@ -154,6 +177,7 @@ function ProfileStep({
   onPhoneChange,
   location,
   onLocationChange,
+  errors,
   photo,
   photoError,
   onPhotoChange,
@@ -166,12 +190,12 @@ function ProfileStep({
   onPhoneChange: (value: PhoneValue) => void
   location: string
   onLocationChange: (value: string) => void
+  errors: ProfileErrors
   photo: ProfilePhoto | null
   photoError: string | null
   onPhotoChange: (file: File | null) => void
   onPhotoError: (message: string) => void
 }) {
-  const phoneInvalid = phone.national.trim() !== "" && !isPhoneValid(phone)
 
   return (
     <div className="flex flex-col gap-5">
@@ -190,12 +214,19 @@ function ProfileStep({
           value: fullName,
           readOnly: true,
           leadingIcon: <User />,
+          trailingIcon: <SquareLock aria-hidden="true" />,
         }}
       />
       <FormField
         label="Display name"
         required
-        hint="This is how other people in Rise Classroom will see you"
+        hint={
+          errors.displayName
+            ? undefined
+            : "This is how other people in Rise Classroom will see you"
+        }
+        error={errors.displayName}
+        invalid={!!errors.displayName}
         inputProps={{
           type: "basic",
           name: "displayName",
@@ -210,13 +241,12 @@ function ProfileStep({
       <FormField
         label="Phone number"
         required
-        error={
-          phoneInvalid ? "Enter a valid phone number for that country" : undefined
-        }
-        invalid={phoneInvalid}
+        error={errors.phoneNumber}
+        invalid={!!errors.phoneNumber}
         inputProps={{
           type: "phone-number",
           name: "phoneNumber",
+          invalid: !!errors.phoneNumber,
           autoComplete: "tel-national",
           defaultCountry: phone.country,
           value: phone.national,
@@ -226,6 +256,8 @@ function ProfileStep({
       <FormField
         label="Location"
         required
+        error={errors.location}
+        invalid={!!errors.location}
         inputProps={{
           type: "basic",
           name: "location",
@@ -234,7 +266,7 @@ function ProfileStep({
           onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
             onLocationChange(event.target.value),
           leadingIcon: <MapPin />,
-          placeholder: "e.g. Lagos, Nigeria",
+          placeholder: "City, Country",
         }}
       />
     </div>
@@ -301,6 +333,9 @@ export default function CompleteProfilePage() {
     e164: "",
   })
   const [location, setLocation] = useState("")
+  /* Errors for empty fields only show once the user has tried to continue. */
+  const [triedContinue, setTriedContinue] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
   const [photo, setPhoto] = useState<ProfilePhoto | null>(null)
   const [photoError, setPhotoError] = useState<string | null>(null)
 
@@ -361,18 +396,30 @@ export default function CompleteProfilePage() {
   if (needsPassword) return <OnboardingLoading />
 
   const { title, subtitle } = stepContent(step, copy)
-  const canContinue =
-    !finish.isPending &&
-    (step !== 1 ||
-      (displayName.trim().length > 0 &&
-        isPhoneValid(phone) &&
-        location.trim().length > 0))
+  const allErrors = profileErrors(displayName, phone, location)
+  /* Before the first attempt, still flag a badly formed phone number as it's typed. */
+  const visibleErrors: ProfileErrors = triedContinue
+    ? allErrors
+    : phone.national.trim() !== ""
+      ? { phoneNumber: allErrors.phoneNumber }
+      : {}
+  /* The button stays enabled on the profile step so tapping it can explain what's missing. */
+  const canContinue = !finish.isPending
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canContinue) return
 
-    if (step === 1) setStep(2)
+    if (step === 1) {
+      const firstInvalid = profileFieldOrder.find((field) => allErrors[field])
+      if (firstInvalid) {
+        setTriedContinue(true)
+        const input = formRef.current?.elements.namedItem(firstInvalid)
+        if (input instanceof HTMLElement) input.focus()
+        return
+      }
+      setStep(2)
+    }
     else if (step === 2) finish.mutate()
     else router.push(finish.data ?? "/sign-in")
   }
@@ -405,7 +452,12 @@ export default function CompleteProfilePage() {
         {subtitle && <p className="mt-1 text-sm text-neutral-500">{subtitle}</p>}
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-5"
+      >
         {step === 1 && (
           <ProfileStep
             fullName={`${details.firstName} ${details.lastName}`}
@@ -415,6 +467,7 @@ export default function CompleteProfilePage() {
             onPhoneChange={setPhone}
             location={location}
             onLocationChange={setLocation}
+            errors={visibleErrors}
             photo={photo}
             photoError={photoError}
             onPhotoChange={handlePhotoChange}

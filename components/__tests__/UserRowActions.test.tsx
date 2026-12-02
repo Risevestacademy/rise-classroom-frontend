@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 
 import { UserRowActions } from "@/components/UserRowActions";
-import type { AdminUser } from "@/lib/admin";
+import { adminKeys, type AdminUser } from "@/lib/admin";
 import { makeUser } from "@/test/fixtures";
 import { envelope, mockApi, renderWithClient, reply } from "@/test/utils";
 
@@ -88,7 +88,8 @@ describe("UserRowActions", () => {
           emailSent: false,
         }),
       });
-      const { user, invalidate } = await openEditor();
+      const { user, invalidate, client } = await openEditor();
+      client.setQueryData(adminKeys.user("user-1"), makeUser());
       const save = screen.getByRole("button", { name: "Save changes" });
 
       expect(save).toBeDisabled();
@@ -100,7 +101,9 @@ describe("UserRowActions", () => {
       expect(await screen.findByText("Changes saved")).toBeInTheDocument();
       expect(screen.getByText("Your changes are live.")).toBeInTheDocument();
       expect(api.bodies("PATCH /admin/users/user-1")).toEqual([{ lastName: "Okafor" }]);
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["admin", "users"] });
+      // The saved user is written into the cache instead of every people list loading again.
+      expect(client.getQueryData<AdminUser>(adminKeys.user("user-1"))?.lastName).toBe("Okafor");
+      expect(invalidate).not.toHaveBeenCalled();
     });
 
     it("needs both names", async () => {

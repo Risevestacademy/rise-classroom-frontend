@@ -136,6 +136,9 @@ export type LiveSession = {
   hostName: string;
   mentorId: string | null;
   mentorshipId: string | null;
+  cohortId?: string | null;
+  /** Track meetings: every invited track. */
+  trackIds?: string[];
 };
 
 /** Rise runs on Lagos time; a session can name another zone. */
@@ -232,6 +235,8 @@ export function toLiveSession(
     hostName: personName(session.host),
     mentorId: session.mentorId ?? null,
     mentorshipId: session.mentorshipId ?? null,
+    cohortId: session.cohort?.id ?? null,
+    trackIds: session.trackIds ?? (session.track ? [session.track.id] : []),
   };
 }
 
@@ -358,6 +363,7 @@ export type SessionRecording = {
   id: string;
   status: "NOT_STARTED" | "RECORDING" | "PROCESSING" | "READY" | "FAILED";
   durationSeconds: number | null;
+  startedAt?: string | null;
 };
 
 export const liveSessionKeys = {
@@ -740,6 +746,33 @@ export const isMentorshipWith = (
   (session.type === "MENTORSHIP_PAIR" &&
     session.mentorshipId === mentor.mentorshipId) ||
   (session.type === "MENTORSHIP_GROUP" && session.mentorId === mentor.id);
+
+/**
+ * Sessions a student is invited to: town halls and track meetings for their
+ * cohort and tracks, and sessions with their mentor. Invite-only sessions
+ * aren't counted, as their guest lists take a request each.
+ */
+export function isForStudent(
+  session: LiveSession,
+  student: {
+    cohortIds: Set<string>;
+    trackIds: Set<string>;
+    mentor?: { id: string; mentorshipId: string } | null;
+  },
+) {
+  const inCohort = !session.cohortId || student.cohortIds.has(session.cohortId);
+  switch (session.type) {
+    case "TOWNHALL":
+      return inCohort;
+    case "TRACK_MEETING":
+      return inCohort && (session.trackIds ?? []).some((id) => student.trackIds.has(id));
+    case "MENTORSHIP_GROUP":
+    case "MENTORSHIP_PAIR":
+      return Boolean(student.mentor) && isMentorshipWith(session, student.mentor!);
+    default:
+      return false;
+  }
+}
 
 /** Sessions someone hosts or mentors in. */
 export const isRunBy = (session: LiveSession, userId: string) =>

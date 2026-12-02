@@ -39,21 +39,39 @@ export const workspaceThemes: WorkspaceTheme[] = [
 
 export type SettingsSearchEntry = { label: string; section: string; href: string };
 
+/* `comingSoon` sections have no backend yet: they show read-only until it lands. */
 export const settingsNavItems = [
-  { key: "general", title: "General", href: settingsRoutes.general },
-  { key: "appearance", title: "Appearance", href: settingsRoutes.appearance },
+  { key: "general", title: "General", href: settingsRoutes.general, comingSoon: true },
+  {
+    key: "appearance",
+    title: "Appearance",
+    href: settingsRoutes.appearance,
+    comingSoon: true,
+  },
   {
     key: "learning",
     title: "Learning & Engagement",
     href: settingsRoutes.learning,
+    comingSoon: true,
   },
-  { key: "roles", title: "Roles & Permission", href: settingsRoutes.roles },
+  {
+    key: "roles",
+    title: "Roles & Permission",
+    href: settingsRoutes.roles,
+    comingSoon: true,
+  },
   {
     key: "notifications",
     title: "Notifications",
     href: settingsRoutes.notifications,
+    comingSoon: false,
   },
-  { key: "system", title: "System Preferences", href: settingsRoutes.system },
+  {
+    key: "system",
+    title: "System Preferences",
+    href: settingsRoutes.system,
+    comingSoon: true,
+  },
 ] as const;
 
 export const settingsSearchEntries: SettingsSearchEntry[] = [
@@ -106,6 +124,11 @@ export const settingsSearchEntries: SettingsSearchEntry[] = [
     })),
   ),
 ];
+
+/** Where /admin/settings opens: the first section that works. */
+export const settingsHomeHref =
+  settingsNavItems.find((item) => !item.comingSoon)?.href ??
+  settingsRoutes.general;
 
 export function searchSettings(query: string): SettingsSearchEntry[] {
   const term = query.trim().toLowerCase();

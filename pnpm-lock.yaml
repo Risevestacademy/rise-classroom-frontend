@@ -20,6 +20,9 @@ importers:
       '@livekit/components-react':
         specifier: ^2.9.25
         version: 2.9.25(livekit-client@2.24.1(@types/dom-mediacapture-record@1.0.22))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(tslib@2.8.1)
+      '@livekit/egress-sdk':
+        specifier: ^0.2.1
+        version: 0.2.1(livekit-client@2.24.1(@types/dom-mediacapture-record@1.0.22))
       '@microsoft/clarity':
         specifier: ^1.0.2
         version: 1.0.2
@@ -750,6 +753,11 @@ packages:
     peerDependenciesMeta:
       '@livekit/krisp-noise-filter':
         optional: true
+
+  '@livekit/egress-sdk@0.2.1':
+    resolution: {integrity: sha512-pmg5K2zXv3YDj/dxLG1OLvzbTKHEp0hmPbLa9a2tsy08jFIg6tRp+bwRaFH0HM1XLMDn2Ng0c/fY3FW87IYkwQ==}
+    peerDependencies:
+      livekit-client: ^1.15.13 || ^2.7.5
 
   '@livekit/mutex@1.1.1':
     resolution: {integrity: sha512-EsshAucklmpuUAfkABPxJNhzj9v2sG7JuzFDL4ML1oJQSV14sqrpTYnsaOudMAw9yOaW53NU3QQTlUQoRs4czw==}
@@ -5486,6 +5494,10 @@ snapshots:
       react-dom: 19.2.8(react@19.2.8)
       tslib: 2.8.1
       usehooks-ts: 3.1.1(react@19.2.8)
+
+  '@livekit/egress-sdk@0.2.1(livekit-client@2.24.1(@types/dom-mediacapture-record@1.0.22))':
+    dependencies:
+      livekit-client: 2.24.1(@types/dom-mediacapture-record@1.0.22)
 
   '@livekit/mutex@1.1.1': {}
 

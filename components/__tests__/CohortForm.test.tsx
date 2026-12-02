@@ -88,7 +88,9 @@ describe("Create cohort", () => {
       },
     ]);
     expect(api.fetchMock).toHaveBeenCalledTimes(1);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["admin", "cohorts"] });
+    // Only the lists are asked again, not every cohort's people.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["admin", "cohorts", "summaries"] });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["admin", "cohorts"] });
   });
 
   // The API creates every cohort as ongoing, so a completed one takes a

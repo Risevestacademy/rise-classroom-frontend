@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
-import { settingsRoutes } from "@/lib/settings";
+import { settingsHomeHref } from "@/lib/settings";
 
 export default function SettingsPage() {
-  redirect(settingsRoutes.general);
+  redirect(settingsHomeHref);
 }

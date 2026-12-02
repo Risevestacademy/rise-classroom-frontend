@@ -454,7 +454,8 @@ export function LiveSessionForm({
           {onKind && (
             <KindToggle
               value="live"
-              kinds={["event", "task", "live"]}
+              // Tasks are hidden until their screens are ready.
+              kinds={["event", "live"]}
               onChange={(kind) => kind !== "live" && onKind(kind, basics())}
             />
           )}

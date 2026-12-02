@@ -7,7 +7,7 @@ import { InformationCircle } from "@/assets/icons";
 import { AdminTopNav } from "@/components/AdminTopNav";
 import { CohortForm } from "@/components/cohorts/CohortForm";
 import { getCohortErrorMessage } from "@/lib/admin";
-import { cohortKeys, createCohortFromForm } from "@/lib/cohorts";
+import { createCohortFromForm, refreshCohortLists } from "@/lib/cohorts";
 
 const statusOptions = [
   { value: "upcoming", label: "Upcoming" },
@@ -21,7 +21,7 @@ export default function CreateCohortPage() {
   const createMutation = useMutation({
     mutationFn: createCohortFromForm,
     onSuccess: (cohort) => {
-      queryClient.invalidateQueries({ queryKey: cohortKeys.all() });
+      refreshCohortLists(queryClient);
       router.push(`/admin/cohorts?created=${encodeURIComponent(cohort.name)}`);
     },
   });

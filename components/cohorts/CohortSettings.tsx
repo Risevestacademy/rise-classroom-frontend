@@ -14,7 +14,7 @@ import {
 } from "@/lib/admin";
 import {
   cohortFormValues,
-  cohortKeys,
+  cacheCohortUpdate,
   updateCohortFromForm,
   type CreateCohortFormInput,
 } from "@/lib/cohorts";
@@ -52,7 +52,7 @@ export function CohortSettings({
     mutationFn: (input: CreateCohortFormInput) =>
       updateCohortFromForm(cohortId, input),
     onSuccess: ({ data }) => {
-      queryClient.invalidateQueries({ queryKey: cohortKeys.all() });
+      cacheCohortUpdate(queryClient, data);
       onEditingChange(false);
       onToast({
         title: "Cohort updated",

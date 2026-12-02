@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { getCohortErrorMessage } from "@/lib/admin";
-import { cohortKeys, setCohortStatus } from "@/lib/cohorts";
+import { cacheCohortUpdate, setCohortStatus } from "@/lib/cohorts";
 import { cn } from "@/lib/utils";
 import type {
   CohortStatus,
@@ -184,8 +184,8 @@ export function CohortStatusDialog({
   const statusMutation = useMutation({
     mutationFn: (next: StatusAction) =>
       setCohortStatus(cohort.id, statusActions[next].status),
-    onSuccess: (_, next) => {
-      queryClient.invalidateQueries({ queryKey: cohortKeys.all() });
+    onSuccess: ({ data }, next) => {
+      cacheCohortUpdate(queryClient, data);
       onClose();
       onStatusChanged({
         title: statusActions[next].doneTitle,

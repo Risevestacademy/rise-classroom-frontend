@@ -11,7 +11,6 @@ import {
 import { MenteeRowsSkeleton } from "@/components/student-profile/skeletons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import {
   attentionThreshold,
   type AssignedStudent,
@@ -40,12 +39,6 @@ export function needsAttention(student: AssignedStudent) {
 
 export function progressLabel(student: AssignedStudent) {
   return student.progress === null ? "--" : `${student.progress}%`;
-}
-
-export function progressTone(student: AssignedStudent) {
-  return needsAttention(student)
-    ? { text: "text-text-error", bar: "bg-icon-error" }
-    : { text: "text-text-primary", bar: "bg-interactive-primary-default" };
 }
 
 /** A student's name, starred in red when they need attention. */
@@ -116,9 +109,7 @@ export function StudentsProgressCard({
         </p>
       )}
       <ul className="flex flex-col gap-3">
-        {students.map((student) => {
-          const tone = progressTone(student);
-          return (
+        {students.map((student) => (
             <li
               key={student.email}
               className="flex min-h-[68px] items-center justify-between gap-4 pl-3"
@@ -146,22 +137,18 @@ export function StudentsProgressCard({
                 </StatusPill>
                 <div className="flex w-[152px] flex-col gap-2">
                   <div>
-                    <p className={cn("text-lg/6 font-semibold", tone.text)}>
+                    <p className="text-lg/6 font-semibold text-text-primary">
                       {progressLabel(student)}
                     </p>
                     <p className="font-work text-[13px]/[18px] text-text-muted">
                       Overall progress
                     </p>
                   </div>
-                  <ProgressBar
-                    value={student.progress ?? 0}
-                    fillClassName={tone.bar}
-                  />
+                  <ProgressBar value={student.progress ?? 0} />
                 </div>
               </div>
             </li>
-          );
-        })}
+        ))}
       </ul>
     </Card>
   );
