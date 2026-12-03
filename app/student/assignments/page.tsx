@@ -21,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
+import { LeafyTour } from "@/components/tour/LeafyTour";
 import {
   submissionTypes,
   type SubmissionStatus,
@@ -253,6 +255,11 @@ function submissionRow(
   };
 }
 
+/* Below `md` a row is a card: title and arrow, then how to submit and the date, then the status. */
+const rowClass =
+  "relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-xl border border-neutral-200 bg-white p-4 md:table-row md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0";
+const cellClass = "block min-w-0 md:table-cell md:px-4 md:py-4";
+
 const submitAsIcons: Record<SubmissionType, LucideIcon> = {
   LINK: Link2,
   FILE_UPLOAD: Upload,
@@ -353,7 +360,7 @@ export default function StudentAssignmentsPage({
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
+      <div data-tour="assignments-header" className="w-fit">
         <h1 className="text-2xl font-bold text-neutral-800">Assignments</h1>
         <p className="mt-1 text-sm text-neutral-500">
           Assignments from all your lessons
@@ -366,7 +373,10 @@ export default function StudentAssignmentsPage({
           router.replace(`/student/assignments?tab=${value}`, { scroll: false })
         }
       >
-        <TabsList className="gap-2 bg-transparent p-0 group-data-horizontal/tabs:h-auto">
+        <TabsList
+          data-tour="assignment-tabs"
+          className="w-fit max-w-full justify-start gap-2 overflow-x-auto overflow-y-hidden bg-transparent p-0 py-0.5 group-data-horizontal/tabs:h-auto"
+        >
           {tabKeys.map((key) => (
             <TabsTrigger
               key={key}
@@ -379,135 +389,145 @@ export default function StudentAssignmentsPage({
         </TabsList>
       </Tabs>
 
-      {error ? (
-        <div className="rounded-2xl bg-neutral-100 px-6 py-16 text-center text-sm text-neutral-500">
-          We couldn&apos;t load your assignments. {error.message}
-        </div>
-      ) : !isPending && rows.length === 0 ? (
-        <div className="rounded-2xl bg-neutral-100 px-6">
-          {hasNoTasksAtAll ? (
-            <EmptyState
-              icon={ClipboardList}
-              tone="brand"
-              title="No assignments yet"
-              description="Your instructor will share assignments after your first live class. They’ll show up here."
-              action={
-                <Button
-                  variant="secondary"
-                  size="medium"
-                  disabled
-                  title="The class schedule isn't available yet"
-                  className="border-neutral-200 text-neutral-800"
-                >
-                  View schedule
-                </Button>
-              }
-            />
-          ) : (
-            <EmptyState {...setup.empty} />
-          )}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <div className="text-xs text-neutral-500">
-            {isPending ? (
-              <Skeleton className="h-4 w-40" />
+      <div data-tour="assignment-list">
+        {error ? (
+          <div className="rounded-2xl bg-neutral-100 px-6 py-16 text-center text-sm text-neutral-500">
+            We couldn&apos;t load your assignments. {error.message}
+          </div>
+        ) : !isPending && rows.length === 0 ? (
+          <div className="rounded-2xl bg-neutral-100 px-6">
+            {hasNoTasksAtAll ? (
+              <EmptyState
+                icon={ClipboardList}
+                tone="brand"
+                title="No assignments yet"
+                description="Your instructor will share assignments after your first live class. They’ll show up here."
+                action={
+                  <Button
+                    variant="secondary"
+                    size="medium"
+                    disabled
+                    title="The class schedule isn't available yet"
+                    className="border-neutral-200 text-neutral-800"
+                  >
+                    View schedule
+                  </Button>
+                }
+              />
             ) : (
-              `${total} assignment${total === 1 ? "" : "s"} ${setup.countLabel}`
+              <EmptyState {...setup.empty} />
             )}
           </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <div className="text-xs text-neutral-500">
+              {isPending ? (
+                <Skeleton className="h-4 w-40" />
+              ) : (
+                `${total} assignment${total === 1 ? "" : "s"} ${setup.countLabel}`
+              )}
+            </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-180 text-left text-sm">
-              <thead className="bg-neutral-100 text-xs text-neutral-500">
-                <tr>
-                  <th className="rounded-l-xl px-6 py-4 font-normal">
-                    Assignment
-                  </th>
-                  <th className="px-4 py-4 font-normal">Submit as</th>
-                  <th className="px-4 py-4 font-normal">{setup.column}</th>
-                  <th className="px-4 py-4 font-normal">Status</th>
-                  <th className="w-12 rounded-r-xl px-4 py-4">
-                    <span className="sr-only">Open</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {isPending
-                  ? Array.from({ length: 3 }).map((_, index) => (
-                      <tr key={index} className="border-b border-neutral-200">
-                        <td className="px-6 py-4">
-                          <Skeleton className="h-4 w-44" />
-                          <Skeleton className="mt-2 h-3 w-24" />
-                        </td>
-                        <td className="px-4 py-4">
-                          <Skeleton className="h-4 w-16" />
-                        </td>
-                        <td className="px-4 py-4">
-                          <Skeleton className="h-4 w-28" />
-                        </td>
-                        <td className="px-4 py-4">
-                          <Skeleton className="h-6 w-24 rounded-full" />
-                        </td>
-                        <td />
-                      </tr>
-                    ))
-                  : rows.map((row) => {
-                      const SubmitIcon = submitAsIcons[row.submitAs];
-                      return (
-                        <tr
-                          key={row.key}
-                          className="relative border-b border-neutral-200 has-[a:hover]:bg-neutral-50"
-                        >
-                          <td className="px-6 py-4">
-                            {row.href ? (
-                              /* The link stretches over the whole row, so any cell opens it. */
-                              <Link
-                                href={row.href}
-                                className="font-medium text-neutral-800 after:absolute after:inset-0"
-                              >
-                                {row.title}
-                              </Link>
-                            ) : (
-                              <p className="font-medium text-neutral-800">
-                                {row.title}
-                              </p>
-                            )}
-                            {row.context && (
-                              <p className="mt-0.5 text-xs text-neutral-500">
-                                {row.context}
-                              </p>
-                            )}
+            {/* A table from `md` up. Below that each row is a card, so nothing scrolls sideways on a phone. */}
+            <div className="md:overflow-x-auto">
+              <table className="block w-full text-left text-sm md:table md:min-w-180">
+                <thead className="hidden bg-neutral-100 text-xs text-neutral-500 md:table-header-group">
+                  <tr>
+                    <th className="rounded-l-xl px-6 py-4 font-normal">
+                      Assignment
+                    </th>
+                    <th className="px-4 py-4 font-normal">Submit as</th>
+                    <th className="px-4 py-4 font-normal">{setup.column}</th>
+                    <th className="px-4 py-4 font-normal">Status</th>
+                    <th className="w-12 rounded-r-xl px-4 py-4">
+                      <span className="sr-only">Open</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="flex flex-col gap-3 md:table-row-group">
+                  {isPending
+                    ? Array.from({ length: 3 }).map((_, index) => (
+                        <tr key={index} className={rowClass}>
+                          <td className={cn(cellClass, "col-span-2 md:px-6")}>
+                            <Skeleton className="h-4 w-44" />
+                            <Skeleton className="mt-2 h-3 w-24" />
                           </td>
-                          <td className="px-4 py-4">
-                            <span className="flex items-center gap-1.5 text-neutral-600">
-                              <SubmitIcon className="h-4 w-4" />
-                              {submissionTypes[row.submitAs]}
-                            </span>
+                          <td className={cellClass}>
+                            <Skeleton className="h-4 w-16" />
                           </td>
-                          <td className="px-4 py-4 text-neutral-600">
-                            {renderTabCell(activeTab, row)}
+                          <td className={cellClass}>
+                            <Skeleton className="h-4 w-28" />
                           </td>
-                          <td className="px-4 py-4">
-                            <StatusBadges tab={activeTab} row={row} />
+                          <td className={cn(cellClass, "col-span-3")}>
+                            <Skeleton className="h-6 w-24 rounded-full" />
                           </td>
-                          <td className="px-4 py-4 text-neutral-500">
-                            <ChevronRight aria-hidden className="h-4 w-4" />
-                          </td>
+                          <td className="hidden md:table-cell" />
                         </tr>
-                      );
-                    })}
-              </tbody>
-            </table>
-          </div>
+                      ))
+                    : rows.map((row) => {
+                        const SubmitIcon = submitAsIcons[row.submitAs];
+                        return (
+                          <tr
+                            key={row.key}
+                            className={cn(rowClass, "has-[a:hover]:bg-neutral-50")}
+                          >
+                            <td className={cn(cellClass, "col-span-2 md:px-6")}>
+                              {row.href ? (
+                                /* The link stretches over the whole row, so any cell opens it. */
+                                <Link
+                                  href={row.href}
+                                  className="font-medium text-neutral-800 after:absolute after:inset-0"
+                                >
+                                  {row.title}
+                                </Link>
+                              ) : (
+                                <p className="font-medium text-neutral-800">
+                                  {row.title}
+                                </p>
+                              )}
+                              {row.context && (
+                                <p className="mt-0.5 text-xs text-neutral-500">
+                                  {row.context}
+                                </p>
+                              )}
+                            </td>
+                            <td className={cn(cellClass, "col-start-3 row-start-1 text-neutral-500 md:hidden")}>
+                              <ChevronRight aria-hidden className="h-4 w-4" />
+                            </td>
+                            <td className={cellClass}>
+                              <span className="flex items-center gap-1.5 whitespace-nowrap text-neutral-600">
+                                <SubmitIcon className="h-4 w-4" />
+                                {submissionTypes[row.submitAs]}
+                              </span>
+                            </td>
+                            <td className={cn(cellClass, "text-neutral-600")}>
+                              <span className="text-neutral-500 md:hidden">
+                                {setup.column}:{" "}
+                              </span>
+                              {renderTabCell(activeTab, row)}
+                            </td>
+                            <td className={cn(cellClass, "col-span-3")}>
+                              <StatusBadges tab={activeTab} row={row} />
+                            </td>
+                            <td className="hidden px-4 py-4 text-neutral-500 md:table-cell">
+                              <ChevronRight aria-hidden className="h-4 w-4" />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                </tbody>
+              </table>
+            </div>
 
-          {taskTotal > loadedTasks && !isPending && (
-            <p className="text-xs text-neutral-500">
-              Showing the first {loadedTasks} of {taskTotal} weekly tasks.
-            </p>
-          )}
-        </div>
-      )}
+            {taskTotal > loadedTasks && !isPending && (
+              <p className="text-xs text-neutral-500">
+                Showing the first {loadedTasks} of {taskTotal} weekly tasks.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      <LeafyTour tour="assignments" />
     </div>
   );
 }
