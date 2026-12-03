@@ -160,6 +160,25 @@ describe("edit profile page", () => {
     expect(push).toHaveBeenCalledWith("/student/profile?updated=1");
   });
 
+  it("saves a location and description", async () => {
+    const api = mockApi({
+      "GET /me": envelope(me),
+      "PATCH /me": (body: unknown) =>
+        envelope({ ...me, ...Object.fromEntries(body as FormData) }),
+    });
+    const { user } = renderWithClient(<EditProfilePage />);
+
+    await user.type(await screen.findByLabelText(/Location/), "Lagos, Nigeria");
+    await user.type(screen.getByLabelText("Description"), "Learning product design");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await vi.waitFor(() =>
+      expect(
+        api.bodies("PATCH /me").map((body) => Object.fromEntries(body as FormData)),
+      ).toEqual([{ location: "Lagos, Nigeria", description: "Learning product design" }]),
+    );
+  });
+
   it("keeps full name, email and track read-only", async () => {
     mockApi({ "GET /me": envelope(me) });
     renderWithClient(<EditProfilePage />);
