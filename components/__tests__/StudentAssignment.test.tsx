@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 
 import StudentAssignmentPage from "@/app/student/assignments/[assignmentId]/page";
 import { envelope, mockApi, renderWithClient, reply } from "@/test/utils";
@@ -79,6 +79,12 @@ describe("student assignment page", () => {
     const input = await screen.findByPlaceholderText("https://");
     await user.type(input, "https://figma.com/file/grid");
     await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(
+      within(await screen.findByRole("dialog", { name: "Save as a draft?" })).getByRole(
+        "button",
+        { name: "Save draft" },
+      ),
+    );
 
     await vi.waitFor(() =>
       expect(saved).toEqual([
@@ -87,6 +93,12 @@ describe("student assignment page", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Submit assignment" }));
+    await user.click(
+      within(await screen.findByRole("dialog", { name: "Submit this assignment?" })).getByRole(
+        "button",
+        { name: "Submit" },
+      ),
+    );
     await vi.waitFor(() =>
       expect(api.urls("POST /student/assignments/a1/submit")).toHaveLength(1),
     );
@@ -105,9 +117,54 @@ describe("student assignment page", () => {
 
     await user.type(await screen.findByPlaceholderText("https://"), "https://figma.com/file/grid");
     await user.click(screen.getByRole("button", { name: "Submit assignment" }));
+    await user.click(
+      within(await screen.findByRole("dialog", { name: "Submit this assignment?" })).getByRole(
+        "button",
+        { name: "Submit" },
+      ),
+    );
 
     await vi.waitFor(() =>
       expect(submitted).toEqual([{ linkUrl: "https://figma.com/file/grid" }]),
+    );
+    expect(api.urls("POST /student/assignments/a1/submission")).toEqual([]);
+  });
+
+  it("asks before submitting, showing the work, and sends nothing on Go back", async () => {
+    const { user, api } = renderPage({
+      "POST /student/assignments/a1/submit": envelope(submission({ status: "SUBMITTED" })),
+    });
+
+    await user.type(await screen.findByPlaceholderText("https://"), "https://www.figma.com/file/grid");
+    await user.click(screen.getByRole("button", { name: "Submit assignment" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Submit this assignment?" });
+    expect(within(dialog).getByText("figma.com/file/grid")).toBeInTheDocument();
+    expect(within(dialog).getByText(/check your link/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Go back" }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Submit this assignment?" })).not.toBeInTheDocument(),
+    );
+    expect(api.urls("POST /student/assignments/a1/submit")).toEqual([]);
+    expect(screen.getByPlaceholderText("https://")).toHaveValue("https://www.figma.com/file/grid");
+  });
+
+  it("asks before saving a draft, and saves nothing on Go back", async () => {
+    const { user, api } = renderPage({
+      "POST /student/assignments/a1/submission": envelope(submission()),
+    });
+
+    await user.type(await screen.findByPlaceholderText("https://"), "https://figma.com/file/grid");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Save as a draft?" });
+    expect(within(dialog).getByText("figma.com/file/grid")).toBeInTheDocument();
+    expect(within(dialog).getByText(/won't see your link until you submit/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Go back" }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Save as a draft?" })).not.toBeInTheDocument(),
     );
     expect(api.urls("POST /student/assignments/a1/submission")).toEqual([]);
   });
@@ -134,9 +191,20 @@ describe("student assignment page", () => {
       submission({ status: "UNDER_REVIEW", submittedAt: "2026-10-02T09:00:00.000Z" }),
     );
 
-    expect(await screen.findByText("Under review")).toBeInTheDocument();
+    /* In the header, and again beside the submission date. */
+    expect(await screen.findAllByText("Under review")).toHaveLength(2);
     expect(screen.getByText("https://figma.com/file/draft")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit assignment" })).not.toBeInTheDocument();
+  });
+
+  it("marks submitted work as awaiting review beside the submission date", async () => {
+    renderPage(
+      {},
+      submission({ status: "SUBMITTED", submittedAt: "2026-10-02T09:00:00.000Z" }),
+    );
+
+    const badge = await screen.findByText("Awaiting review");
+    expect(badge.parentElement).toHaveTextContent(/^Submitted .+Awaiting review$/);
   });
 
   it("shows the instructor's note and lets the student resubmit when changes are requested", async () => {
@@ -191,6 +259,9 @@ describe("student assignment page", () => {
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
     await user.upload(input, new File(["%PDF"], "report.pdf", { type: "application/pdf" }));
     await user.click(screen.getByRole("button", { name: "Save draft" }));
+    const dialog = await screen.findByRole("dialog", { name: "Save as a draft?" });
+    expect(within(dialog).getByText("report.pdf")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Save draft" }));
 
     await vi.waitFor(() => expect(bodies).toHaveLength(1));
     const form = bodies[0] as FormData;
