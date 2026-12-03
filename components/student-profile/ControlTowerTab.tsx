@@ -1,12 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { File01 } from "@/assets/icons";
 import { CohortEmptyState } from "@/components/cohorts/CohortEmptyState";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { adminQueries, type AdminUser } from "@/lib/admin";
-import { controlTowerQueries } from "@/lib/control-tower";
+import {
+  controlTowerKeys,
+  controlTowerQueries,
+  reviewWeeklyMetric,
+} from "@/lib/control-tower";
 import {
   answeredCount,
   checkInQuestions,
@@ -45,26 +51,15 @@ export function ControlTowerTab({
     ...adminQueries.cohort(cohortId),
     enabled: cohortId.length > 0,
   });
-  const metrics = useQuery(controlTowerQueries.weeklyMetrics(profileId));
+  // Started here so the check-ins load alongside the cohort.
+  useQuery(controlTowerQueries.weeklyMetrics(profileId));
 
-  if (
-    profile.isPending ||
-    (cohortId && cohortQuery.isPending) ||
-    (profileId && metrics.isPending)
-  ) {
+  if (profile.isPending || (cohortId && cohortQuery.isPending)) {
     return <ControlTowerTabSkeleton />;
   }
 
-  const error = profile.error ?? cohortQuery.error ?? metrics.error;
-  if (error) {
-    return (
-      <CohortEmptyState
-        icon={File01}
-        title="Couldn't load check-ins"
-        description={error.message}
-      />
-    );
-  }
+  const error = profile.error ?? cohortQuery.error;
+  if (error) return <LoadError message={error.message} />;
 
   if (!profileId) {
     return (
@@ -76,7 +71,45 @@ export function ControlTowerTab({
     );
   }
 
-  const checkIns = studentCheckIns(metrics.data ?? [], cohortQuery.data);
+  return (
+    <StudentCheckIns
+      profileId={profileId}
+      cohortDates={cohortQuery.data}
+      firstName={firstName}
+      cohort={cohort}
+    />
+  );
+}
+
+function LoadError({ message }: { message: string }) {
+  return (
+    <CohortEmptyState icon={File01} title="Couldn't load check-ins" description={message} />
+  );
+}
+
+/**
+ * A student's weekly check-ins. With `reviewable`, their mentor can leave
+ * feedback on a submitted week and mark it reviewed.
+ */
+export function StudentCheckIns({
+  profileId,
+  cohortDates,
+  firstName,
+  cohort,
+  reviewable = false,
+}: {
+  profileId: string;
+  cohortDates?: { startDate: string; endDate: string };
+  firstName: string;
+  cohort?: string;
+  reviewable?: boolean;
+}) {
+  const metrics = useQuery(controlTowerQueries.weeklyMetrics(profileId));
+
+  if (metrics.isPending) return <ControlTowerTabSkeleton />;
+  if (metrics.error) return <LoadError message={metrics.error.message} />;
+
+  const checkIns = studentCheckIns(metrics.data, cohortDates);
   if (checkIns.length === 0) {
     return (
       <CohortEmptyState
@@ -87,17 +120,26 @@ export function ControlTowerTab({
     );
   }
 
-  return <CheckIns checkIns={checkIns} firstName={firstName} cohort={cohort} />;
+  return (
+    <CheckIns
+      checkIns={checkIns}
+      firstName={firstName}
+      cohort={cohort}
+      review={reviewable ? { profileId } : undefined}
+    />
+  );
 }
 
 function CheckIns({
   checkIns,
   firstName,
   cohort,
+  review,
 }: {
   checkIns: CheckIn[];
   firstName: string;
   cohort?: string;
+  review?: { profileId: string };
 }) {
   const [weekId, setWeekId] = React.useState(checkIns[0].id);
   const current = checkIns.find((item) => item.id === weekId) ?? checkIns[0];
@@ -205,7 +247,89 @@ function CheckIns({
             </React.Fragment>
           ))}
         </Card>
+
+        <MentorFeedback
+          key={current.id}
+          checkIn={current}
+          firstName={firstName}
+          review={review}
+        />
       </div>
     </div>
+  );
+}
+
+/**
+ * The mentor's feedback on the week. A mentor reviewing a submitted week gets
+ * a form; everyone else sees the feedback once there is some.
+ */
+function MentorFeedback({
+  checkIn,
+  firstName,
+  review,
+}: {
+  checkIn: CheckIn;
+  firstName: string;
+  review?: { profileId: string };
+}) {
+  const queryClient = useQueryClient();
+  const [feedback, setFeedback] = React.useState("");
+  const { metric } = checkIn;
+  const save = useMutation({
+    mutationFn: (id: string) =>
+      reviewWeeklyMetric(id, {
+        status: "REVIEWED",
+        ...(feedback.trim() && { mentorFeedback: feedback.trim() }),
+      }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: controlTowerKeys.weeklyMetrics(review!.profileId),
+      }),
+  });
+
+  const reviewed = metric?.status === "REVIEWED" || metric?.status === "COMPLETED";
+  if (!review && !metric?.mentorFeedback) return null;
+
+  return (
+    <Card className="gap-3">
+      <div className="flex items-start justify-between gap-4">
+        <CardHeader size="h4" title="Mentor feedback" />
+        {reviewed && <BrandBadge className="text-text-success">Reviewed</BrandBadge>}
+      </div>
+
+      {reviewed || !review ? (
+        <p className="font-work text-[13px]/[18px] whitespace-pre-line text-text-primary">
+          {metric?.mentorFeedback || "No feedback was left for this week."}
+        </p>
+      ) : metric?.status !== "SUBMITTED" ? (
+        <p className="font-work text-sm text-text-muted">
+          You can review this week once {firstName} submits it.
+        </p>
+      ) : (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate(metric.id);
+          }}
+        >
+          <Textarea
+            aria-label="Feedback for this week"
+            value={feedback}
+            onChange={(event) => setFeedback(event.target.value)}
+            placeholder={`What should ${firstName} keep doing or change? (optional)`}
+            className="min-h-[100px]"
+          />
+          {save.isError && (
+            <p role="alert" className="font-work text-sm text-text-error">
+              Couldn&apos;t save your review. {save.error.message}
+            </p>
+          )}
+          <Button type="submit" size="medium" className="self-end" disabled={save.isPending}>
+            {save.isPending ? "Saving…" : "Mark as reviewed"}
+          </Button>
+        </form>
+      )}
+    </Card>
   );
 }

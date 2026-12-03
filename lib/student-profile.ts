@@ -346,7 +346,15 @@ export function useStudentSessions(student: AdminUser) {
   };
 }
 
-export function useMentorshipSessions(mentor: AdminUser["mentor"]) {
+/**
+ * A student's sessions with their mentor. With the student's user id, it also
+ * counts the held sessions they attended and missed; a session nobody joined
+ * has no attendance, so it counts as neither.
+ */
+export function useMentorshipSessions(
+  mentor: { id: string; mentorshipId: string } | null | undefined,
+  studentUserId?: string,
+) {
   const now = useCurrentMinute();
   const list = useQuery({
     ...liveSessionQueries.list({ mentorId: mentor?.id }),
@@ -356,10 +364,28 @@ export function useMentorshipSessions(mentor: AdminUser["mentor"]) {
     mentor && list.data
       ? list.data.filter((session) => isMentorshipWith(session, mentor))
       : [];
+  const held = sessions.filter((session) => session.status === "completed");
+  const attendance = useQueries({
+    queries: studentUserId
+      ? held.map((session) => liveSessionQueries.attendance(session.id))
+      : [],
+  });
+  const ran = attendance.filter((query) => (query.data?.length ?? 0) > 0);
+  const attended = ran.filter((query) =>
+    query.data!.some(
+      (record) => record.userId === studentUserId && record.status === "PRESENT",
+    ),
+  ).length;
+  const attendanceReady =
+    Boolean(studentUserId) && attendance.every((query) => !query.isPending);
+
   return {
     loading: list.isPending || now === null,
     failed: list.isError,
-    held: sessions.filter((session) => session.status === "completed").length,
+    held: held.length,
+    /** Null until it loads, or without a student to count for. */
+    attended: attendanceReady ? attended : null,
+    missed: attendanceReady ? ran.length - attended : null,
     upcoming:
       now === null
         ? []
