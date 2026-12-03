@@ -123,15 +123,13 @@ describe("CalendarPage", () => {
       await screen.findByRole("button", { name: /Track standup/ }, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Invite chat/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Weekly reflection/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /My todo/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Other town hall/ })).not.toBeInTheDocument();
   });
 
-  it("lists a live session's participants and keeps weekly tasks and past sessions read-only", async () => {
+  it("lists a live session's participants and keeps past sessions read-only", async () => {
     const { user } = renderPage();
 
-    await user.click(await screen.findByRole("button", { name: /Track standup/ }));
+    await user.click(await screen.findByRole("button", { name: /Track standup/ }, { timeout: 5000 }));
     await user.click(await screen.findByRole("button", { name: "1 guest" }));
     expect(screen.getByText("Sam Student")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit live session" })).toBeInTheDocument();
@@ -140,51 +138,44 @@ describe("CalendarPage", () => {
     await user.click(screen.getByRole("button", { name: /Old retro/ }));
     await screen.findByRole("button", { name: "Close" });
     expect(screen.queryByRole("button", { name: "Edit live session" })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Close" }));
-    await user.click(screen.getByRole("button", { name: /Weekly reflection/ }));
-    expect(await screen.findByText("Mo Mentor")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete event" })).not.toBeInTheDocument();
   });
 
-  it("deletes a calendar task through the API", async () => {
-    const { user, api } = renderPage({
-      "DELETE /calendar/events/task-1": envelope({}),
-    });
+  it("hides tasks until their screens are ready", async () => {
+    const { user } = renderPage();
 
-    await user.click(await screen.findByRole("button", { name: /My todo/ }));
-    await user.click(await screen.findByRole("button", { name: "Delete event" }));
+    await screen.findByRole("button", { name: /Track standup/ });
+    expect(screen.queryByRole("button", { name: /My todo/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Weekly reflection/ })).not.toBeInTheDocument();
 
-    expect(await screen.findByText("Task deleted")).toBeInTheDocument();
-    expect(api.bodies("DELETE /calendar/events/task-1")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+    await screen.findByPlaceholderText("Add title");
+    expect(screen.queryByRole("radio", { name: "Task" })).not.toBeInTheDocument();
   });
 
-  it("creates a task in the picked cohort", async () => {
+  it("creates an event in the picked cohort", async () => {
     const { user, api } = renderPage({
-      "POST /calendar/events": (body: object) => envelope(item({ ...body, id: "task-2" })),
+      "POST /calendar/events": (body: object) => envelope(item({ ...body, id: "event-2" })),
     });
 
     await screen.findByRole("button", { name: /Track standup/ });
     await user.click(screen.getByRole("button", { name: "Create event" }));
     await user.type(await screen.findByPlaceholderText("Add title"), "Read chapter 3");
-    await user.click(screen.getByRole("radio", { name: "Task" }));
     await user.click(screen.getAllByRole("button", { name: "Create event" }).at(-1)!);
 
-    expect(await screen.findByText("Task created")).toBeInTheDocument();
+    expect(await screen.findByText("Event created")).toBeInTheDocument();
     expect(api.bodies("POST /calendar/events")).toEqual([
-      expect.objectContaining({ kind: "task", title: "Read chapter 3", cohortId: cohort.id }),
+      expect.objectContaining({ kind: "event", title: "Read chapter 3", cohortId: cohort.id }),
     ]);
   });
 
-  it("keeps the form open with the API's reason when a task can't be saved", async () => {
+  it("keeps the form open with the API's reason when an event can't be saved", async () => {
     const { user } = renderPage({
-      "POST /calendar/events": reply(400, { message: "Task must fall within the cohort's dates" }),
+      "POST /calendar/events": reply(400, { message: "Event must fall within the cohort's dates" }),
     });
 
     await screen.findByRole("button", { name: /Track standup/ });
     await user.click(screen.getByRole("button", { name: "Create event" }));
-    await user.type(await screen.findByPlaceholderText("Add title"), "Late task");
-    await user.click(screen.getByRole("radio", { name: "Task" }));
+    await user.type(await screen.findByPlaceholderText("Add title"), "Late event");
     await user.click(screen.getAllByRole("button", { name: "Create event" }).at(-1)!);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("cohort's dates");
@@ -228,19 +219,6 @@ describe("CalendarPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Edit live session" })).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Add title")).toHaveValue("Track standup");
-  });
-
-  it("ticks a task off", async () => {
-    const { user, api } = renderPage({
-      "PATCH /calendar/events/task-1": envelope(items.at(-1)),
-    });
-
-    await user.click(await screen.findByRole("button", { name: /My todo/ }));
-    await user.click(await screen.findByRole("checkbox", { name: "Done" }));
-
-    await vi.waitFor(() =>
-      expect(api.bodies("PATCH /calendar/events/task-1")).toEqual([{ completed: true }]),
-    );
   });
 });
 
@@ -394,26 +372,25 @@ describe("The mentor's calendar", () => {
       "GET /calendar/events/live-1": envelope({ ...items[0], participants: [] }),
     });
 
-    // Nothing is hidden by cohort, so today's fourth item is behind "+2 more".
-    await user.click(await screen.findByRole("button", { name: "+2 more" }, { timeout: 5000 }));
-    expect(await screen.findByText(/Other town hall/)).toBeInTheDocument();
-    await user.keyboard("{Escape}");
+    // Nothing is hidden by cohort, so another cohort's town hall shows too.
+    expect(
+      await screen.findByRole("button", { name: /Other town hall/ }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: /Track standup/ }));
     expect(await screen.findByRole("link", { name: "Join Live Session" })).toHaveAttribute("href", "/mentor/live/live-1");
     expect(adminCalls()).toEqual([]);
   });
 
-  it("keeps new tasks in their students' cohort", async () => {
+  it("keeps new events in their students' cohort", async () => {
     const { user, api } = renderMentorPage({
-      "POST /calendar/events": (body: object) => envelope(item({ ...body, id: "task-2" })),
+      "POST /calendar/events": (body: object) => envelope(item({ ...body, id: "event-2" })),
     });
 
     await user.click(await screen.findByRole("button", { name: "Create event" }));
     await user.type(await screen.findByPlaceholderText("Add title"), "Prep notes");
-    await user.click(screen.getByRole("radio", { name: "Task" }));
     await user.click(screen.getAllByRole("button", { name: "Create event" }).at(-1)!);
 
-    expect(await screen.findByText("Task created")).toBeInTheDocument();
-    expect(api.bodies("POST /calendar/events")[0]).toMatchObject({ kind: "task", cohortId: "cohort-9" });
+    expect(await screen.findByText("Event created")).toBeInTheDocument();
+    expect(api.bodies("POST /calendar/events")[0]).toMatchObject({ kind: "event", cohortId: "cohort-9" });
   });
 });

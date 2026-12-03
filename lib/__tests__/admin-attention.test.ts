@@ -15,6 +15,7 @@ function snapshot(overrides: Partial<AttentionSnapshot> = {}): AttentionSnapshot
     mentorTrackIds: all(),
     publishedCurriculumTrackIds: all(),
     invited: { students: 0, instructors: 0, mentors: 0 },
+    staffByTrack: new Map(),
     ...overrides,
   };
 }

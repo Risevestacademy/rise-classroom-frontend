@@ -26,7 +26,8 @@ import { PersonAvatar } from "@/components/PersonAvatar";
 import {
   AVATAR_ATTRIBUTE,
   endSessionForAll,
-  FEEDBACK_ATTRIBUTE,
+  FEEDBACK_PREFIX,
+  feedbackFor,
   HAND_ATTRIBUTE,
   LABEL_ATTRIBUTE,
   latestSettings,
@@ -49,7 +50,7 @@ import {
   type SessionSettings,
 } from "@/lib/live-room";
 import { ApiError } from "@/lib/api";
-import { getSessionEntry, inviteToCall, personName, type RoomAccess } from "@/lib/live-sessions";
+import { getSessionEntry, inviteToCall, liveSessionQueries, personName, type RoomAccess } from "@/lib/live-sessions";
 import { sessionQuery } from "@/lib/session-query";
 import { cn } from "@/lib/utils";
 import { ControlBar } from "./ControlBar";
@@ -80,6 +81,7 @@ export function RoomStage({
   sessionId,
   title,
   endsAt,
+  clockSkew,
   access,
   onLeave,
   onEndedForAll,
@@ -90,6 +92,8 @@ export function RoomStage({
   title: string;
   /** The scheduled end on this device's clock; the room closes five minutes later. */
   endsAt: number;
+  /** How far the server's clock is ahead of this device's. */
+  clockSkew: number;
   access: RoomAccess;
   onLeave: () => void;
   /** The host ended the session for everyone; they leave the room. */
@@ -124,10 +128,10 @@ export function RoomStage({
   }, [connection, localParticipant, access.sessionRole, access.platformRole, photo]);
   const handRaised = Boolean(attributes?.[HAND_ATTRIBUTE]);
   const raisedHands = useRaisedHands();
-  const feedback = (attributes?.[FEEDBACK_ATTRIBUTE] || undefined) as Feedback | undefined;
   const sessionSettings = useSessionSettings(sessionId, isHost);
   const { settings, setSettings, blocked } = sessionSettings;
   const recording = useRoomRecording(sessionId, isHost && settings.autoRecord, connection === ConnectionState.Connected);
+  const recordingSince = useRecordingStart(sessionId, clockSkew);
   const permissions = useLocalParticipantPermissions();
 
   const cameras = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }], { onlySubscribed: false });
@@ -180,8 +184,11 @@ export function RoomStage({
   useScreenShareRights(sessionId, isHost, settings.screenShare, notify);
 
   const { send: sendData } = useDataChannel(REACTIONS_TOPIC, (message) => {
-    const emoji = new TextDecoder().decode(message.payload);
-    showReaction(emoji, message.from ? displayName(message.from) : "Someone");
+    const text = new TextDecoder().decode(message.payload);
+    const name = message.from ? displayName(message.from) : "Someone";
+    if (!text.startsWith(FEEDBACK_PREFIX)) return showReaction(text, name);
+    const feedback = feedbackFor(text.slice(FEEDBACK_PREFIX.length));
+    if (feedback) showReaction(feedback.emoji, `${name} ${feedback.said}`);
   });
 
   // PENDING-BACKEND: ending a session doesn't close the LiveKit room yet, so
@@ -269,6 +276,15 @@ export function RoomStage({
     await sendData(new TextEncoder().encode(emoji), { reliable: false, topic: REACTIONS_TOPIC }).catch(() => {});
   }
 
+  async function sendFeedback(value: Feedback) {
+    const feedback = feedbackFor(value);
+    if (!feedback) return;
+    showReaction(feedback.emoji, `You ${feedback.said}`);
+    await sendData(new TextEncoder().encode(FEEDBACK_PREFIX + value), { reliable: true, topic: REACTIONS_TOPIC }).catch(() =>
+      notify("error", "Couldn't send your feedback. Try again."),
+    );
+  }
+
   const setOwnAttribute = (key: string, value: string, failure: string) =>
     localParticipant.setAttributes({ [key]: value }).catch(() => notify("error", failure));
 
@@ -308,7 +324,7 @@ export function RoomStage({
     return (
       <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4">
         <Spinner className="size-8 text-room-active" />
-        <p className="text-base text-room-text">Joining {title}…</p>
+        <p className="text-base text-room-text">Joining live session…</p>
       </div>
     );
   }
@@ -330,6 +346,7 @@ export function RoomStage({
         count={participants.length}
         panel={panel}
         unreadChat={unreadChat}
+        recordingSince={recordingSince}
         onPanel={togglePanel}
       />
 
@@ -448,18 +465,17 @@ export function RoomStage({
             style={{ left: `${reaction.left}%`, animation: "room-reaction 4s ease-out forwards" }}
           >
             <span className="text-4xl">{reaction.emoji}</span>
-            <span className="rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">{reaction.name}</span>
+            <span className="rounded-full bg-black/60 px-2 py-0.5 text-xs whitespace-nowrap text-white">{reaction.name}</span>
           </span>
         ))}
       </div>
 
       <ControlBar
-        status={<RecordingTimer />}
+        status={<RecordingTimer startedAt={recordingSince} />}
         micOn={isMicrophoneEnabled}
         cameraOn={isCameraEnabled}
         sharing={isScreenShareEnabled}
         handRaised={handRaised}
-        feedback={feedback}
         isHost={isHost}
         canShareScreen={canShareScreen}
         floating={
@@ -477,7 +493,7 @@ export function RoomStage({
         onToggleShare={toggleShare}
         onToggleHand={toggleHand}
         onReact={react}
-        onFeedback={(next) => setOwnAttribute(FEEDBACK_ATTRIBUTE, next ?? "", "Couldn't send your feedback. Try again.")}
+        onFeedback={sendFeedback}
         onOpenSettings={() => setSettingsOpen(true)}
         onLeave={onLeave}
         onEndForAll={() => void endForEveryone()}
@@ -700,7 +716,7 @@ function fit<T extends { participant: Participant }>(refs: T[], cells: number) {
  * Everyone as equal tiles, as large as the stage allows, or a screen share
  * or pinned person on the stage with everyone else in a filmstrip.
  */
-function Gallery({
+export function Gallery({
   tiles,
   screen,
   pinned,
@@ -913,6 +929,7 @@ function RoomHeading({
   count,
   panel,
   unreadChat,
+  recordingSince,
   onPanel,
 }: {
   title: string;
@@ -920,6 +937,7 @@ function RoomHeading({
   count: number;
   panel: PanelTab | null;
   unreadChat: boolean;
+  recordingSince: number | null;
   onPanel: (tab: PanelTab) => void;
 }) {
   const now = useClock();
@@ -945,7 +963,7 @@ function RoomHeading({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <RecordingTimer className="sm:hidden" />
+        <RecordingTimer startedAt={recordingSince} className="sm:hidden" />
         <button
           type="button"
           aria-pressed={panel === "participants"}
@@ -1038,8 +1056,8 @@ function useRoomRecording(sessionId: string, auto: boolean, connected: boolean) 
 }
 
 /** The recording pill: in the header on phones, at the left of the call controls from `sm` up. */
-function RecordingTimer({ className }: { className?: string }) {
-  const recordingFor = useRecordingTime();
+function RecordingTimer({ startedAt, className }: { startedAt: number | null; className?: string }) {
+  const recordingFor = useRecordingTime(startedAt);
   if (recordingFor === null) return null;
   return (
     <p
@@ -1058,14 +1076,34 @@ function RecordingTimer({ className }: { className?: string }) {
   );
 }
 
-/** How long the room has been recording, in ms, or `null` when it isn't. */
-function useRecordingTime() {
+/**
+ * When the recording that's running now started, on this device's clock, from
+ * the backend. `null` until it answers, or when it can't.
+ */
+export function useRecordingStart(sessionId: string, clockSkew: number) {
+  const recording = useIsRecording();
+  const { data } = useQuery({
+    ...liveSessionQueries.recording(sessionId),
+    enabled: recording,
+    // The backend may not have it yet when the room says it's recording.
+    refetchInterval: (query) => (query.state.data?.status === "RECORDING" ? false : 10_000),
+  });
+  const startedAt = recording && data?.status === "RECORDING" && data.startedAt ? Date.parse(data.startedAt) : NaN;
+  return Number.isNaN(startedAt) ? null : startedAt - clockSkew;
+}
+
+/**
+ * How long the room has been recording, in ms, or `null` when it isn't. Counts
+ * from the backend's start when it has one, so it's the same for everyone,
+ * including people who joined late; otherwise from when this tab saw it start.
+ */
+export function useRecordingTime(startedAt: number | null) {
   const recording = useIsRecording();
   const now = React.useSyncExternalStore(subscribeToSeconds, currentSecond, () => 0);
   const [since, setSince] = React.useState<number | null>(null);
   if (recording && since === null && now) setSince(now);
   if (!recording && since !== null) setSince(null);
-  return since === null ? null : Math.max(0, now - since);
+  return since === null ? null : Math.max(0, now - (startedAt ?? since));
 }
 
 const formatDuration = (ms: number) => {

@@ -30,9 +30,7 @@ export const LABEL_ATTRIBUTE = "label";
 /** A link to the person's profile photo, for their tile and avatar. */
 export const AVATAR_ATTRIBUTE = "avatar";
 export const HAND_ATTRIBUTE = "hand";
-/** A feedback signal someone has left up, e.g. "slower". */
-export const FEEDBACK_ATTRIBUTE = "feedback";
-/** Data channel topic for emoji reactions. */
+/** Data channel topic for emoji reactions, and feedback sent as `feedback:<value>`. */
 export const REACTIONS_TOPIC = "reactions";
 /** Data channel topic the host uses to tell everyone the session has ended. */
 export const SESSION_TOPIC = "rise.session";
@@ -40,13 +38,15 @@ export const SESSION_TOPIC = "rise.session";
 /** One-off reactions that float up the room. */
 export const reactionEmojis = ["💖", "😩", "😂", "😍", "😝", "🤒", "😭", "😳", "🤓", "😎", "👏🏾"] as const;
 
-/** Feedback that stays on someone's tile until they clear it. */
+export const FEEDBACK_PREFIX = "feedback:";
+
+/** Feedback that floats up the room like a reaction, with what it means. */
 export const feedbackOptions = [
-  { value: "yes", label: "Answering Yes", emoji: "👍🏾" },
-  { value: "no", label: "Answering No", emoji: "❌" },
-  { value: "go", label: "Asking You to Go", emoji: "➡️" },
-  { value: "slower", label: "Slower", emoji: "🐌" },
-  { value: "faster", label: "Faster", emoji: "🛼" },
+  { value: "yes", label: "Answering Yes", emoji: "👍🏾", said: "said yes" },
+  { value: "no", label: "Answering No", emoji: "❌", said: "said no" },
+  { value: "go", label: "Asking You to Go", emoji: "➡️", said: "asked to go ahead" },
+  { value: "slower", label: "Slower", emoji: "🐌", said: "asked to go slower" },
+  { value: "faster", label: "Faster", emoji: "🛼", said: "asked to go faster" },
 ] as const;
 
 /**
@@ -215,11 +215,15 @@ export function sessionClock(endsAt: number, now: number): { phase: SessionPhase
 }
 
 /**
- * The session's end on this device's clock. Small gaps from the server's time
- * are just the page loading; a big one means the device's clock is wrong.
+ * How far the server's clock is ahead of this device's. Small gaps are just the
+ * page loading, so they count as none; a big one means the device's clock is wrong.
  */
-export function localEnd(endsAt: string, serverNow: number, clientNow: number) {
-  const end = Date.parse(endsAt);
+export function clockSkew(serverNow: number, clientNow: number) {
   const skew = serverNow - clientNow;
-  return Math.abs(skew) > 30_000 ? end - skew : end;
+  return Math.abs(skew) > 30_000 ? skew : 0;
+}
+
+/** The session's end on this device's clock. */
+export function localEnd(endsAt: string, serverNow: number, clientNow: number) {
+  return Date.parse(endsAt) - clockSkew(serverNow, clientNow);
 }

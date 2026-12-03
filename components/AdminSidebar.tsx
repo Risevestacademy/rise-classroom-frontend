@@ -12,8 +12,8 @@ import {
   Cohorts,
   Track,
   Structure01,
-  Activity02,
-  Coins01,
+  // Activity02,
+  // Coins01,
   Message01,
   Notification02,
   Marketing,
@@ -54,13 +54,14 @@ const sections: NavSectionConfig[] = [
       { title: "Curriculum", href: "/admin/curriculum", icon: Structure01 },
     ],
   },
-  {
-    label: "Insight",
-    items: [
-      { title: "Reports", href: "/admin/reports", icon: Coins01 },
-      { title: "Activity Log", href: "/admin/activity-log", icon: Activity02 },
-    ],
-  },
+  // Hidden until the API has reports and an activity feed.
+  // {
+  //   label: "Insight",
+  //   items: [
+  //     { title: "Reports", href: "/admin/reports", icon: Coins01 },
+  //     { title: "Activity Log", href: "/admin/activity-log", icon: Activity02 },
+  //   ],
+  // },
   {
     label: "Communication",
     items: [

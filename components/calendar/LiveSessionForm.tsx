@@ -56,6 +56,8 @@ import {
   type UpdateLiveSessionInput,
 } from "@/lib/live-sessions";
 import { mentorQueries, myMenteesQuery } from "@/lib/mentors";
+import { useStoredCohortId } from "@/lib/selected-cohort";
+import { pickCohort } from "@/lib/selected-cohort-pick";
 import { sessionQuery } from "@/lib/session-query";
 
 /** What the event form hands over when someone switches to a live session. */
@@ -149,9 +151,11 @@ export function LiveSessionForm({
   audience?: "admin" | "instructor";
 }) {
   const queryClient = useQueryClient();
-  const asMentor = useCalendarArea() === "mentor";
+  const area = useCalendarArea();
+  const asMentor = area === "mentor";
   const me = useQuery({ ...sessionQuery(), enabled: asMentor }).data?.user;
-  const isInstructor = audience === "instructor";
+  /* Set by the Live Sessions page's button, or by the instructor calendar. */
+  const isInstructor = audience === "instructor" || area === "instructor";
   const [draft, setDraft] = React.useState<Draft>({
     title: initial.title,
     date: initial.date,
@@ -200,13 +204,21 @@ export function LiveSessionForm({
     ...adminQueries.cohorts(),
     enabled: !isInstructor && !asMentor && needs.includes("cohortId"),
   });
+  // Admins schedule for the cohort picked in the top nav; only the cohort's
+  // own page acts on it, so it can't be changed here.
+  const storedCohortId = useStoredCohortId();
+  const fixedCohortId =
+    isInstructor || asMentor
+      ? ""
+      : (pickCohort(cohorts.data ?? [], storedCohortId)?.id ?? "");
+  const draftCohortId = fixedCohortId || draft.cohortId;
   const tracks = useQuery({
     ...adminQueries.tracks("ACTIVE"),
     enabled: !asMentor && !isInstructor && needs.includes("trackIds"),
   });
   // A mentorship group is for one cohort, so only its mentors are offered.
   const groupCohort =
-    draft.type === "MENTORSHIP_GROUP" ? draft.cohortId || undefined : undefined;
+    draft.type === "MENTORSHIP_GROUP" ? draftCohortId || undefined : undefined;
   const mentors = useQuery({
     ...mentorQueries.list(groupCohort),
     enabled: !asMentor && !isInstructor && mentored,
@@ -223,7 +235,7 @@ export function LiveSessionForm({
   const instructors = useQuery({
     ...adminQueries.users({
       role: "INSTRUCTOR",
-      cohortId: draft.cohortId || undefined,
+      cohortId: draftCohortId || undefined,
       // Only narrowed when there's one track to narrow to.
       trackId: draft.trackIds.length === 1 ? draft.trackIds[0] : undefined,
       limit: 100,
@@ -263,7 +275,7 @@ export function LiveSessionForm({
   // pick it.
   const mentorId = asMentor ? (me?.id ?? "") : draft.mentorId;
   const cohortId =
-    draft.cohortId ||
+    draftCohortId ||
     ((asMentor || isInstructor) && cohortOptions.length === 1
       ? cohortOptions[0].value
       : "");
@@ -454,7 +466,8 @@ export function LiveSessionForm({
           {onKind && (
             <KindToggle
               value="live"
-              kinds={["event", "task", "live"]}
+              // Tasks are hidden until their screens are ready.
+              kinds={["event", "live"]}
               onChange={(kind) => kind !== "live" && onKind(kind, basics())}
             />
           )}
@@ -553,6 +566,7 @@ export function LiveSessionForm({
                 }))
               }
               loading={cohortLoading}
+              disabled={Boolean(fixedCohortId)}
               empty={noAssignments ? "You have no assigned tracks yet" : undefined}
               options={cohortOptions}
             />

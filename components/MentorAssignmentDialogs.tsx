@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { Field } from "@base-ui/react/field";
 import {
   keepPreviousData,
   useMutation,
@@ -21,12 +20,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { LockedField } from "@/components/ui/locked-field";
 import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { adminQueries, staffAssignments, type AdminUser } from "@/lib/admin";
 import { adminDashboardKeys } from "@/lib/admin-dashboard";
 import {
@@ -380,8 +377,6 @@ function ReassignStudentForm({
 }) {
   const mentors = useQuery(mentorQueries.list());
   const [mentorId, setMentorId] = React.useState("");
-  // PENDING-BACKEND: the assign endpoint has no field for the reason yet.
-  const [reason, setReason] = React.useState("");
 
   const options = (mentors.data ?? [])
     .filter((mentor) => mentor.id !== currentMentor.id)
@@ -414,15 +409,6 @@ function ReassignStudentForm({
         onChange={setMentorId}
         options={options}
       />
-
-      <Field.Root className="flex flex-col gap-1">
-        <Label>Reason for reassignment</Label>
-        <Textarea
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          placeholder="e.g student request"
-        />
-      </Field.Root>
 
       {reassign.isError && (
         <p role="alert" className="font-work text-sm text-text-error">

@@ -1,3 +1,4 @@
+import * as React from "react";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 
 import { curriculumApis } from "@/features/curriculum/api";
@@ -8,10 +9,13 @@ import type {
 import { adminQueries, type AdminUser } from "@/lib/admin";
 import { api, type Envelope, type Paginated } from "@/lib/api";
 import {
+  isForStudent,
   isMentorshipWith,
   liveSessionQueries,
+  nextOfEachSeries,
   stillAhead,
   toUpcomingSession,
+  upcomingRange,
 } from "@/lib/live-sessions";
 import { mentorQueries } from "@/lib/mentors";
 import { useCurrentMinute } from "@/lib/use-current-minute";
@@ -310,7 +314,47 @@ export function useMentorJobTitle(mentor: AdminUser["mentor"]) {
   return user.data?.description || "--";
 }
 
-export function useMentorshipSessions(mentor: AdminUser["mentor"]) {
+/** Sessions on the student's Overview before "View all". */
+const VISIBLE_SESSIONS = 3;
+
+/** The next sessions a student is invited to, each repeating one once. */
+export function useStudentSessions(student: AdminUser) {
+  const now = useCurrentMinute();
+  // Fixed when the profile opens, so the query isn't refetched every minute.
+  const [range] = React.useState(() => upcomingRange(Date.now()));
+  const list = useQuery(liveSessionQueries.list(range));
+  const memberships = student.studentProfile ?? [];
+  const invitedTo = {
+    cohortIds: new Set(memberships.flatMap((m) => (m.cohort ? [m.cohort.id] : []))),
+    trackIds: new Set(
+      memberships.flatMap((m) =>
+        (m.enrollment ?? []).flatMap((e) => (e.track ? [e.track.id] : [])),
+      ),
+    ),
+    mentor: student.mentor,
+  };
+  return {
+    loading: list.isPending || now === null,
+    failed: list.isError,
+    items:
+      now === null
+        ? []
+        : stillAhead(nextOfEachSeries(list.data ?? []), now)
+            .filter((session) => isForStudent(session, invitedTo))
+            .slice(0, VISIBLE_SESSIONS)
+            .map((session) => toUpcomingSession(session, now)),
+  };
+}
+
+/**
+ * A student's sessions with their mentor. With the student's user id, it also
+ * counts the held sessions they attended and missed; a session nobody joined
+ * has no attendance, so it counts as neither.
+ */
+export function useMentorshipSessions(
+  mentor: { id: string; mentorshipId: string } | null | undefined,
+  studentUserId?: string,
+) {
   const now = useCurrentMinute();
   const list = useQuery({
     ...liveSessionQueries.list({ mentorId: mentor?.id }),
@@ -320,10 +364,28 @@ export function useMentorshipSessions(mentor: AdminUser["mentor"]) {
     mentor && list.data
       ? list.data.filter((session) => isMentorshipWith(session, mentor))
       : [];
+  const held = sessions.filter((session) => session.status === "completed");
+  const attendance = useQueries({
+    queries: studentUserId
+      ? held.map((session) => liveSessionQueries.attendance(session.id))
+      : [],
+  });
+  const ran = attendance.filter((query) => (query.data?.length ?? 0) > 0);
+  const attended = ran.filter((query) =>
+    query.data!.some(
+      (record) => record.userId === studentUserId && record.status === "PRESENT",
+    ),
+  ).length;
+  const attendanceReady =
+    Boolean(studentUserId) && attendance.every((query) => !query.isPending);
+
   return {
     loading: list.isPending || now === null,
     failed: list.isError,
-    held: sessions.filter((session) => session.status === "completed").length,
+    held: held.length,
+    /** Null until it loads, or without a student to count for. */
+    attended: attendanceReady ? attended : null,
+    missed: attendanceReady ? ran.length - attended : null,
     upcoming:
       now === null
         ? []

@@ -635,11 +635,10 @@ function KpiDialog({
             {kpi ? (
               <Button
                 type="button"
-                variant="secondary"
+                variant="destructive"
                 size="medium"
                 disabled={busy}
                 onClick={() => remove.mutate()}
-                className="text-text-error"
               >
                 {remove.isPending ? "Deleting…" : "Delete KPI"}
               </Button>

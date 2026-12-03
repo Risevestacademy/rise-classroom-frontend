@@ -20,7 +20,7 @@ import {
 } from "@/assets/icons";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { feedbackFor, FEEDBACK_ATTRIBUTE, HAND_ATTRIBUTE, LABEL_ATTRIBUTE } from "@/lib/live-room";
+import { HAND_ATTRIBUTE, LABEL_ATTRIBUTE } from "@/lib/live-room";
 import { personName } from "@/lib/live-sessions";
 import { cn } from "@/lib/utils";
 import { InvitePeople } from "./InvitePeople";
@@ -32,6 +32,10 @@ import type { RoomChatMessage } from "./useSessionChat";
 export type PanelTab = "participants" | "chat";
 
 const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+
+/* A thin dark scrollbar with its own lane, so it never sits over the right-aligned bubbles. */
+const roomScrollClass =
+  "-mr-3 pr-3 [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:var(--color-room-menu-border)_transparent]";
 
 /** The side panel's frame: a title, an optional count, and a close button. */
 function Panel({
@@ -160,7 +164,7 @@ export function ParticipantsPanel({
           Add people
         </button>
       )}
-      <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+      <ul className={cn("flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto", roomScrollClass)}>
         {participants.map((participant) => (
           <ParticipantRow
             key={participant.identity}
@@ -234,7 +238,6 @@ function ParticipantRow({
   const sharing = !useIsMuted({ participant, source: Track.Source.ScreenShare });
   const { attributes } = useParticipantAttributes({ participant });
   const handRaised = Boolean(attributes?.[HAND_ATTRIBUTE]);
-  const feedback = feedbackFor(attributes?.[FEEDBACK_ATTRIBUTE]);
   const label = attributes?.[LABEL_ATTRIBUTE];
   const canManage = isHost && !participant.isLocal;
 
@@ -252,11 +255,6 @@ function ParticipantRow({
           </span>
         )}
       </div>
-      {feedback && (
-        <span role="img" aria-label={feedback.label} title={feedback.label} className="text-base">
-          {feedback.emoji}
-        </span>
-      )}
       {handRaised && <WavingHand02 aria-label="Hand raised" className="size-5 text-room-active" />}
       {micOff ? (
         <MicOff02 aria-label="Muted" className="size-5 text-room-danger" />
@@ -391,7 +389,7 @@ export function ChatPanel({
 
   return (
     <Panel title="Chat" opening={opening} leaving={leaving} onClose={onClose}>
-      <ol ref={listRef} aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+      <ol ref={listRef} aria-live="polite" className={cn("flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto", roomScrollClass)}>
         {messages.length === 0 && (
           <li className="m-auto max-w-[240px] text-center font-work text-sm text-room-text-muted">
             {loading ? "Loading messages…" : "Messages are only seen by people invited to this session."}

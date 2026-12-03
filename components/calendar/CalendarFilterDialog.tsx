@@ -1,20 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
 
 import {
   CalendarDialogActions,
   CalendarDialogHeader,
 } from "@/components/calendar/CalendarDialog";
-import { useCalendarArea } from "@/components/calendar/CalendarArea";
+import { useCalendarTracks } from "@/components/calendar/CalendarArea";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   FilterOption,
   FilterSection,
   toggle,
 } from "@/components/ui/filter-fields";
-import { adminQueries } from "@/lib/admin";
 import { noFilters, type CalendarFilters } from "@/lib/calendar";
 
 const contentTypes = [
@@ -70,15 +68,10 @@ function FilterForm({
   onApply: (filters: CalendarFilters) => void;
 }) {
   const [filters, setFilters] = React.useState(initial);
-  const area = useCalendarArea();
-  // Mentors can't list tracks, and their sessions aren't tied to one.
-  const byTrack = area === "admin";
-  /* Students' calendars have no tasks to filter by. */
-  const kinds = contentTypes.filter(({ kind }) => area !== "student" || kind !== "task");
-  const tracksQuery = useQuery({
-    ...adminQueries.tracks("ACTIVE"),
-    enabled: byTrack,
-  });
+  /* Mentors can't list tracks, and their sessions aren't tied to one. */
+  const { byTrack, isPending: tracksPending, tracks } = useCalendarTracks();
+  /* Tasks are hidden until their screens are ready, as on the calendar and its forms. Students' calendars have no tasks either. */
+  const kinds = contentTypes.filter(({ kind }) => kind !== "task");
 
   return (
     <form
@@ -87,12 +80,12 @@ function FilterForm({
         onApply(filters);
       }}
     >
-      <CalendarDialogHeader title="Filter calender" />
+      <CalendarDialogHeader title="Filter calendar" />
 
       <div className="mt-8 divide-y divide-neutral-200 border-y border-neutral-200">
         <FilterSection
           title="Content type"
-          description="Choose what to display on the calender"
+          description="Choose what to display on the calendar"
         >
           {kinds.map(({ kind, label, hint }) => (
             <FilterOption
@@ -116,12 +109,12 @@ function FilterForm({
             title="Track"
             description="Select one or more tracks"
           >
-            {tracksQuery.isPending ? (
+            {tracksPending ? (
               <p className="font-work text-sm text-text-muted">
                 Loading tracks…
               </p>
             ) : (
-              tracksQuery.data?.map((track) => (
+              tracks.map((track) => (
                 <FilterOption
                   key={track.id}
                   name="track"

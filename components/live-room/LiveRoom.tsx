@@ -19,9 +19,9 @@ import {
 } from "@/assets/icons";
 import { ApiError } from "@/lib/api";
 import {
+  clockSkew,
   fetchJoinCredentials,
   GRACE_MS,
-  localEnd,
   sessionClock,
   type JoinBlock,
   type JoinCredentials,
@@ -139,7 +139,8 @@ export function LiveRoom({
 }) {
   const router = useRouter();
   const [stage, setStage] = React.useState<Stage>(autoJoin && !blockedBy ? { name: "connecting" } : { name: "prejoin", joining: false });
-  const [end] = React.useState(() => localEnd(endsAt, serverNow, Date.now()));
+  const [skew] = React.useState(() => clockSkew(serverNow, Date.now()));
+  const end = Date.parse(endsAt) - skew;
   const phase = useSessionPhase(end);
   // Once the room should have closed nobody new goes in, even if the backend is slow to say so.
   const block = blockedBy ?? (phase === "over" && (stage.name === "prejoin" || stage.name === "error") ? "ended" : undefined);
@@ -299,7 +300,7 @@ export function LiveRoom({
       ) : stage.name === "connecting" ? (
         <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4">
           <Spinner className="size-8 text-room-active" />
-          <p className="text-base text-room-text">Joining {title}…</p>
+          <p className="text-base text-room-text">Joining live session…</p>
         </div>
       ) : stage.name === "room" ? (
         <LiveKitRoom
@@ -331,6 +332,7 @@ export function LiveRoom({
             sessionId={sessionId}
             title={title}
             endsAt={end}
+            clockSkew={skew}
             access={stage.access}
             onLeave={leave}
             onEndedForAll={() => {

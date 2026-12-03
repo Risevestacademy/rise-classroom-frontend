@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorriedLeafy } from "@/components/mascot/Companion";
+import { LeafyTour } from "@/components/tour/LeafyTour";
 import {
   countTopicResources,
   countWatched,
@@ -113,10 +114,13 @@ function ModuleItem({
   topic,
   number,
   defaultOpen,
+  tour,
 }: {
   topic: CurriculumTopic;
   number: number;
   defaultOpen: boolean;
+  /* What Leafy's tour calls this module, if it points at it. */
+  tour?: string;
 }) {
   const unlocked = isUnlocked(topic);
   const [open, setOpen] = useState(defaultOpen && unlocked);
@@ -124,7 +128,10 @@ function ModuleItem({
 
   if (!unlocked) {
     return (
-      <li className="flex items-center gap-3 rounded-xl bg-neutral-100 px-4 py-3.5">
+      <li
+        data-tour={tour}
+        className="flex items-center gap-3 rounded-xl bg-neutral-100 px-4 py-3.5"
+      >
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-neutral-400">
           {title}
         </span>
@@ -134,7 +141,7 @@ function ModuleItem({
   }
 
   return (
-    <li className="rounded-xl bg-neutral-100">
+    <li data-tour={tour} className="rounded-xl bg-neutral-100">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -217,6 +224,7 @@ export default function CurriculumPage() {
   const openId =
     topics.find((topic) => topic.id === enrollment?.currentTopic?.id)?.id ??
     topics.find(isUnlocked)?.id;
+  const firstLockedId = topics.find((topic) => !isUnlocked(topic))?.id;
 
   let body: React.ReactNode;
   if (curriculum.isPending) {
@@ -262,6 +270,13 @@ export default function CurriculumPage() {
             topic={topic}
             number={index + 1}
             defaultOpen={topic.id === openId}
+            tour={
+              topic.id === openId
+                ? "current-module"
+                : topic.id === firstLockedId
+                  ? "locked-module"
+                  : undefined
+            }
           />
         ))}
       </ul>
@@ -280,11 +295,14 @@ export default function CurriculumPage() {
 
   return (
     <div className="flex max-w-[780px] flex-col gap-6">
-      <div>
+      <div data-tour="curriculum-header" className="w-fit">
         <h1 className="text-2xl font-medium text-neutral-800">Curriculum</h1>
-        {subtitle && <p className="mt-1 text-xs text-neutral-400">{subtitle}</p>}
+        {subtitle && (
+          <p className="mt-1 text-xs text-neutral-400">{subtitle}</p>
+        )}
       </div>
       {body}
+      <LeafyTour tour="learning" />
     </div>
   );
 }

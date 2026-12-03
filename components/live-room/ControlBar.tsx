@@ -41,7 +41,6 @@ export type ControlBarProps = {
   cameraOn: boolean;
   sharing: boolean;
   handRaised: boolean;
-  feedback?: Feedback;
   isHost: boolean;
   canShareScreen: boolean;
   /** The call in a small window over other apps, where the browser can do it. */
@@ -53,7 +52,7 @@ export type ControlBarProps = {
   onToggleShare: () => void;
   onToggleHand: () => void;
   onReact: (emoji: string) => void;
-  onFeedback: (feedback: Feedback | null) => void;
+  onFeedback: (feedback: Feedback) => void;
   onOpenSettings: () => void;
   onLeave: () => void;
   onEndForAll: () => void;
@@ -61,7 +60,7 @@ export type ControlBarProps = {
 
 /** The call controls along the bottom of the room. */
 export function ControlBar(props: ControlBarProps) {
-  const { micOn, cameraOn, sharing, handRaised, feedback, isHost, blocked } = props;
+  const { micOn, cameraOn, sharing, handRaised, isHost, blocked } = props;
   // On a phone, presenting, the floating window and settings fold into a More menu so
   // the bar fits. Where there's only settings, it stays on the bar.
   const floating = props.floating;
@@ -110,7 +109,7 @@ export function ControlBar(props: ControlBarProps) {
             aria-label={blocked.reactions ? "The host has turned off reactions" : "Reactions and feedback"}
             title={blocked.reactions ? "The host has turned off reactions" : "Reactions and feedback"}
             disabled={blocked.reactions}
-            className={cn(control, feedback ? active : idle, "data-popup-open:bg-room-active data-popup-open:text-text-brand")}
+            className={cn(control, idle, "data-popup-open:bg-room-active data-popup-open:text-text-brand")}
           >
             <Smile />
           </DropdownMenuTrigger>
@@ -138,19 +137,13 @@ export function ControlBar(props: ControlBarProps) {
               {feedbackOptions.map((option) => (
                 <DropdownMenuItem
                   key={option.value}
-                  aria-checked={feedback === option.value}
-                  role="menuitemcheckbox"
-                  onClick={() => props.onFeedback(feedback === option.value ? null : option.value)}
-                  className={cn(
-                    "gap-3 rounded-none px-4 py-1.5 text-xs text-white focus:bg-white/10 focus:text-white",
-                    feedback === option.value && "bg-white/10",
-                  )}
+                  onClick={() => props.onFeedback(option.value)}
+                  className="gap-3 rounded-none px-4 py-1.5 text-xs text-white focus:bg-white/10 focus:text-white"
                 >
                   <span aria-hidden className="w-5 text-center text-base">
                     {option.emoji}
                   </span>
                   {option.label}
-                  {feedback === option.value && <span className="ml-auto text-[10px] text-room-text-muted">Clear</span>}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>

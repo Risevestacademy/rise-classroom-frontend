@@ -106,13 +106,13 @@ export function CohortTracksSkeleton() {
             <Skeleton className="h-7 w-16 rounded-full" />
             <Skeleton className="size-6" />
           </div>
-          <Skeleton className="mt-3 h-7 w-40" />
+          <Skeleton className="mt-3 h-7 w-40 max-w-full" />
           <Skeleton className="mt-[3px] h-5 w-24" />
-          <div className="mt-[15px] flex gap-6">
+          <div className="mt-[15px] flex flex-wrap gap-6">
             {range(3).map((stat) => (
               <div
                 key={stat}
-                className="grid min-w-[85px] grid-cols-[24px_auto] gap-x-3 gap-y-1"
+                className="grid min-w-[85px] grid-cols-[24px_auto] gap-x-3 gap-y-1 first:min-w-[97px]"
               >
                 <Skeleton className="size-6" />
                 <Skeleton className="h-6 w-8" />

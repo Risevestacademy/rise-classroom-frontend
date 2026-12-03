@@ -163,7 +163,7 @@ function SuspendUserForm({
           Cancel
         </Button>
         <Button
-          variant="primary"
+          variant={reactivating ? "primary" : "destructive"}
           size="medium"
           disabled={suspend.isPending}
           onClick={() => suspend.mutate()}

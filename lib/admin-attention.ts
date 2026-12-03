@@ -24,6 +24,8 @@ export type AttentionSnapshot = {
   mentorTrackIds: Set<string>;
   publishedCurriculumTrackIds: Set<string>;
   invited: { students: number; instructors: number; mentors: number };
+  /** How many instructors and mentors each track has, by track id. */
+  staffByTrack: Map<string, { instructors: number; mentors: number }>;
 };
 
 /** Cohorts ending within this many days are flagged. */
@@ -178,6 +180,24 @@ async function getAttentionSnapshot(cohortId: string): Promise<AttentionSnapshot
   const instructorRows = onCohort.filter((assignment) => !mentorStatus.has(assignment.instructorId));
   const distinctInvited = (rows: typeof onCohort, invited: (id: string) => boolean) =>
     new Set(rows.map((row) => row.instructorId).filter(invited)).size;
+  const peoplePerTrack = (rows: typeof onCohort) => {
+    const people = new Map<string, Set<string>>();
+    for (const row of rows) {
+      people.set(row.trackId, (people.get(row.trackId) ?? new Set()).add(row.instructorId));
+    }
+    return people;
+  };
+  const instructorsPerTrack = peoplePerTrack(instructorRows);
+  const mentorsPerTrack = peoplePerTrack(mentorRows);
+  const staffByTrack = new Map(
+    [...new Set(onCohort.map((row) => row.trackId))].map((trackId) => [
+      trackId,
+      {
+        instructors: instructorsPerTrack.get(trackId)?.size ?? 0,
+        mentors: mentorsPerTrack.get(trackId)?.size ?? 0,
+      },
+    ]),
+  );
 
   return {
     cohort: {
@@ -194,6 +214,7 @@ async function getAttentionSnapshot(cohortId: string): Promise<AttentionSnapshot
       instructors: distinctInvited(instructorRows, (id) => invitedInstructorIds.has(id)),
       mentors: distinctInvited(mentorRows, (id) => mentorStatus.get(id) === "INVITED"),
     },
+    staffByTrack,
   };
 }
 

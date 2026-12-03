@@ -202,20 +202,21 @@ function TrackCardsSkeleton() {
             <Skeleton className="h-7 w-16 rounded-full" />
             <Skeleton className="size-4" />
           </div>
-          <Skeleton className="mt-3 h-7 w-40" />
-          <Skeleton className="mt-2 h-4 w-20" />
-          <div className="mt-4 flex gap-6">
+          <Skeleton className="mt-3 h-7 w-40 max-w-full" />
+          <Skeleton className="mt-[3px] h-5 w-20" />
+          <div className="mt-[15px] flex flex-wrap gap-6">
             {Array.from({ length: 3 }).map((_, stat) => (
-              <div key={stat} className="flex gap-3">
+              <div
+                key={stat}
+                className="grid min-w-[85px] grid-cols-[24px_auto] gap-x-3 gap-y-1 first:min-w-[97px]"
+              >
                 <Skeleton className="size-6" />
-                <div className="flex flex-col gap-1.5">
-                  <Skeleton className="h-5 w-8" />
-                  <Skeleton className="h-4 w-14" />
-                </div>
+                <Skeleton className="h-6 w-8" />
+                <Skeleton className="col-start-2 h-5 w-14" />
               </div>
             ))}
           </div>
-          <Skeleton className="mt-4 h-4 w-24" />
+          <Skeleton className="mt-3.5 h-4 w-24" />
           <Skeleton className="mt-1 h-2 w-full rounded-full" />
         </li>
       ))}

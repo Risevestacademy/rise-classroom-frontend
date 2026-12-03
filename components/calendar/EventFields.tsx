@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
 
 import { Add01, ArrowDown01 } from "@/assets/icons";
@@ -12,6 +12,7 @@ import { DatePickerPopup } from "@/components/calendar/DatePickerPopup";
 import { RecurrencePopup } from "@/components/calendar/RecurrencePopup";
 import { Checkbox } from "@/components/ui/checkbox";
 import { adminQueries } from "@/lib/admin";
+import { instructorQueries } from "@/lib/instructor";
 import { myMenteesQuery } from "@/lib/mentors";
 import {
   describeRepeat,
@@ -354,9 +355,40 @@ export function RepeatField({
   );
 }
 
+/*
+ * The students in every track an instructor teaches, each listed once. The
+ * admin user list is closed to instructors, so these are who they can invite.
+ */
+function useInstructorStudents(enabled: boolean) {
+  const assignments = useQuery({ ...instructorQueries.myTracks(), enabled });
+  const lists = useQueries({
+    queries: (enabled ? (assignments.data ?? []) : []).map((assignment) =>
+      instructorQueries.students({
+        cohortId: assignment.cohortId,
+        trackId: assignment.trackId,
+      }),
+    ),
+  });
+  const people = new Map<string, EventGuest>();
+  for (const list of lists) {
+    for (const { user } of list.data ?? []) {
+      people.set(user.id, { id: user.id, name: user.name || user.email, email: user.email });
+    }
+  }
+  const isPending = enabled && (assignments.isPending || lists.some((list) => list.isPending));
+  const isError = assignments.isError || lists.some((list) => list.isError);
+  return {
+    isPending,
+    isError,
+    isSuccess: enabled && !isPending && !isError,
+    data: [...people.values()],
+  };
+}
+
 /**
  * "Add guests": admins pick admins, instructors and students to invite;
- * mentors pick from their own students.
+ * instructors pick from the students in their tracks; mentors from their
+ * own students.
  */
 export function GuestsField({
   value,
@@ -367,14 +399,19 @@ export function GuestsField({
 }) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
-  const asMentor = useCalendarArea() === "mentor";
+  const area = useCalendarArea();
+  const asMentor = area === "mentor";
+  const asInstructor = area === "instructor";
   const usersQuery = useQuery({
     ...adminQueries.users({ search: search.trim() || undefined, limit: 20 }),
-    enabled: open && !asMentor,
+    enabled: open && !asMentor && !asInstructor,
   });
   const menteesQuery = useQuery({ ...myMenteesQuery(), enabled: open && asMentor });
-  const peopleQuery = asMentor ? menteesQuery : usersQuery;
+  const studentsQuery = useInstructorStudents(open && asInstructor);
+  const peopleQuery = asMentor ? menteesQuery : asInstructor ? studentsQuery : usersQuery;
   const wanted = search.trim().toLowerCase();
+  const matches = (person: EventGuest) =>
+    `${person.name} ${person.email}`.toLowerCase().includes(wanted);
   const people: EventGuest[] = asMentor
     ? (menteesQuery.data ?? [])
         .map(({ student: { user } }) => ({
@@ -382,14 +419,14 @@ export function GuestsField({
           name: user.name || user.email,
           email: user.email,
         }))
-        .filter((person) =>
-          `${person.name} ${person.email}`.toLowerCase().includes(wanted),
-        )
-    : (usersQuery.data?.items ?? []).map((user) => ({
-        id: user.id,
-        name: `${user.firstName} ${user.lastName}`.trim() || user.email,
-        email: user.email,
-      }));
+        .filter(matches)
+    : asInstructor
+      ? studentsQuery.data.filter(matches)
+      : (usersQuery.data?.items ?? []).map((user) => ({
+          id: user.id,
+          name: `${user.firstName} ${user.lastName}`.trim() || user.email,
+          email: user.email,
+        }));
   const selected = new Set(value.map((guest) => guest.id));
 
   const toggle = (guest: EventGuest) =>

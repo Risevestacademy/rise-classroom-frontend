@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Code, PenLine, Smartphone } from "lucide-react";
 import { UserMoreActions } from "@/components/student-profile/UserMoreAction";
@@ -20,7 +20,6 @@ import { AdminTopNav } from "@/components/AdminTopNav";
 import { CohortEmptyState } from "@/components/cohorts/CohortEmptyState";
 import { CohortTabs } from "@/components/cohorts/CohortTabs";
 import { PersonAvatar } from "@/components/PersonAvatar";
-import { ActivityTab } from "@/components/student-profile/ActivityTab";
 import { AddNoteDialog } from "@/components/student-profile/AddNoteDialog";
 import { AssignmentsTab } from "@/components/student-profile/AssignmentsTab";
 import { AttendanceTab } from "@/components/student-profile/AttendanceTab";
@@ -29,7 +28,6 @@ import { MentorshipTab } from "@/components/student-profile/MentorshipTab";
 import { NotesTab } from "@/components/student-profile/NotesTab";
 import { ProgressTab } from "@/components/student-profile/ProgressTab";
 import {
-  ActivityTabSkeleton,
   AssignmentsTabSkeleton,
   AttendanceTabSkeleton,
   ControlTowerTabSkeleton,
@@ -40,7 +38,6 @@ import {
   StudentOverviewSkeleton,
 } from "@/components/student-profile/skeletons";
 import {
-  ActivityTimeline,
   AttendanceGrid,
   BrandBadge,
   Card,
@@ -70,11 +67,12 @@ import {
   useMentorshipSessions,
   useStudentDeadlines,
   useStudentProgress,
+  useStudentSessions,
 } from "@/lib/student-profile";
+import { UpcomingSessionsCard } from "@/components/MentorOverviewCards";
 import { useTabParam } from "@/lib/use-tab-param";
 import { getStudentStatus } from "../student-display";
 import {
-  activityGroups,
   attendanceMonth,
   notes,
 } from "./overview-data";
@@ -83,7 +81,8 @@ const tabs = [
   { value: "overview", label: "Overview" },
   { value: "progress", label: "Progress" },
   { value: "control-tower", label: "Control Tower" },
-  { value: "activity", label: "Activity" },
+  // Hidden until the API has an activity feed.
+  // { value: "activity", label: "Activity" },
   { value: "attendance", label: "Attendance" },
   { value: "assignments", label: "Assignments" },
   { value: "mentorship", label: "Mentorship" },
@@ -235,9 +234,6 @@ export function StudentProfile({
               cohort={cohort}
             />
           )}
-          {student && tab === "activity" && (
-            <ActivityTab firstName={firstName} />
-          )}
           {student && tab === "attendance" && (
             <AttendanceTab firstName={firstName} />
           )}
@@ -281,7 +277,7 @@ function OverviewTab({
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <AttendanceCard />
-        <ActivitiesCard />
+        <StudentSessionsCard student={student} />
         <OverviewNotesCard onTabChange={onTabChange} />
       </div>
     </div>
@@ -737,12 +733,18 @@ function AttendanceCard() {
   );
 }
 
-function ActivitiesCard() {
+function StudentSessionsCard({ student }: { student: AdminUser }) {
+  const router = useRouter();
+  const sessions = useStudentSessions(student);
   return (
-    <Card className="gap-4">
-      <CardHeader title="Recent Activites" />
-      <ActivityTimeline groups={activityGroups} />
-    </Card>
+    <UpcomingSessionsCard
+      sessions={sessions.items}
+      loading={sessions.loading}
+      emptyMessage={
+        sessions.failed ? "Couldn't load their sessions." : "No upcoming sessions."
+      }
+      onViewAll={() => router.push("/admin/calendar")}
+    />
   );
 }
 
@@ -797,8 +799,6 @@ function TabSkeleton({ tab }: { tab: Tab }) {
       return <ProgressTabSkeleton />;
     case "control-tower":
       return <ControlTowerTabSkeleton />;
-    case "activity":
-      return <ActivityTabSkeleton />;
     case "attendance":
       return <AttendanceTabSkeleton />;
     case "assignments":

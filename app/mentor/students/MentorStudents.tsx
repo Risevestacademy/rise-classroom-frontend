@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
 import { useQuery } from "@tanstack/react-query";
 
@@ -30,11 +31,19 @@ export function MentorStudents() {
           // PENDING-BACKEND: mentors can't read their students' progress yet.
           attention="--"
           exportFileName="My students"
-          // The design has no mentor view of a student's profile yet.
+          studentHref={(student) => `/mentor/students/${student.id}`}
           actions={(student) => (
-            <Menu.LinkItem render={<a href={`mailto:${student.email}`} />} className={actionsMenuItemClass}>
-              Email student
-            </Menu.LinkItem>
+            <>
+              <Menu.LinkItem
+                render={<Link href={`/mentor/students/${student.id}`} />}
+                className={actionsMenuItemClass}
+              >
+                View profile
+              </Menu.LinkItem>
+              <Menu.LinkItem render={<a href={`mailto:${student.email}`} />} className={actionsMenuItemClass}>
+                Email student
+              </Menu.LinkItem>
+            </>
           )}
         />
       </main>
