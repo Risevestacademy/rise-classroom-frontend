@@ -33,29 +33,24 @@ function useCycle(count: number, ms: number) {
   return [ref, index] as const;
 }
 
-/** A soft film grain, so the gradients read as printed rather than flat. */
-function Grain({ opacity = 0.25 }: { opacity?: number }) {
+/**
+ * A pre-rendered gradient (scripts/landing-gradients.mjs) under film grain. It
+ * drifts slowly on the compositor, so it moves without repainting anything.
+ */
+function Backdrop({ name, reverse = false }: { name: string; reverse?: boolean }) {
   return (
-    <svg aria-hidden className="pointer-events-none absolute inset-0 size-full mix-blend-overlay" style={{ opacity }}>
-      <filter id="landing-grain">
-        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />
-        <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.6 -0.4" />
-      </filter>
-      <rect width="100%" height="100%" filter="url(#landing-grain)" />
-    </svg>
-  );
-}
-
-/** Concentric blurred discs, from the design's "Request access" card. */
-function Cloud({ className }: { className: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "absolute rounded-full bg-[radial-gradient(circle,#080d38_0%,#4f59c7_24%,#929bff_44%,#d5d9ff_72%,transparent_100%)] blur-[18px]",
-        className,
-      )}
-    />
+    <>
+      <span
+        aria-hidden
+        className={cn(
+          "absolute -inset-[14%] animate-[landing-float_14s_ease-in-out_infinite_alternate] motion-reduce:animate-none",
+          reverse && "[animation-direction:alternate-reverse]",
+        )}
+      >
+        <Image src={`/landing/v2/gradients/${name}.webp`} alt="" fill sizes="800px" unoptimized className="object-cover" />
+      </span>
+      <span aria-hidden className="landing-grain" />
+    </>
   );
 }
 
@@ -63,12 +58,8 @@ function Cloud({ className }: { className: string }) {
 export function RequestAccessVisual() {
   const [ref, beat] = useCycle(2, 1800);
   return (
-    <div ref={ref} className="relative h-[168px] overflow-hidden rounded-[6px] bg-[#e6e8ff]">
-      <Cloud className="-top-[65px] -left-[75px] size-[322px] animate-[landing-drift_14s_ease-in-out_infinite]" />
-      <Cloud className="top-[157px] left-[142px] size-[180px] animate-[landing-drift_11s_ease-in-out_infinite_reverse]" />
-      <Cloud className="top-[182px] -left-[18px] size-[180px] animate-[landing-drift_12s_ease-in-out_infinite]" />
-      <Cloud className="-top-[21px] left-[147px] size-[180px] animate-[landing-drift_15s_ease-in-out_infinite_reverse]" />
-      <Grain opacity={0.2} />
+    <div ref={ref} className="relative h-[168px] overflow-hidden rounded-[6px] bg-[#d9dcff]">
+      <Backdrop name="step-request" />
       <span
         className={cn(
           "absolute top-[56px] left-1/2 flex h-[56px] w-[135px] -translate-x-1/2 items-center justify-center rounded-full bg-brand-900 font-tomato text-[14px] leading-5 font-medium text-white transition-transform duration-200",
@@ -180,10 +171,9 @@ export function InviteVisual() {
   return (
     <div
       ref={ref}
-      className="relative h-[168px] overflow-hidden rounded-[6px] bg-[linear-gradient(225deg,#e7ffa0_0%,#8fd3b4_30%,#2b7bb0_58%,#0d3a91_80%,#0b1f7a_100%)] bg-[length:160%_160%] [animation:landing-pan_12s_ease-in-out_infinite_alternate]"
+      className="relative h-[168px] overflow-hidden rounded-[6px] bg-[#123f9a]"
     >
-      <span aria-hidden className="absolute inset-0 bg-[radial-gradient(70%_80%_at_15%_10%,rgb(254_255_220/0.55),transparent_60%)]" />
-      <Grain opacity={0.35} />
+      <Backdrop name="step-invite" reverse />
       <div className="absolute inset-x-0 top-[74px] h-5 overflow-hidden text-center font-tomato text-[14px] leading-5 font-medium text-white">
         <div className="transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]" style={{ transform: `translateY(-${index * 20}px)` }}>
           {INVITES.map((line, i) => (
@@ -211,10 +201,9 @@ export function CreateVisual() {
   return (
     <div
       ref={ref}
-      className="relative h-[220px] overflow-hidden rounded-[6px] bg-[linear-gradient(100deg,#c9e4ee_0%,#dfe1f3_38%,#f1def0_70%,#fbe9e4_100%)]"
+      className="relative h-[220px] overflow-hidden rounded-[6px] bg-[#e3e5f5]"
     >
-      <span aria-hidden className="absolute inset-0 bg-[radial-gradient(60%_70%_at_75%_100%,rgb(214_160_240/0.55),transparent_70%)]" />
-      <Grain opacity={0.3} />
+      <Backdrop name="step-create" />
       {CREATE.map((state, i) => {
         const shown = i === index;
         const shots = "extra" in state ? [state, state.extra] : [state];

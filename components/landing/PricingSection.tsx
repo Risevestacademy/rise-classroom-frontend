@@ -2,20 +2,41 @@ import Image from "next/image";
 
 import { GridRow } from "@/components/landing/GridRow";
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
-import { CallingIcon, CheckIcon } from "@/components/landing/LandingIcons";
+import { CheckIcon } from "@/components/landing/LandingIcons";
 import { RollText } from "@/components/landing/RollText";
 import { cn } from "@/lib/utils";
 
 const CONTACT_EMAIL = "contact@riseclassroom.com";
 const mail = (subject: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}`;
 
-const PLANS = [
+type Plan = {
+  name: string;
+  /** Pre-rendered card gradient, from scripts/landing-gradients.mjs, and its base colour while it loads. */
+  gradient: string;
+  base: string;
+  dark?: boolean;
+  badge?: string;
+  /** null while the price is still being decided. */
+  price: string | null;
+  per?: string;
+  local?: string;
+  cta: { label: string; href: string };
+  includes: string;
+  features: string[];
+  /** Shown instead of a feature list while a plan's details are being decided. */
+  note?: string;
+};
+
+// TODO: Starter's price and features, and Custom's features, are still being decided.
+const PLANS: Plan[] = [
   {
     name: "Free",
-    blurb: "Everything you need to get your learning space started",
+    gradient: "plan-free",
+    base: "#f1f2f6",
     price: "$0",
-    local: null,
+    per: "/mo",
     cta: { label: "Request access", href: "/sign-up" },
+    includes: "Get started with",
     features: [
       "Limited student capacity",
       "Basic learning management",
@@ -27,12 +48,27 @@ const PLANS = [
     ],
   },
   {
+    name: "Starter",
+    gradient: "plan-starter",
+    base: "#e6e9ff",
+    price: null,
+    cta: { label: "Request access", href: "/sign-up" },
+    includes: "Everything in Free, plus",
+    features: [],
+    note: "We're finalising what Starter includes. Request access and we'll keep you posted.",
+  },
+  {
     name: "Plus",
-    blurb: "More capacity and advanced tools for growing learning environments.",
+    gradient: "plan-plus",
+    base: "#10164f",
+    dark: true,
+    badge: "Recommended",
     price: "$20",
-    local: "₦ 27,140",
+    per: "/mo",
+    local: "₦27,140 per month",
     // TODO: point at the Plus sign-up once it exists.
     cta: { label: "Explore Rise Plus", href: mail("Rise Classroom Plus") },
+    includes: "Everything in Starter, plus",
     features: [
       "Higher student capacity",
       "Increased Leafy usage",
@@ -42,107 +78,134 @@ const PLANS = [
       "Priority support",
     ],
   },
-] as const;
+  {
+    name: "Custom",
+    gradient: "plan-custom",
+    base: "#e4f2ee",
+    price: "Let's talk",
+    local: "Built around your organization",
+    cta: { label: "Talk to our team", href: mail("Rise Classroom for organizations") },
+    includes: "Everything in Plus, plus",
+    features: [],
+    note: "A learning environment built around your organization's needs, goals and scale.",
+  },
+];
 
-export function PricingSection() {
+/** Plans side by side, each headed by a grainy gradient card, as on ElevenLabs' pricing page. */
+/** On the /pricing page (`page`) the heading is the page's h1 and there's no link to itself. */
+export function PricingSection({ page = false }: { page?: boolean }) {
+  const Heading = page ? "h1" : "h2";
   return (
     <section id="pricing" aria-labelledby="pricing-title" className="font-landing">
-      <GridRow innerClassName="pt-12 pb-10 lg:px-10 lg:pt-[100px]">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <h2 id="pricing-title" data-reveal="lines" className="text-[32px] leading-[38px] font-medium text-text-primary">
-            Start free.
-            <br />
-            Upgrade to scale.
-          </h2>
-          <p data-reveal="lines" className="text-[14px] leading-6 text-text-secondary lg:w-[302px]">
-            Everything you need to get started, with room to grow as your learning community expands.
-          </p>
+      <GridRow innerClassName={cn("pt-12 pb-8 lg:px-10 lg:pb-10", page ? "lg:pt-16" : "lg:pt-[100px]")}>
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-col gap-3">
+            <Heading
+              id="pricing-title"
+              data-reveal="lines"
+              className={cn(
+                "font-medium text-text-primary",
+                page ? "text-[40px] leading-[46px] lg:text-[56px] lg:leading-[62px]" : "text-[32px] leading-[38px]",
+              )}
+            >
+              Start free.
+              <br />
+              Upgrade to scale.
+            </Heading>
+            <p data-reveal="lines" className="max-w-[360px] text-[14px] leading-6 text-text-secondary">
+              Everything you need to get started, with room to grow as your learning community expands.
+            </p>
+          </div>
+          {!page && (
+          <HoverPrefetchLink
+            href="/pricing"
+            className="landing-btn flex h-11 w-fit items-center gap-2 rounded-full bg-white px-5 text-[14px] leading-5 font-medium text-text-primary ring-1 ring-landing-line ring-inset [--btn-fill:var(--color-brand-50)]"
+          >
+            <RollText>Compare all plans</RollText>
+            <span aria-hidden>→</span>
+          </HoverPrefetchLink>
+          )}
         </div>
+      </GridRow>
 
-        <ul data-reveal-group className="mt-10 grid gap-4 md:grid-cols-2">
-          {PLANS.map((plan) => {
-            const plus = plan.name === "Plus";
-            return (
-              <li
-                key={plan.name}
-                data-reveal-item
-                data-pricing-card
-                className={cn(
-                  "group relative overflow-hidden rounded-[32px] p-2",
-                  plus ? "bg-[linear-gradient(180deg,#080d38_0%,#20286f_100%)]" : "bg-neutral-100",
-                )}
+      <GridRow>
+        <ul data-reveal-group className="grid sm:grid-cols-2 lg:grid-cols-4">
+          {PLANS.map((plan, index) => (
+            <li
+              key={plan.name}
+              data-reveal-item
+              className={cn(
+                "flex flex-col border-landing-line py-4 sm:px-3 lg:py-3",
+                index > 0 && "lg:border-l",
+                index % 2 === 1 && "sm:border-l",
+              )}
+            >
+              <div
+                className="group relative isolate flex h-[212px] flex-col justify-between overflow-hidden rounded-[16px] p-5"
+                style={{ backgroundColor: plan.base }}
               >
-                {/* A soft light sweeps across the Plus card on hover. */}
-                {plus && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.18),transparent)] opacity-0 transition-[left,opacity] duration-1000 ease-out group-hover:left-[120%] group-hover:opacity-100"
-                  />
-                )}
-                <div className="flex h-[54px] items-center justify-between px-4 py-2">
-                  <h3 className={cn("text-[20px] leading-[38px] font-semibold", plus ? "text-white" : "text-black")}>{plan.name}</h3>
-                  {plus && (
-                    <span className="rounded-full bg-[#e8f1ff] px-2 py-1 font-tomato text-[14px] leading-5 font-medium text-[#2563a8]">
-                      Recommended
+                <Image
+                  src={`/landing/v2/gradients/${plan.gradient}.webp`}
+                  alt=""
+                  fill
+                  sizes="(min-width: 1024px) 260px, (min-width: 640px) 50vw, 100vw"
+                  unoptimized
+                  className="object-cover transition-transform duration-[1.4s] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
+                />
+                <span aria-hidden className="landing-grain" />
+                <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[16px] ring-1 ring-black/[0.06] ring-inset" />
+
+                <div className={cn("relative flex flex-col items-start gap-3", plan.dark ? "text-white" : "text-text-primary")}>
+                  <h3 className="text-[24px] leading-7 font-medium">{plan.name}</h3>
+                  {plan.badge && (
+                    <span className="inline-flex h-6 items-center rounded-lg border border-white px-2.5 font-tomato text-[12px] leading-none font-medium">
+                      {plan.badge}
                     </span>
                   )}
                 </div>
-                <div className="flex flex-col gap-6 rounded-[24px] bg-white p-4">
-                  <p className="max-w-[305px] text-[14px] leading-5 text-text-secondary">{plan.blurb}</p>
-                  <div className={cn("flex flex-col rounded-[24px] border border-border-default p-4", plus ? "gap-5" : "gap-6")}>
-                    <div className="flex flex-col gap-2">
-                      <p className="font-tomato text-[32px] leading-10 font-semibold text-text-primary">
-                        {plan.price}
-                        <span className="text-[18px] leading-6 text-text-secondary">/month</span>
-                      </p>
-                      {plan.local && <p className="font-tomato text-[16px] leading-6 font-medium text-text-secondary">{plan.local}</p>}
-                    </div>
-                    <HoverPrefetchLink
-                      href={plan.cta.href}
-                      className="landing-btn flex h-10 items-center justify-center rounded-full bg-brand-950 font-tomato text-[14px] leading-5 font-medium text-white [--btn-fill:var(--color-brand-800)]"
-                    >
-                      <RollText>{plan.cta.label}</RollText>
-                    </HoverPrefetchLink>
-                  </div>
-                  <ul className="flex flex-col gap-2 px-4 py-2">
-                    {plan.features.map((feature) => (
-                      <li key={feature} className="flex items-center gap-2 text-[14px] leading-5 text-text-primary">
-                        <CheckIcon className="shrink-0" />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
 
-        <div
-          data-reveal="up"
-          className="group mt-6 flex flex-col items-center gap-4 rounded-[32px] bg-[#f0eeff] px-6 py-[30px] text-center lg:px-[160px]"
-        >
-          <div data-tailored-avatars className="flex items-center -space-x-2">
-            <Image src="/landing/v2/avatar-tailored.svg" alt="" width={48} height={48} unoptimized />
-            <span className="flex size-11 items-center justify-center rounded-full bg-[#f8fafa] text-text-primary group-hover:animate-[landing-ring_0.9s_ease-in-out]">
-              <CallingIcon />
-            </span>
-          </div>
-          <div className="flex flex-col items-center gap-6">
-            <div className="flex flex-col gap-1">
-              <h3 className="text-[18px] leading-6 font-semibold text-black">Need something more tailored?</h3>
-              <p className="text-[14px] leading-5 text-black">
-                Let&apos;s build a learning environment around your organization&apos;s needs, goals and scale.
+                <div className={cn("relative flex flex-col gap-1", plan.dark ? "text-white" : "text-text-primary")}>
+                  {plan.price ? (
+                    <p className="font-tomato text-[28px] leading-8 font-semibold">
+                      {plan.price}
+                      {plan.per && <span className="ml-1 text-[14px] font-medium opacity-70">{plan.per}</span>}
+                    </p>
+                  ) : (
+                    <p className="font-tomato text-[20px] leading-8 font-semibold">Pricing soon</p>
+                  )}
+                  {plan.local && <p className="text-[13px] leading-5 opacity-75">{plan.local}</p>}
+                </div>
+              </div>
+
+              <HoverPrefetchLink
+                href={plan.cta.href}
+                className="landing-btn mt-4 flex h-11 items-center justify-center rounded-full bg-brand-950 font-tomato text-[14px] leading-5 font-medium text-white [--btn-fill:var(--color-brand-800)]"
+              >
+                <RollText>{plan.cta.label}</RollText>
+              </HoverPrefetchLink>
+
+              <p className="mt-8 flex items-center gap-2 border-b border-dashed border-landing-line pb-3 text-[13px] leading-5 text-text-secondary">
+                {plan.includes}
+                <span aria-hidden>↴</span>
               </p>
-            </div>
-            <a
-              href={mail("Rise Classroom for organizations")}
-              className="landing-btn flex h-10 items-center rounded-full bg-brand-950 px-4 font-tomato text-[14px] leading-5 font-medium text-white [--btn-fill:var(--color-brand-800)]"
-            >
-              <RollText>Talk to our team</RollText>
-            </a>
-          </div>
-        </div>
+              {plan.features.length > 0 ? (
+                <ul>
+                  {plan.features.map((feature) => (
+                    <li
+                      key={feature}
+                      className="flex items-center gap-3 border-b border-dashed border-landing-line py-3 text-[14px] leading-5 text-text-primary"
+                    >
+                      <CheckIcon className="shrink-0" />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="py-3 text-[14px] leading-5 text-text-secondary">{plan.note}</p>
+              )}
+            </li>
+          ))}
+        </ul>
       </GridRow>
     </section>
   );

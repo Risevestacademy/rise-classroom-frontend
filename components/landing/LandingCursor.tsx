@@ -6,7 +6,7 @@ import { gsap } from "@/components/landing/motion/gsap";
 
 /*
  * A Cuberto-style follower for the landing page, on mouse-driven screens only.
- * The normal pointer stays; a tiny dot trails it (0.55s expo-out) and grows a
+ * The normal pointer stays; a small dot trails it (0.45s expo-out) and grows a
  * little over links and buttons. It inverts what's under it, so it reads dark
  * on light sections and light on the navy footer. It steps aside over fields,
  * hides when the mouse leaves the window and shrinks while the button is held.
@@ -20,19 +20,21 @@ export function LandingCursor() {
     if (!el || !query.matches) return;
 
     el.dataset.on = "true";
-    const pos = { x: -100, y: -100 };
     let shown = false;
-    const setX = gsap.quickSetter(el, "x", "px");
-    const setY = gsap.quickSetter(el, "y", "px");
+    // quickTo retargets one running tween per axis instead of starting a new
+    // tween on every mousemove, so following the mouse costs next to nothing.
+    const xTo = gsap.quickTo(el, "x", { duration: 0.45, ease: "expo.out" });
+    const yTo = gsap.quickTo(el, "y", { duration: 0.45, ease: "expo.out" });
 
-    const move = (e: MouseEvent) => {
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
       if (!shown) {
         shown = true;
-        pos.x = e.clientX;
-        pos.y = e.clientY;
+        gsap.set(el, { x: e.clientX, y: e.clientY });
         el.classList.remove("-hidden");
       }
-      gsap.to(pos, { x: e.clientX, y: e.clientY, duration: 0.55, ease: "expo.out", overwrite: true });
+      xTo(e.clientX);
+      yTo(e.clientY);
     };
 
     const over = (e: MouseEvent) => {
@@ -50,13 +52,8 @@ export function LandingCursor() {
       shown = false;
       el.classList.add("-hidden");
     };
-    const render = () => {
-      setX(pos.x);
-      setY(pos.y);
-    };
 
-    gsap.ticker.add(render);
-    window.addEventListener("mousemove", move, { passive: true });
+    window.addEventListener("pointermove", move, { passive: true });
     document.addEventListener("mouseover", over, { passive: true });
     window.addEventListener("mousedown", down);
     window.addEventListener("mouseup", up);
@@ -64,8 +61,7 @@ export function LandingCursor() {
 
     return () => {
       delete el.dataset.on;
-      gsap.ticker.remove(render);
-      window.removeEventListener("mousemove", move);
+      window.removeEventListener("pointermove", move);
       document.removeEventListener("mouseover", over);
       window.removeEventListener("mousedown", down);
       window.removeEventListener("mouseup", up);

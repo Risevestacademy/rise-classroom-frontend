@@ -66,8 +66,10 @@ export function LandingNav({ intro = true }: { intro?: boolean }) {
           <HoverPrefetchLink
             href="/sign-up"
             data-magnetic
-            className="landing-btn flex h-10 items-center rounded-full bg-brand-950 px-3 text-[14px] leading-5 font-medium text-white ring-3 ring-brand-400 [--btn-fill:var(--color-brand-800)] sm:px-4"
+            data-flow
+            className="landing-flow flex h-10 items-center rounded-full bg-brand-950 px-3 text-[14px] leading-5 font-medium text-white ring-3 ring-brand-400 hover:text-brand-950 hover:ring-brand-950 sm:px-4"
           >
+            <span aria-hidden data-flow-fill />
             <RollText>Request access</RollText>
           </HoverPrefetchLink>
         </div>

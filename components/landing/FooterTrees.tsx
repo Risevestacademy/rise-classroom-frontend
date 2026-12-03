@@ -41,10 +41,11 @@ type Glyph = {
 
 /* Trunk positions on the 1440px frame, less the artwork's 20px inset. */
 const TREE_X = [53, 216, 375, 548, 792, 1175];
-const GROW_AT = [0.5, 1.0, 1.4, 1.9, 2.5, 3.2];
-const GROW_FOR = [0.5, 0.8, 1.1, 1.5, 2.0, 2.6];
-const APPEAR = 0.4;
-const SEASON = 6.6;
+/* When each tree starts growing and how long it takes, in seconds: all six are up in about 3s. */
+const GROW_AT = [0.15, 0.35, 0.55, 0.75, 1.0, 1.3];
+const GROW_FOR = [0.3, 0.45, 0.6, 0.8, 1.0, 1.35];
+const APPEAR = 0.3;
+const SEASON = 4.6;
 
 export function FooterTrees({ className }: { className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -62,6 +63,11 @@ export function FooterTrees({ className }: { className?: string }) {
     let pool: number[] = [];
     let ink: HTMLCanvasElement | null = null;
     let glow: HTMLCanvasElement | null = null;
+    // The sheets resized once per layout to screen pixels; drawing from them
+    // is a straight copy instead of a high-quality resample per character.
+    let inkFit: HTMLCanvasElement | null = null;
+    let glowFit: HTMLCanvasElement | null = null;
+    let fit = 1; // screen px per sheet px
     let W = 0, H = 0, DPR = 1, S = 1;
     let visible = false;
     let frame = 0;
@@ -135,6 +141,19 @@ export function FooterTrees({ className }: { className?: string }) {
       canvas.width = Math.round(W * DPR);
       canvas.height = Math.round(H * DPR);
       S = W / data.width; // css px per artwork px
+      fit = (S / data.sheetScale) * DPR;
+      const resized = (sheet: HTMLCanvasElement | null) => {
+        if (!sheet) return null;
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(sheet.width * fit));
+        c.height = Math.max(1, Math.round(sheet.height * fit));
+        const g = c.getContext("2d")!;
+        g.imageSmoothingQuality = "high";
+        g.drawImage(sheet, 0, 0, c.width, c.height);
+        return c;
+      };
+      inkFit = resized(ink);
+      glowFit = resized(glow);
       for (const g of glyphs) {
         g.tx = g.ax * S;
         g.ty = g.ay * S;
@@ -239,8 +258,8 @@ export function FooterTrees({ className }: { className?: string }) {
         const season = g.tree >= 0 ? seasons[g.tree] : -1;
         if (season >= 0 && !g.wood) {
           const s = now - season;
-          const detach = 0.15 + g.rd * 1.8;
-          const regrow = 4 + g.order * 1.8;
+          const detach = 0.1 + g.rd * 1.3;
+          const regrow = 2.8 + g.order * 1.2;
           if (s >= detach && s < regrow) {
             g.fall ??= { x: g.x, y: g.y, vx: 0, vy: 0, spin: g.ph * 6, landed: -1, until: 0 };
             drift(g, dt, now, 1.8);
@@ -316,11 +335,13 @@ export function FooterTrees({ className }: { className?: string }) {
 
     /* ---- drawing ---- */
     const draw = () => {
-      if (!ink || !glow) return;
+      if (!inkFit || !glowFit) return;
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      ctx.imageSmoothingQuality = "high";
+      ctx.imageSmoothingQuality = "low";
       const k = S / data!.sheetScale; // css px per sheet px
+      let alpha = 1;
+      ctx.globalAlpha = 1;
       for (let i = 0; i < glyphs.length; i++) {
         const g = glyphs[i];
         if (still) {
@@ -333,8 +354,8 @@ export function FooterTrees({ className }: { className?: string }) {
         const s = glyphs[g.show];
         const w = s.sw * k * g.scale;
         const h = s.sh * k * g.scale;
-        ctx.globalAlpha = g.alpha;
-        ctx.drawImage(g.white ? glow : ink, s.sx, s.sy, s.sw, s.sh, g.x - w / 2, g.y - h / 2, w, h);
+        if (g.alpha !== alpha) ctx.globalAlpha = alpha = g.alpha;
+        ctx.drawImage(g.white ? glowFit : inkFit, s.sx * fit, s.sy * fit, s.sw * fit, s.sh * fit, g.x - w / 2, g.y - h / 2, w, h);
       }
       ctx.globalAlpha = 1;
     };
@@ -368,7 +389,7 @@ export function FooterTrees({ className }: { className?: string }) {
         visible = entry.isIntersecting;
         if (visible && !still) start();
       },
-      { threshold: 0.3 },
+      { threshold: 0.15 },
     );
     watcher.observe(canvas);
     const resizer = new ResizeObserver(layout);
@@ -380,7 +401,8 @@ export function FooterTrees({ className }: { className?: string }) {
     };
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
-      Object.assign(pointer, local(e), { at: performance.now() / 1000, inside: true });
+      // offsetX/Y are already relative to the canvas, without a layout read.
+      Object.assign(pointer, { x: e.offsetX, y: e.offsetY, at: performance.now() / 1000, inside: true });
     };
     const onLeave = () => {
       pointer.inside = false;

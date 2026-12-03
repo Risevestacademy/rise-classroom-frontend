@@ -5,7 +5,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 
 import { gsap, MEDIA, ScrollTrigger, useGSAP } from "./gsap";
-import { heroTilt, magneticButtons, navPill } from "./interactions";
+import { flowButtons, heroTilt, magneticButtons, navPill, valueGlow } from "./interactions";
 import { heroIntro } from "./intro";
 import {
   footerDusk,
@@ -58,7 +58,7 @@ export function LandingMotion({ sections = true }: { sections?: boolean }) {
       mm.add(MEDIA.motion, () => navAutoHide());
       mm.add(MEDIA.reduce, () => navAutoHide({ followScroll: false }));
       mm.add(MEDIA.finePointer, () => {
-        const cleanups = [magneticButtons(), navPill()];
+        const cleanups = [magneticButtons(), flowButtons(), navPill()];
         return () => cleanups.forEach((cleanup) => cleanup());
       });
       return;
@@ -89,7 +89,7 @@ export function LandingMotion({ sections = true }: { sections?: boolean }) {
     mm.add(MEDIA.mobile, () => revealGroups({ perItem: true }));
 
     mm.add(MEDIA.finePointer, () => {
-      const cleanups = [heroTilt(), magneticButtons(), navPill()];
+      const cleanups = [heroTilt(), magneticButtons(), flowButtons(), navPill(), valueGlow()];
       return () => cleanups.forEach((cleanup) => cleanup());
     });
   });
