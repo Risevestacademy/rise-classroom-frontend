@@ -1,0 +1,47 @@
+"use client";
+
+import Link from "next/link";
+import { useSyncExternalStore } from "react";
+import { getConsent, onConsentChange, setConsent } from "@/lib/analytics/consent";
+
+// "unknown" on the server so the banner never flashes for visitors who already chose.
+const useConsent = () => useSyncExternalStore(onConsentChange, getConsent, () => "unknown" as const);
+
+export function CookieBanner() {
+  if (useConsent() !== null) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-live="polite"
+      aria-label="Cookie preferences"
+      className="fixed inset-x-4 bottom-4 z-[100] flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-5 text-text-primary shadow-[0_12px_40px_rgba(7,12,57,0.16)] sm:left-6 sm:right-auto sm:bottom-6 sm:max-w-[380px]"
+    >
+      <div className="flex flex-col gap-1.5">
+        <p className="text-[15px] leading-5 font-semibold">We use cookies</p>
+        <p className="text-[13px] leading-5 text-text-secondary">
+          Essential cookies keep Rise Classroom working. With your OK we also use analytics cookies to see how the site is used and make it better.{" "}
+          <Link href="/privacy-policy#cookies-and-analytics" className="font-medium text-text-brand underline underline-offset-2">
+            Learn more
+          </Link>
+        </p>
+      </div>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setConsent("declined")}
+          className="h-10 flex-1 cursor-pointer rounded-full border border-neutral-300 bg-white px-4 text-[14px] font-medium transition-colors hover:bg-neutral-100"
+        >
+          Decline
+        </button>
+        <button
+          type="button"
+          onClick={() => setConsent("accepted")}
+          className="h-10 flex-1 cursor-pointer rounded-full bg-brand-950 px-4 text-[14px] font-medium text-white transition-colors hover:bg-brand-800"
+        >
+          Accept
+        </button>
+      </div>
+    </div>
+  );
+}
