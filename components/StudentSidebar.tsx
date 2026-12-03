@@ -213,6 +213,7 @@ function SidebarNavItem({
 
       <Link
         href={item.href}
+        data-tour={`nav:${item.href}`}
         aria-current={isActive ? "page" : undefined}
         onMouseEnter={() => {
           cancelHover();

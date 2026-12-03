@@ -46,6 +46,7 @@ const statusTones: Record<string, string> = {
   Invited: "text-text-warning",
   Draft: "text-text-warning",
   Ended: "text-text-secondary",
+  Locked: "text-text-secondary",
 };
 
 const isPerson = (kind: SearchResultKind) =>

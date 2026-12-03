@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Calendar, ChevronRight, Menu, Search, Bell } from "lucide-react";
+import { Calendar, ChevronRight, Menu, Bell } from "lucide-react";
 
 import { Logo } from "@/assets/logo";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { NotificationsPopover } from "@/components/notifications/NotificationsPopover";
+import { TopNavSearch } from "@/components/search/SearchBox";
 import { useStudentNav } from "@/components/StudentNavContext";
 import { findTopic, useStudentCurriculum } from "@/lib/student-lessons";
 
@@ -24,6 +25,7 @@ const pageLabels: Record<string, string> = {
   chat: "Chat",
   settings: "Settings",
   profile: "Profile",
+  search: "Search",
 };
 
 function toTitle(segment: string) {
@@ -104,20 +106,11 @@ export function StudentTopBar() {
       </nav>
 
       <div className="ml-auto flex items-center gap-3">
-        <label className="hidden h-9 w-72 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-neutral-400 md:flex">
-          <Search className="h-4 w-4 shrink-0" />
-          <input
-            type="search"
-            disabled
-            placeholder="Search"
-            aria-label="Search"
-            title="Search is coming soon"
-            className="w-full bg-transparent text-sm text-neutral-800 outline-none placeholder:text-neutral-400 disabled:cursor-not-allowed"
-          />
-        </label>
+        <TopNavSearch scope="student" />
 
         <Link
           href="/student/calendar"
+          data-tour="calendar-link"
           aria-label="Calendar"
           aria-current={segment === "calendar" ? "page" : undefined}
           className={`${iconButton} hidden sm:flex ${
