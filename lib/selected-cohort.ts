@@ -73,18 +73,19 @@ export function SelectedCohortProvider({
   );
 }
 
+/** The id remembered from the top nav, without loading the cohort list. */
+export function useStoredCohortId() {
+  const serverId = React.useContext(ServerCohortIdContext);
+  return React.useSyncExternalStore(subscribe, readStoredId, () => serverId);
+}
+
 /**
  * The selected cohort. Falls back to the first ongoing cohort (then the first
  * one) when nothing was picked yet or the remembered one no longer exists.
  */
 export function useSelectedCohort() {
-  const serverId = React.useContext(ServerCohortIdContext);
   const cohortsQuery = useQuery(adminQueries.cohorts());
-  const storedId = React.useSyncExternalStore(
-    subscribe,
-    readStoredId,
-    () => serverId,
-  );
+  const storedId = useStoredCohortId();
   const cohorts = cohortsQuery.data ?? [];
   const cohort = pickCohort(cohorts, storedId);
 

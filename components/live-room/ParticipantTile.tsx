@@ -16,7 +16,7 @@ import { ConnectionQuality, Track, type Participant } from "livekit-client";
 
 import { ComputerScreenShare, MicOff02, Pin, WavingHand02, WifiOff01 } from "@/assets/icons";
 import { PersonAvatar } from "@/components/PersonAvatar";
-import { AVATAR_ATTRIBUTE, feedbackFor, FEEDBACK_ATTRIBUTE, HAND_ATTRIBUTE } from "@/lib/live-room";
+import { AVATAR_ATTRIBUTE, HAND_ATTRIBUTE } from "@/lib/live-room";
 import { cn } from "@/lib/utils";
 
 export const displayName = (participant: Participant) =>
@@ -49,7 +49,6 @@ export function ParticipantTile({
   const { quality } = useConnectionQualityIndicator({ participant });
   const { attributes } = useParticipantAttributes({ participant });
   const handRaised = Boolean(attributes?.[HAND_ATTRIBUTE]);
-  const feedback = feedbackFor(attributes?.[FEEDBACK_ATTRIBUTE]);
   const photo = attributes?.[AVATAR_ATTRIBUTE] || undefined;
   const weakSignal = quality === ConnectionQuality.Poor || quality === ConnectionQuality.Lost;
 
@@ -107,17 +106,6 @@ export function ParticipantTile({
             <WifiOff01 />
           </Badge>
         )}
-        {feedback && (
-          <span
-            key={feedback.label}
-            role="img"
-            aria-label={feedback.label}
-            title={feedback.label}
-            className={cn("flex size-6 items-center justify-center rounded-full bg-black/50 text-sm", popIn)}
-          >
-            {feedback.emoji}
-          </span>
-        )}
         {handRaised && (
           <Badge label="Hand raised" className="bg-room-active text-text-brand">
             <WavingHand02 />
@@ -158,9 +146,6 @@ export function ParticipantTile({
     </article>
   );
 }
-
-// A badge that appears with a little bounce.
-const popIn = "motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:fade-in-0 motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.34,1.56,0.64,1)]";
 
 const reducedMotion = {
   subscribe(onChange: () => void) {

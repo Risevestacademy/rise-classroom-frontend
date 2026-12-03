@@ -26,7 +26,8 @@ import { PersonAvatar } from "@/components/PersonAvatar";
 import {
   AVATAR_ATTRIBUTE,
   endSessionForAll,
-  FEEDBACK_ATTRIBUTE,
+  FEEDBACK_PREFIX,
+  feedbackFor,
   HAND_ATTRIBUTE,
   LABEL_ATTRIBUTE,
   latestSettings,
@@ -127,7 +128,6 @@ export function RoomStage({
   }, [connection, localParticipant, access.sessionRole, access.platformRole, photo]);
   const handRaised = Boolean(attributes?.[HAND_ATTRIBUTE]);
   const raisedHands = useRaisedHands();
-  const feedback = (attributes?.[FEEDBACK_ATTRIBUTE] || undefined) as Feedback | undefined;
   const sessionSettings = useSessionSettings(sessionId, isHost);
   const { settings, setSettings, blocked } = sessionSettings;
   const recording = useRoomRecording(sessionId, isHost && settings.autoRecord, connection === ConnectionState.Connected);
@@ -184,8 +184,11 @@ export function RoomStage({
   useScreenShareRights(sessionId, isHost, settings.screenShare, notify);
 
   const { send: sendData } = useDataChannel(REACTIONS_TOPIC, (message) => {
-    const emoji = new TextDecoder().decode(message.payload);
-    showReaction(emoji, message.from ? displayName(message.from) : "Someone");
+    const text = new TextDecoder().decode(message.payload);
+    const name = message.from ? displayName(message.from) : "Someone";
+    if (!text.startsWith(FEEDBACK_PREFIX)) return showReaction(text, name);
+    const feedback = feedbackFor(text.slice(FEEDBACK_PREFIX.length));
+    if (feedback) showReaction(feedback.emoji, `${name} ${feedback.said}`);
   });
 
   // PENDING-BACKEND: ending a session doesn't close the LiveKit room yet, so
@@ -273,6 +276,15 @@ export function RoomStage({
     await sendData(new TextEncoder().encode(emoji), { reliable: false, topic: REACTIONS_TOPIC }).catch(() => {});
   }
 
+  async function sendFeedback(value: Feedback) {
+    const feedback = feedbackFor(value);
+    if (!feedback) return;
+    showReaction(feedback.emoji, `You ${feedback.said}`);
+    await sendData(new TextEncoder().encode(FEEDBACK_PREFIX + value), { reliable: true, topic: REACTIONS_TOPIC }).catch(() =>
+      notify("error", "Couldn't send your feedback. Try again."),
+    );
+  }
+
   const setOwnAttribute = (key: string, value: string, failure: string) =>
     localParticipant.setAttributes({ [key]: value }).catch(() => notify("error", failure));
 
@@ -312,7 +324,7 @@ export function RoomStage({
     return (
       <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4">
         <Spinner className="size-8 text-room-active" />
-        <p className="text-base text-room-text">Joining {title}…</p>
+        <p className="text-base text-room-text">Joining live session…</p>
       </div>
     );
   }
@@ -453,7 +465,7 @@ export function RoomStage({
             style={{ left: `${reaction.left}%`, animation: "room-reaction 4s ease-out forwards" }}
           >
             <span className="text-4xl">{reaction.emoji}</span>
-            <span className="rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">{reaction.name}</span>
+            <span className="rounded-full bg-black/60 px-2 py-0.5 text-xs whitespace-nowrap text-white">{reaction.name}</span>
           </span>
         ))}
       </div>
@@ -464,7 +476,6 @@ export function RoomStage({
         cameraOn={isCameraEnabled}
         sharing={isScreenShareEnabled}
         handRaised={handRaised}
-        feedback={feedback}
         isHost={isHost}
         canShareScreen={canShareScreen}
         floating={
@@ -482,7 +493,7 @@ export function RoomStage({
         onToggleShare={toggleShare}
         onToggleHand={toggleHand}
         onReact={react}
-        onFeedback={(next) => setOwnAttribute(FEEDBACK_ATTRIBUTE, next ?? "", "Couldn't send your feedback. Try again.")}
+        onFeedback={sendFeedback}
         onOpenSettings={() => setSettingsOpen(true)}
         onLeave={onLeave}
         onEndForAll={() => void endForEveryone()}

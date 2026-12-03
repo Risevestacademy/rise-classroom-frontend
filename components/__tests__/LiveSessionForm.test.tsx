@@ -93,6 +93,13 @@ async function pick(user: ReturnType<typeof renderWithClient>["user"], label: st
   await user.click(await screen.findByRole("option", { name: option }));
 }
 
+/** Admins schedule for the cohort picked in the top nav, and can't change it here. */
+async function expectTopNavCohort() {
+  const cohort = screen.getByRole("combobox", { name: /^Cohort/ });
+  await vi.waitFor(() => expect(cohort).toHaveTextContent("Cohort 4"));
+  expect(cohort).toBeDisabled();
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -116,7 +123,7 @@ describe("live session helpers", () => {
 });
 
 describe("Scheduling a live session from the calendar", () => {
-  it("keeps what was typed, asks for the track meeting's cohort and track, and schedules it", async () => {
+  it("keeps what was typed, asks for the track meeting's track, and schedules it", async () => {
     const { user, api, onLiveSessionCreated, onSubmit } = renderDialog({
       "POST /live-sessions": created,
     });
@@ -128,7 +135,7 @@ describe("Scheduling a live session from the calendar", () => {
 
     const schedule = screen.getByRole("button", { name: "Schedule session" });
     expect(schedule).toBeDisabled();
-    await pick(user, "Cohort", "Cohort 4");
+    await expectTopNavCohort();
     await pick(user, "Track", "Backend");
     await pick(user, "Host", "Tola Ade");
     await user.click(schedule);
@@ -153,7 +160,7 @@ describe("Scheduling a live session from the calendar", () => {
 
     await user.type(screen.getByPlaceholderText("Add title"), "Demo day");
     await user.click(screen.getByRole("radio", { name: "Live session" }));
-    await pick(user, "Cohort", "Cohort 4");
+    await expectTopNavCohort();
     await pick(user, "Track", "Backend");
     await user.click(screen.getByRole("button", { name: "Schedule session" }));
 
@@ -175,7 +182,7 @@ describe("Scheduling a live session from the calendar", () => {
     await user.type(screen.getByPlaceholderText("Add title"), "Town hall");
     await user.click(screen.getByRole("radio", { name: "Live session" }));
     await pick(user, "Who it", "Town hall");
-    await pick(user, "Cohort", "Cohort 4");
+    await expectTopNavCohort();
     await user.click(screen.getByRole("button", { name: "Do not repeat" }));
     await user.click(await screen.findByRole("menuitem", { name: /Weekly on Friday/ }));
     await user.click(screen.getByRole("button", { name: "Schedule session" }));
@@ -193,9 +200,7 @@ describe("Scheduling a live session from the calendar", () => {
     });
   });
 
-  // Changing the cohort doesn't clear the mentor, so the button stays enabled
-  // once both are set.
-  it("asks for a mentorship group's cohort and sends it with the mentor", async () => {
+  it("sends a mentorship group with the top nav's cohort and the mentor", async () => {
     const { user, api, onLiveSessionCreated } = renderDialog({
       "POST /live-sessions": created,
     });
@@ -204,9 +209,8 @@ describe("Scheduling a live session from the calendar", () => {
     await user.click(screen.getByRole("radio", { name: "Live session" }));
     await pick(user, "Who it", "Mentorship group");
     const schedule = screen.getByRole("button", { name: "Schedule session" });
+    await expectTopNavCohort();
     await pick(user, "Mentor", "Tola Ade");
-    expect(schedule).toBeDisabled();
-    await pick(user, "Cohort", "Cohort 4");
     await vi.waitFor(() => expect(schedule).toBeEnabled());
     await user.click(schedule);
 
@@ -227,7 +231,7 @@ describe("Scheduling a live session from the calendar", () => {
 
     await user.type(screen.getByPlaceholderText("Add title"), "Kickoff");
     await user.click(screen.getByRole("radio", { name: "Live session" }));
-    await pick(user, "Cohort", "Cohort 4");
+    await expectTopNavCohort();
     await pick(user, "Track", "Frontend");
     await user.click(screen.getByRole("button", { name: "Schedule session" }));
 

@@ -80,12 +80,12 @@ function FilterForm({
         onApply(filters);
       }}
     >
-      <CalendarDialogHeader title="Filter calender" />
+      <CalendarDialogHeader title="Filter calendar" />
 
       <div className="mt-8 divide-y divide-neutral-200 border-y border-neutral-200">
         <FilterSection
           title="Content type"
-          description="Choose what to display on the calender"
+          description="Choose what to display on the calendar"
         >
           {kinds.map(({ kind, label, hint }) => (
             <FilterOption

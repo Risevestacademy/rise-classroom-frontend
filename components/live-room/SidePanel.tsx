@@ -20,7 +20,7 @@ import {
 } from "@/assets/icons";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { feedbackFor, FEEDBACK_ATTRIBUTE, HAND_ATTRIBUTE, LABEL_ATTRIBUTE } from "@/lib/live-room";
+import { HAND_ATTRIBUTE, LABEL_ATTRIBUTE } from "@/lib/live-room";
 import { personName } from "@/lib/live-sessions";
 import { cn } from "@/lib/utils";
 import { InvitePeople } from "./InvitePeople";
@@ -238,7 +238,6 @@ function ParticipantRow({
   const sharing = !useIsMuted({ participant, source: Track.Source.ScreenShare });
   const { attributes } = useParticipantAttributes({ participant });
   const handRaised = Boolean(attributes?.[HAND_ATTRIBUTE]);
-  const feedback = feedbackFor(attributes?.[FEEDBACK_ATTRIBUTE]);
   const label = attributes?.[LABEL_ATTRIBUTE];
   const canManage = isHost && !participant.isLocal;
 
@@ -256,11 +255,6 @@ function ParticipantRow({
           </span>
         )}
       </div>
-      {feedback && (
-        <span role="img" aria-label={feedback.label} title={feedback.label} className="text-base">
-          {feedback.emoji}
-        </span>
-      )}
       {handRaised && <WavingHand02 aria-label="Hand raised" className="size-5 text-room-active" />}
       {micOff ? (
         <MicOff02 aria-label="Muted" className="size-5 text-room-danger" />

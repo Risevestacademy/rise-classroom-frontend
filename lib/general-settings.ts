@@ -68,7 +68,7 @@ export const generalSettingGroups: {
       {
         key: "startOfWeek",
         label: "Start of week",
-        description: "Set the first day displayed in calenders",
+        description: "Set the first day displayed in calendars",
         options: [
           { value: "monday", label: "Monday" },
           { value: "sunday", label: "Sunday" },

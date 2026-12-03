@@ -23,8 +23,8 @@ type Change = (patch: Partial<Settings>) => void;
 
 const sections: {
   id: SectionId;
-  label: string;
-  description: string;
+  label: React.ReactNode;
+  description: React.ReactNode;
   icon: React.ReactNode;
   hostOnly: boolean;
 }[] = [
@@ -58,8 +58,16 @@ const sections: {
   },
   {
     id: "shortcuts",
-    label: "Sounds & shortcuts",
-    description: "Choose what you hear, and see the keys that work in the room.",
+    label: (
+      <>
+        Sounds<span className="pointer-coarse:hidden"> & shortcuts</span>
+      </>
+    ),
+    description: (
+      <>
+        Choose what you hear<span className="pointer-coarse:hidden">, and see the keys that work in the room</span>.
+      </>
+    ),
     icon: <Notification02 />,
     hostOnly: false,
   },
@@ -136,10 +144,10 @@ export function SessionSettingsDialog({
           <section aria-labelledby="session-settings-section" className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-6 md:px-7 md:py-8">
             <header className="flex items-start gap-4">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <h2 id="session-settings-section" className="text-2xl/8 font-semibold">
+                <h2 id="session-settings-section" className="text-lg/7 font-semibold md:text-2xl/8">
                   {current.label}
                 </h2>
-                <p className="text-base text-text-secondary">{current.description}</p>
+                <p className="text-sm text-text-secondary md:text-base">{current.description}</p>
               </div>
               <DialogPrimitive.Close
                 aria-label="Close settings"
@@ -278,8 +286,8 @@ function ShortcutRows({ isHost }: { isHost: boolean }) {
         checked={soundsOn}
         onChange={setSoundsOn}
       />
-      <h3 className="mt-4 text-base font-semibold">Keyboard shortcuts</h3>
-      <dl className="flex flex-col rounded-xl border border-border-default">
+      <h3 className="mt-4 text-base font-semibold pointer-coarse:hidden">Keyboard shortcuts</h3>
+      <dl className="flex flex-col rounded-xl border border-border-default pointer-coarse:hidden">
         {keys.map((shortcut) => (
           <div key={shortcut.label} className="flex min-h-12 items-center gap-6 border-border-default px-5 not-last:border-b md:pl-7">
             <dt className="min-w-0 flex-1 text-sm">{shortcut.label}</dt>
