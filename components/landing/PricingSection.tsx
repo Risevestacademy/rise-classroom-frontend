@@ -5,6 +5,7 @@ import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { CheckIcon } from "@/components/landing/LandingIcons";
 import { RollText } from "@/components/landing/RollText";
 import { cn } from "@/lib/utils";
+import { CtaLabel } from "@/components/landing/CtaLabel";
 
 const CONTACT_EMAIL = "contact@riseclassroom.com";
 const mail = (subject: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}`;
@@ -179,9 +180,9 @@ export function PricingSection({ page = false }: { page?: boolean }) {
 
               <HoverPrefetchLink
                 href={plan.cta.href}
-                className="landing-btn mt-4 flex h-11 items-center justify-center rounded-full bg-brand-950 font-tomato text-[14px] leading-5 font-medium text-white [--btn-fill:var(--color-brand-800)]"
+                className="landing-cta mt-4 flex h-11 items-center justify-center rounded-full bg-brand-950 font-tomato text-[14px] leading-5 font-medium text-white"
               >
-                <RollText>{plan.cta.label}</RollText>
+                <CtaLabel>{plan.cta.label}</CtaLabel>
               </HoverPrefetchLink>
 
               <p className="mt-8 flex items-center gap-2 border-b border-dashed border-landing-line pb-3 text-[13px] leading-5 text-text-secondary">

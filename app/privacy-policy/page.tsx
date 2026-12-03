@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { lato2, tomatoGrotesk } from "@/app/fonts";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNav } from "@/components/landing/LandingNav";
+import { ScrollToTop } from "@/components/landing/ScrollToTop";
 import { LegalContents } from "@/components/landing/LegalContents";
 import { LandingMotion } from "@/components/landing/motion/LandingMotion";
 
@@ -397,6 +398,7 @@ export default function PrivacyPolicyPage() {
   return (
     // display: contents keeps the layout as it was; it only scopes the fonts.
     <div className={`contents ${tomatoGrotesk.variable} ${lato2.variable}`}>
+      <ScrollToTop />
       <LandingNav intro={false} />
       <main data-landing-main className="relative overflow-clip bg-white">
         <div className="mx-auto w-full max-w-[1440px] px-4 pt-[72px] pb-24 lg:grid lg:grid-cols-[328px_minmax(0,1fr)] lg:px-8 lg:pt-[100px] lg:pb-32">

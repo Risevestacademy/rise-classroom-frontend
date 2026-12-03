@@ -125,7 +125,6 @@ export function LandingFooter() {
         </div>
         <HoverPrefetchLink
           href="/sign-up"
-          data-magnetic
           className="landing-btn flex h-11 items-center rounded-full border border-border-default bg-white px-5 font-tomato text-[16px] leading-6 text-text-secondary [--btn-fill:var(--color-brand-100)]"
         >
           <RollText>Request access</RollText>

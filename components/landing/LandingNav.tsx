@@ -4,6 +4,7 @@ import Link from "next/link";
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { NavProducts } from "@/components/landing/NavProducts";
 import { RollText } from "@/components/landing/RollText";
+import { CtaLabel } from "@/components/landing/CtaLabel";
 
 /* Rooted at "/" so they also work from other pages, like the privacy policy. */
 const NAV_LINKS = [
@@ -65,12 +66,9 @@ export function LandingNav({ intro = true }: { intro?: boolean }) {
           </HoverPrefetchLink>
           <HoverPrefetchLink
             href="/sign-up"
-            data-magnetic
-            data-flow
-            className="landing-flow flex h-10 items-center rounded-full bg-brand-950 px-3 text-[14px] leading-5 font-medium text-white ring-3 ring-brand-400 hover:text-brand-950 hover:ring-brand-950 sm:px-4"
+            className="landing-cta flex h-10 items-center rounded-full bg-brand-950 px-3 text-[14px] leading-5 font-medium text-white ring-3 ring-brand-400 sm:px-4"
           >
-            <span aria-hidden data-flow-fill />
-            <RollText>Request access</RollText>
+            <CtaLabel>Request access</CtaLabel>
           </HoverPrefetchLink>
         </div>
       </nav>

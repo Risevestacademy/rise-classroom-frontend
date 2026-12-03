@@ -5,6 +5,7 @@ import { GridRow } from "@/components/landing/GridRow";
 import { LandingCursor } from "@/components/landing/LandingCursor";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNav } from "@/components/landing/LandingNav";
+import { ScrollToTop } from "@/components/landing/ScrollToTop";
 import { LandingMotion } from "@/components/landing/motion/LandingMotion";
 import { PricingSection } from "@/components/landing/PricingSection";
 
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
 export default function PricingPage() {
   return (
     <div className={`contents ${tomatoGrotesk.variable} ${lato2.variable}`}>
+      <ScrollToTop />
       <LandingNav />
       <main className="relative overflow-clip bg-white pt-16 font-landing lg:pt-20">
         <PricingSection page />

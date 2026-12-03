@@ -3,6 +3,7 @@ import type { ComponentType, SVGProps } from "react";
 
 import { GridRow } from "@/components/landing/GridRow";
 import { LayersIcon, PeopleIcon, ProgressIcon } from "@/components/landing/LandingIcons";
+import { cn } from "@/lib/utils";
 
 const VALUES: {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
@@ -45,24 +46,24 @@ export function ValuesSection() {
         </p>
       </GridRow>
 
-      <GridRow innerClassName="py-10 lg:px-10 lg:pt-[60px] lg:pb-10">
-        <ul data-reveal-group className="grid gap-10 sm:grid-cols-3 sm:gap-6 lg:grid-cols-[319px_319px_273px]">
+      {/* The columns run edge to edge between the grid lines, split by full-height dividers. */}
+      <GridRow>
+        <ul data-reveal-group className="grid sm:grid-cols-3">
           {VALUES.map(({ icon: Icon, title, body, glow }, index) => (
             <li
               key={body}
               data-reveal-item
               data-value
-              className={
-                index < VALUES.length - 1
-                  ? "relative isolate flex flex-col gap-6 border-[#f4f4f4] pr-4 sm:gap-[140px] sm:border-r"
-                  : "relative isolate flex flex-col gap-6 pr-4 sm:gap-[140px]"
-              }
+              className={cn(
+                "relative isolate flex flex-col gap-6 py-10 sm:gap-[140px] sm:px-6 lg:px-10 lg:pt-[60px] lg:pb-10",
+                index < VALUES.length - 1 && "border-b border-landing-line sm:border-r sm:border-b-0",
+              )}
             >
               {/* Lit up on hover by valueGlow() in motion/interactions.ts. */}
               <span
                 aria-hidden
                 data-value-glow
-                className="pointer-events-none absolute -inset-4 -z-10 overflow-hidden rounded-[20px] opacity-0"
+                className="pointer-events-none absolute inset-0 -z-10 overflow-hidden opacity-0"
               >
                 <Image src={`/landing/v2/gradients/${glow}.webp`} alt="" fill sizes="360px" loading="eager" unoptimized className="object-cover" />
                 <span className="landing-grain" />

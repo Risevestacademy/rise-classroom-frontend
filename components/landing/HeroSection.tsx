@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { RollText } from "@/components/landing/RollText";
+import { CtaLabel } from "@/components/landing/CtaLabel";
 
 export function HeroSection() {
   return (
@@ -43,14 +44,12 @@ export function HeroSection() {
         <div data-intro="ctas" className="mt-11 flex items-center gap-4">
           <HoverPrefetchLink
             href="/sign-up"
-            data-magnetic
-            className="landing-btn flex h-[56px] w-[137px] items-center justify-center rounded-full border-2 border-brand-200 bg-brand-900 text-[14px] leading-5 font-medium text-white [--btn-fill:var(--color-brand-800)]"
+            className="landing-cta flex h-[56px] w-[137px] items-center justify-center rounded-full border-2 border-brand-200 bg-brand-900 text-[14px] leading-5 font-medium text-white [--cta-ink:var(--color-brand-900)]"
           >
-            <RollText>Request access</RollText>
+            <CtaLabel>Request access</CtaLabel>
           </HoverPrefetchLink>
           <Link
             href="#product"
-            data-magnetic
             className="landing-btn flex h-[56px] w-[185px] items-center justify-center rounded-full border border-border-strong text-[14px] leading-5 font-medium text-text-primary [--btn-fill:var(--color-brand-50)]"
           >
             <RollText>Explore the platform</RollText>

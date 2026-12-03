@@ -59,7 +59,7 @@ export default function NotFound() {
         >
           The page you are looking for doesn&rsquo;t exist or has been moved
         </p>
-        <div data-nf="cta" data-magnetic className="mt-7">
+        <div data-nf="cta" className="mt-7">
           <HomeButton />
         </div>
       </div>

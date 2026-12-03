@@ -70,6 +70,8 @@ export function FooterTrees({ className }: { className?: string }) {
     let fit = 1; // screen px per sheet px
     let W = 0, H = 0, DPR = 1, S = 1;
     let visible = false;
+    // The trees only start growing once the visitor reaches the bottom of the page.
+    let reachedBottom = false;
     let frame = 0;
     let grownAt = -1; // when Grow started; -1 until the trees are first seen
     let last = 0;
@@ -370,8 +372,18 @@ export function FooterTrees({ className }: { className?: string }) {
       frame = visible ? requestAnimationFrame(tick) : 0;
     };
     const start = () => {
-      if (!frame && data) frame = requestAnimationFrame(tick);
+      if (!frame && data && reachedBottom) frame = requestAnimationFrame(tick);
     };
+    const atBottom = () =>
+      window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
+    const onScroll = () => {
+      if (!atBottom()) return;
+      reachedBottom = true;
+      window.removeEventListener("scroll", onScroll);
+      if (visible && !still) start();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
 
     /* ---- wiring ---- */
     // Fetch when the footer is a screen away; animate only while it's visible.
@@ -427,6 +439,7 @@ export function FooterTrees({ className }: { className?: string }) {
       nearby.disconnect();
       watcher.disconnect();
       resizer.disconnect();
+      window.removeEventListener("scroll", onScroll);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerleave", onLeave);
       canvas.removeEventListener("click", onClick);

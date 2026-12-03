@@ -66,47 +66,6 @@ export function heroTilt(): Cleanup {
   ]);
 }
 
-/** Buttons are pulled slightly towards the cursor. */
-export function magneticButtons(): Cleanup {
-  return combine(
-    all("[data-magnetic]").map((button) => {
-      const x = gsap.quickTo(button, "x", {
-        duration: 0.5,
-        ease: "power3.out",
-      });
-      const y = gsap.quickTo(button, "y", {
-        duration: 0.5,
-        ease: "power3.out",
-      });
-      const strength = 0.3;
-
-      return listen([
-        [
-          button,
-          "pointermove",
-          ((event: PointerEvent) => {
-            const rect = button.getBoundingClientRect();
-            x((event.clientX - rect.left - rect.width / 2) * strength);
-            y((event.clientY - rect.top - rect.height / 2) * strength);
-          }) as EventListener,
-        ],
-        [
-          button,
-          "pointerleave",
-          () => {
-            gsap.to(button, {
-              x: 0,
-              y: 0,
-              duration: 0.9,
-              ease: "elastic.out(1, 0.4)",
-            });
-          },
-        ],
-      ]);
-    })
-  );
-}
-
 /**
  * The nav's highlight pill marks the section you're reading, gliding from
  * link to link as you scroll between sections. Hovering a link borrows it;
@@ -178,57 +137,6 @@ export function navPill(): Cleanup {
     ]),
     () => spies.forEach((spy) => spy.kill()),
   ]);
-}
-
-/**
- * Cuberto-style fill for [data-flow] buttons: on hover a round shape rises out
- * of the bottom middle and swells to fill the button; on leave it carries on
- * upward and drains out of the top, so the colour flows through rather than
- * snapping back the way it came.
- */
-export function flowButtons(): Cleanup {
-  return combine(
-    all("[data-flow]").map((button) => {
-      const fill = button.querySelector<HTMLElement>("[data-flow-fill]");
-      if (!fill) return () => {};
-      gsap.set(fill, { xPercent: -50, yPercent: -50, x: 0, y: 0, scale: 0 });
-      let filled = false;
-
-      return listen([
-        [
-          button,
-          "pointerenter",
-          () => {
-            const half = button.offsetHeight / 2;
-            const radius = fill.offsetWidth / 2;
-            // Start as a small bead sitting just under the bottom edge.
-            if (!filled) gsap.set(fill, { y: half + radius * 0.25, scale: 0.25 });
-            filled = true;
-            gsap.to(fill, { y: 0, scale: 1, duration: 0.7, ease: "power3.out", overwrite: true });
-          },
-        ],
-        [
-          button,
-          "pointerleave",
-          () => {
-            const half = button.offsetHeight / 2;
-            const radius = fill.offsetWidth / 2;
-            gsap.to(fill, {
-              y: -(half + radius * 0.6),
-              scale: 0.6,
-              duration: 0.6,
-              ease: "power2.inOut",
-              overwrite: true,
-              onComplete: () => {
-                filled = false;
-                gsap.set(fill, { scale: 0 });
-              },
-            });
-          },
-        ],
-      ]);
-    })
-  );
 }
 
 /**
