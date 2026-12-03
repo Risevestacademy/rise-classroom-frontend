@@ -84,6 +84,7 @@ export function JoinHub({
     <main className="flex flex-1 justify-center px-4 pt-[52px] pb-16 sm:px-8">
       <div className="flex w-full max-w-[726px] flex-col items-center gap-11">
         <form
+          data-tour="join-link"
           onSubmit={joinWithLink}
           className="flex w-full max-w-[352px] flex-col items-center gap-3"
         >
@@ -133,7 +134,10 @@ export function JoinHub({
           </button>
         </form>
 
-        <div className="flex w-full max-w-[326px] flex-col gap-3">
+        <div
+          data-tour="week-picker"
+          className="flex w-full max-w-[326px] flex-col gap-3"
+        >
           <p className="flex h-10 items-center justify-center rounded-full bg-surface-subtle text-base font-medium text-text-primary">
             {monthNames[selectedDate.getMonth()]} {selectedDate.getFullYear()}
           </p>
@@ -184,7 +188,7 @@ export function JoinHub({
           </div>
         </div>
 
-        <section className="flex w-full flex-col gap-3">
+        <section data-tour="day-sessions" className="flex w-full flex-col gap-3">
           <h1 className="text-base font-medium text-black">
             On the calendar{" "}
             {selected === today ? "today" : shortDate(selectedDate)}

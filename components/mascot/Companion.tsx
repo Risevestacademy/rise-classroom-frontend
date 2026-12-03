@@ -42,9 +42,7 @@ import styles from "./mascot.module.css";
 import { buildNudges, nudgeKind, type Nudge } from "./nudges";
 
 const QUIET_KEY = "companion-quiet";
-const POPPED_KEY = "companion-popped";
 const SEEN_KEY = "companion-seen";
-const SKIPS_KEY = "companion-pop-skips";
 const VISITS_KEY = "companion-visits";
 const PLANTED_KEY = "companion-planted";
 const TUCKED_KEY = "companion-tucked";
@@ -52,9 +50,6 @@ const TUCKED_KEY = "companion-tucked";
 const DISMISSED_KEY = "companion-dismissed";
 /** Class heads-ups already given, so each is said once. */
 const LIVE_HEARD_KEY = "companion-live-heard";
-/** Daily pop-ups stop by themselves once this many in a row go unanswered. */
-const MAX_SKIPS = 3;
-const POP_MS = 12_000;
 const CHEER_MS = 6_000;
 const LIVE_POP_MS = 20_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -151,6 +146,11 @@ export function useCompanion() {
   const context = useContext(CompanionContext);
   if (!context) throw new Error("useCompanion must be used within CompanionProvider");
   return context;
+}
+
+/* The companion, or null outside the student area, for things that simply stay off without it. */
+export function useOptionalCompanion() {
+  return useContext(CompanionContext);
 }
 
 /** `cheer` for code that also runs outside the student area, where it does nothing. */
@@ -651,7 +651,6 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
   const [storedPlanted, setPlanted] = useStored(PLANTED_KEY);
   const planted = storedPlanted === "1";
   const plantedKnown = useStorageReady();
-  const [, setPopped] = useStored(POPPED_KEY);
 
   const [storedQuiet, setStoredQuiet] = useStored(QUIET_KEY);
   const quiet = storedQuiet === "1";
@@ -759,191 +758,9 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
       <LeafyIntro
         open={ready && !planted}
         growth={growth}
-        onDone={() => {
-          // Meeting Leafy is enough for one day; the first pop-up waits for tomorrow.
-          setPlanted("1");
-          setPopped(dayKey());
-        }}
+        onDone={() => setPlanted("1")}
       />
     </CompanionContext.Provider>
-  );
-}
-
-/**
- * The dashboard greeting with the companion beside it. Its line replaces the
- * subtitle once the student's work has loaded. On the first visit of the day
- * the companion pops up from the bottom first, then settles here.
- */
-export function CompanionGreeting({
-  heading,
-  subtitle,
-}: {
-  heading: ReactNode;
-  subtitle: string;
-}) {
-  const { nudges, ready, growth, trackComplete, quiet, planted, plantedKnown, dismissNudge } =
-    useCompanion();
-  const [popped, setPopped] = useStored(POPPED_KEY);
-  const [skips, setSkips] = useStored(SKIPS_KEY);
-  const [heard, setHeard] = useStored(LIVE_HEARD_KEY);
-  const acted = useRef(false);
-  const [top] = nudges;
-  const kind = nudgeKind(top);
-
-  const today = dayKey();
-  const skipped = Number(skips) || 0;
-  const popping =
-    ready && planted && !quiet && skipped < MAX_SKIPS && popped !== today;
-  // Ignored or waved away counts towards backing off; taking the action clears it.
-  const pop = useTimedPop(popping, POP_MS, (timedOut) => {
-    setPopped(today);
-    // A class the daily pop-up already mentioned doesn't get a second heads-up.
-    if (kind.startsWith("live-")) setHeard([...(heard?.split("\n") ?? []).slice(-20), top.id].join("\n"));
-    if (acted.current) {
-      dismissNudge(top.id);
-      track(`leafy_pop_acted:${kind}`);
-      setSkips("0");
-      return;
-    }
-    track(`leafy_pop_${timedOut ? "ignored" : "dismissed"}:${kind}`);
-    if (skipped + 1 >= MAX_SKIPS) track("leafy_pop_paused");
-    setSkips(String(skipped + 1));
-  });
-  useEffect(() => {
-    if (popping) track(`leafy_pop_shown:${kind}`);
-  }, [popping, kind]);
-
-  const settled = ready && planted && !popping;
-  const closable = kind !== "all-clear";
-  const rest = top.action ? { mood: openEyed(top.mood), scene: undefined } : atRest(top.mood);
-
-  // Until `planted` is known, Leafy's place is held so the greeting doesn't jump.
-  if (plantedKnown && !planted) {
-    return (
-      <div>
-        {heading}
-        <p className="mt-1 text-sm text-neutral-500">{subtitle}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-end gap-3">
-      <div className={cn("shrink-0", (popping || !planted) && "invisible")}>
-        <InteractiveMascot
-          key={settled ? "settled" : "waiting"}
-          growth={growth}
-          complete={trackComplete}
-          mood={settled ? rest.mood : "happy"}
-          scene={settled ? rest.scene : undefined}
-          palette={TEAL_PALETTE}
-          size={104}
-          className={cn("-mb-3", settled && styles.settle)}
-          label="Leafy, your learning companion. Tap to say hi."
-        />
-      </div>
-      <div className="min-w-0 pb-1">
-        {heading}
-        {settled ? (
-          // A thought bubble: two small bubbles trail back towards Leafy.
-          <div
-            key={top.id}
-            className={cn(
-              "relative mt-2 ml-3 inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-[22px] border border-neutral-200 bg-white py-2.5 pl-4 shadow-sm",
-              closable ? "pr-9" : "pr-4",
-              styles.settle,
-            )}
-          >
-            <span
-              aria-hidden
-              className="absolute -bottom-1 -left-3 size-3 rounded-full border border-neutral-200 bg-white shadow-sm"
-            />
-            <span
-              aria-hidden
-              className="absolute -bottom-3 -left-6 size-1.5 rounded-full border border-neutral-200 bg-white"
-            />
-            <p className="text-sm text-neutral-700">{top.message}</p>
-            <SayingAction
-              saying={top}
-              onClick={() => {
-                track(`leafy_greeting_acted:${kind}`);
-                dismissNudge(top.id);
-              }}
-            />
-            {closable && (
-              <button
-                type="button"
-                aria-label="Dismiss"
-                onClick={() => {
-                  track(`leafy_greeting_dismissed:${kind}`);
-                  dismissNudge(top.id);
-                }}
-                className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:outline-none"
-              >
-                <X className="size-3" />
-              </button>
-            )}
-          </div>
-        ) : (
-          <p className="mt-1 text-sm text-neutral-500">{subtitle}</p>
-        )}
-      </div>
-      {popping && (
-        <Pop
-          saying={top}
-          growth={growth}
-          leaving={pop.leaving}
-          onDismiss={() => pop.dismiss()}
-          onAct={() => {
-            acted.current = true;
-            pop.dismiss();
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-/**
- * Wraps the card the companion's top nudge is about. While that nudge leads,
- * the companion peeks over the card's top edge and looks down at it.
- */
-export function CompanionPeek({
-  target,
-  label,
-  className,
-  children,
-}: {
-  target: NonNullable<Nudge["target"]>;
-  label: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  const { nudges, ready, growth, quiet, planted } = useCompanion();
-  const pointing = ready && planted && !quiet && nudges[0].target === target;
-
-  return (
-    <div className={cn("relative flex flex-col", className)}>
-      {pointing && (
-        <div className="pointer-events-none absolute right-6 bottom-full flex items-end gap-2">
-          <p className="mb-2 rounded-xl rounded-br-sm border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 shadow-sm">
-            {label}
-          </p>
-          {/* The pot stays tucked behind the card. */}
-          <div className={cn("-mb-8", styles.peekIn)} aria-hidden>
-            <Mascot
-              growth={growth}
-              mood="worried"
-              look={{ x: -0.6, y: 1 }}
-              palette={TEAL_PALETTE}
-              size={72}
-              label=""
-            />
-          </div>
-        </div>
-      )}
-      <div className="relative flex flex-1 flex-col">{children}</div>
-    </div>
   );
 }
 
@@ -971,13 +788,11 @@ export function CompanionResident() {
     loadNudges,
   } = useCompanion();
   const [seen, setSeen] = useStored(SEEN_KEY);
-  const [skips, setSkips] = useStored(SKIPS_KEY);
   const [storedTucked, setTucked] = useStored(TUCKED_KEY);
   const [open, setOpen] = useState(false);
   const [tuckToast, setTuckToast] = useState(false);
   const hideToast = useCallback(() => setTuckToast(false), []);
   const tucked = storedTucked === "1";
-  const popsPaused = !quiet && (Number(skips) || 0) >= MAX_SKIPS;
   const today = nudges.slice(0, 3);
   const rest = atRest(today[0].mood);
   const urgent = nudges.filter((nudge) => nudge.urgent).map((nudge) => nudge.id);
@@ -1013,6 +828,7 @@ export function CompanionResident() {
         }}
       >
         <div
+          data-tour="leafy"
           className={cn(
             "fixed z-40 transition-[top,right,translate,rotate,opacity,scale] duration-700 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none",
             tucked ? "top-[calc(50dvh-1.75rem)]" : "top-[calc(100dvh-5rem)]",
@@ -1056,8 +872,8 @@ export function CompanionResident() {
             sideOffset={12}
             className="z-50"
           >
-            <Popover.Popup className={popupClass}>
-              <div className="flex items-center gap-3 rounded-2xl border border-neutral-200 p-3">
+            <Popover.Popup className={cn(popupClass, "group")}>
+              <div className="relative flex items-center gap-3 rounded-2xl border border-neutral-200 p-3 pr-8">
                 <InteractiveMascot
                   growth={growth}
                   complete={trackComplete}
@@ -1079,9 +895,10 @@ export function CompanionResident() {
                     </p>
                   )}
                 </div>
+                {/* Shows on hover, or when tabbed to. Touch screens can't hover, so it stays there. */}
                 <Popover.Close
                   aria-label="Close"
-                  className="text-neutral-400 hover:text-neutral-700"
+                  className="absolute top-2 right-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-neutral-400 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:outline-none"
                 >
                   <X className="h-4 w-4" />
                 </Popover.Close>
@@ -1102,24 +919,6 @@ export function CompanionResident() {
                 </ul>
               ) : (
                 <p className="px-3 py-2.5 text-sm text-neutral-400">Checking your week…</p>
-              )}
-
-              {popsPaused && (
-                <div className="mx-3 mt-2 flex items-center gap-3 rounded-xl bg-neutral-50 px-3 py-2.5">
-                  <p className="min-w-0 flex-1 text-xs text-neutral-500">
-                    I stopped popping up on your dashboard since you kept passing.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      track("leafy_pop_resumed");
-                      setSkips("0");
-                    }}
-                    className="shrink-0 text-xs font-medium text-brand-600 hover:underline"
-                  >
-                    Bring back
-                  </button>
-                </div>
               )}
 
               <button
