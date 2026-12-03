@@ -84,7 +84,8 @@ export function FeaturesShowcase({ features }: { features: Feature[] }) {
     () => {
       if (!wide) return;
       const mm = gsap.matchMedia();
-      mm.add({ reduce: MEDIA.reduce }, (context) => {
+      // matchMedia only runs this while one of the conditions matches, so list both.
+      mm.add({ motion: MEDIA.motion, reduce: MEDIA.reduce }, (context) => {
         const reduce = Boolean(context.conditions?.reduce);
         const layers = gsap.utils.toArray<HTMLElement>("[data-screen]", root.current);
         let index = 0;

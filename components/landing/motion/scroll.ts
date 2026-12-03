@@ -136,20 +136,17 @@ export function navScrolledState() {
 export function scrollReveals() {
   all("[data-reveal='lines'], [data-reveal='words']").forEach((el) => {
     const type = el.dataset.reveal as "lines" | "words";
-    SplitText.create(el, {
+    revealOnEnter(el, {
       type,
       mask: type,
       linesClass: "split-line",
       wordsClass: "split-word",
       // Keep circled words whole so the stroke stays with them on any line.
       ignore: "[data-hand-drawn]",
-      autoSplit: true,
-      onSplit: (self) =>
+      build: (self) =>
         drawStrokes(
           gsap
-            .timeline({
-              scrollTrigger: { trigger: el, start: "top 85%", once: true },
-            })
+            .timeline({ paused: true })
             // Each line rises out of its mask and tips level as it lands.
             .from(self[type], {
               yPercent: 115,
@@ -167,11 +164,11 @@ export function scrollReveals() {
 
   all("[data-reveal='chars']").forEach((el) => {
     gsap.set(el, { perspective: 600 });
-    SplitText.create(el, {
+    revealOnEnter(el, {
       type: "words,chars",
-      autoSplit: true,
-      onSplit: (self) =>
+      build: (self) =>
         gsap.from(self.chars, {
+          paused: true,
           rotateX: -90,
           yPercent: 40,
           opacity: 0,
@@ -179,7 +176,6 @@ export function scrollReveals() {
           duration: 1,
           ease: EASE_OUT,
           stagger: 0.025,
-          scrollTrigger: { trigger: el, start: "top 85%", once: true },
         }),
     });
   });
@@ -239,6 +235,39 @@ export function scrollReveals() {
     if (el.firstElementChild) {
       tl.fromTo(el.firstElementChild, { scale: 1.18 }, { scale: 1, duration: 1.8, ease: EASE_OUT, clearProps: "scale" }, 0.1);
     }
+  });
+}
+
+/**
+ * Splits `el` and plays the animation `build` makes once it scrolls into view.
+ * The trigger lives outside the split: SplitText re-splits on resize and font
+ * swaps, and a trigger created (or killed by `once`) inside that callback can
+ * land in the middle of ScrollTrigger's refresh and corrupt every position on
+ * the page. Re-splits after the reveal just jump to the end.
+ */
+function revealOnEnter(
+  el: HTMLElement,
+  { build, ...split }: SplitText.Vars & { build: (self: SplitText) => gsap.core.Animation }
+) {
+  let played = false;
+  let anim: gsap.core.Animation | undefined;
+  SplitText.create(el, {
+    ...split,
+    autoSplit: true,
+    onSplit: (self) => {
+      anim = build(self);
+      if (played) anim.progress(1);
+      return anim;
+    },
+  });
+  ScrollTrigger.create({
+    trigger: el,
+    start: "top 85%",
+    onEnter: () => {
+      if (played) return;
+      played = true;
+      anim?.play();
+    },
   });
 }
 
