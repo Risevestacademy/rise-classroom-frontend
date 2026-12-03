@@ -412,24 +412,23 @@ function SessionPreview({
 
   return (
     <div className="flex flex-col gap-3 p-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300">
+      <div className="flex items-center justify-end gap-2">
+        <ActionsMenu session={session} actions={actions} onCopied={onLinkCopied} />
+        <button
+          type="button"
+          aria-label="Close preview"
+          onClick={onClose}
+          className="flex size-6 items-center justify-center rounded-md text-text-primary transition-colors hover:bg-surface-subtle"
+        >
+          <Cancel01 className="size-5" />
+        </button>
+      </div>
+
       {completed && <SessionRecordingPlayer session={session} />}
 
-      <div className="flex items-start justify-between gap-3 py-2.5">
-        <h2 className="min-w-0 text-xl font-semibold break-words text-text-primary">
-          {session.title}
-        </h2>
-        <div className="flex shrink-0 items-center gap-2">
-          <ActionsMenu session={session} actions={actions} onCopied={onLinkCopied} />
-          <button
-            type="button"
-            aria-label="Close preview"
-            onClick={onClose}
-            className="flex size-6 items-center justify-center rounded-md text-text-primary transition-colors hover:bg-surface-subtle"
-          >
-            <Cancel01 className="size-5" />
-          </button>
-        </div>
-      </div>
+      <h2 className="min-w-0 py-2.5 text-xl font-semibold break-words text-text-primary">
+        {session.title}
+      </h2>
 
       <div className="flex flex-col gap-3 font-work text-sm font-medium text-text-secondary">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

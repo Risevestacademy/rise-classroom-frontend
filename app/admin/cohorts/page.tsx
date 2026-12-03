@@ -30,7 +30,7 @@ const filters = [
   { value: "all", label: "All cohorts" },
   { value: "active", label: "Active" },
   // Spelling kept from the design.
-  { value: "upcoming", label: "Upcomimg" },
+  { value: "upcoming", label: "Upcoming" },
   { value: "completed", label: "Completed" },
   { value: "terminated", label: "Terminated" },
 ] as const;

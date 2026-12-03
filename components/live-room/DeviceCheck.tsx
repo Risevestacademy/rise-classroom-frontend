@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useRouter } from "next/navigation";
 
 import { PreJoinScreen, saveChoices } from "./PreJoinScreen";
@@ -22,6 +23,8 @@ export function DeviceCheck({
   userKey: string;
 }) {
   const router = useRouter();
+  // Shows "Joining…" straight away, while the room page loads.
+  const [joining, startJoining] = React.useTransition();
 
   return (
     <PreJoinScreen
@@ -29,11 +32,11 @@ export function DeviceCheck({
       when={when}
       userName={userName}
       userKey={userKey}
-      joining={false}
+      joining={joining}
       starts={starts}
       onJoin={(choices) => {
         saveChoices(choices);
-        router.push(`/live/${sessionId}?ready=1`);
+        startJoining(() => router.push(`/live/${sessionId}?ready=1`));
       }}
     />
   );
