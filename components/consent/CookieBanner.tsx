@@ -5,7 +5,13 @@ import { useSyncExternalStore } from "react";
 import { getConsent, onConsentChange, setConsent } from "@/lib/analytics/consent";
 
 // "unknown" on the server so the banner never flashes for visitors who already chose.
-const useConsent = () => useSyncExternalStore(onConsentChange, getConsent, () => "unknown" as const);
+// Inside a frame (the showcase tablet) the page around it asks instead.
+const useConsent = () =>
+  useSyncExternalStore(
+    onConsentChange,
+    () => (window.self === window.top ? getConsent() : "unknown"),
+    () => "unknown" as const,
+  );
 
 export function CookieBanner() {
   if (useConsent() !== null) return null;

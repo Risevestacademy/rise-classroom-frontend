@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { RollText } from "@/components/landing/RollText";
 import { CtaLabel } from "@/components/landing/CtaLabel";
@@ -48,12 +46,12 @@ export function HeroSection() {
           >
             <CtaLabel>Request access</CtaLabel>
           </HoverPrefetchLink>
-          <Link
-            href="#product"
+          <HoverPrefetchLink
+            href="/showcase"
             className="landing-btn flex h-[56px] w-[185px] items-center justify-center rounded-full border border-border-strong text-[14px] leading-5 font-medium text-text-primary [--btn-fill:var(--color-brand-50)]"
           >
             <RollText>Explore the platform</RollText>
-          </Link>
+          </HoverPrefetchLink>
         </div>
       </div>
     </section>

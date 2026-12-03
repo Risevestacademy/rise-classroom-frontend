@@ -28,35 +28,24 @@ type Plan = {
   note?: string;
 };
 
-// TODO: Starter's price and features, and Custom's features, are still being decided.
+// TODO: Custom's features are still being decided.
 const PLANS: Plan[] = [
-  {
-    name: "Free",
-    gradient: "plan-free",
-    base: "#f1f2f6",
-    price: "$0",
-    per: "/mo",
-    cta: { label: "Request access", href: "/sign-up" },
-    includes: "Get started with",
-    features: [
-      "Limited student capacity",
-      "Basic learning management",
-      "Curriculum and cohort management",
-      "Assignments and feedback",
-      "Essential progress tracking",
-      "Standard live session access",
-      "Limited Leafy (AI tool) access",
-    ],
-  },
   {
     name: "Starter",
     gradient: "plan-starter",
     base: "#e6e9ff",
-    price: null,
+    price: "$0",
+    per: "/mo",
     cta: { label: "Request access", href: "/sign-up" },
-    includes: "Everything in Free, plus",
-    features: [],
-    note: "We're finalising what Starter includes. Request access and we'll keep you posted.",
+    includes: "Try Rise Classroom with",
+    features: [
+      "Up to 10 students",
+      "1 cohort and 1 track",
+      "1 instructor",
+      "Curriculum, lessons and assignments",
+      "1 live session a month",
+      "Basic progress view",
+    ],
   },
   {
     name: "Plus",
@@ -69,10 +58,10 @@ const PLANS: Plan[] = [
     local: "₦27,140 per month",
     // TODO: point at the Plus sign-up once it exists.
     cta: { label: "Explore Rise Plus", href: mail("Rise Classroom Plus") },
-    includes: "Everything in Starter, plus",
+    includes: "Everything in Starter, and",
     features: [
       "Higher student capacity",
-      "Increased Leafy usage",
+      "Early access to Leafy AI",
       "More cohorts and learning programs",
       "Expanded live session capabilities",
       "Advanced analytics and reporting",
@@ -86,7 +75,7 @@ const PLANS: Plan[] = [
     price: "Let's talk",
     local: "Built around your organization",
     cta: { label: "Talk to our team", href: mail("Rise Classroom for organizations") },
-    includes: "Everything in Plus, plus",
+    includes: "Everything in Plus, and",
     features: [],
     note: "A learning environment built around your organization's needs, goals and scale.",
   },
@@ -130,7 +119,7 @@ export function PricingSection({ page = false }: { page?: boolean }) {
       </GridRow>
 
       <GridRow>
-        <ul data-reveal-group className="grid sm:grid-cols-2 lg:grid-cols-4">
+        <ul data-reveal-group className="grid sm:grid-cols-2 lg:grid-cols-3">
           {PLANS.map((plan, index) => (
             <li
               key={plan.name}
@@ -149,7 +138,7 @@ export function PricingSection({ page = false }: { page?: boolean }) {
                   src={`/landing/v2/gradients/${plan.gradient}.webp`}
                   alt=""
                   fill
-                  sizes="(min-width: 1024px) 260px, (min-width: 640px) 50vw, 100vw"
+                  sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
                   unoptimized
                   className="object-cover transition-transform duration-[1.4s] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
                 />

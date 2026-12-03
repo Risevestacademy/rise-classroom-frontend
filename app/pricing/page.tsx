@@ -11,7 +11,7 @@ import { PricingSection } from "@/components/landing/PricingSection";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "Rise Classroom plans: Free, Starter, Plus and Custom.",
+  description: "Rise Classroom plans: Starter, Plus and Custom.",
   alternates: { canonical: "/pricing" },
 };
 

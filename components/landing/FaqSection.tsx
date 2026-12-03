@@ -15,7 +15,7 @@ const FAQS = [
   {
     question: "Is Rise Classroom free to use?",
     answer:
-      "Rise Classroom is designed to offer a free starting option. Details about available features, usage limits, and future paid plans will be provided as the platform's pricing develops.",
+      "Yes, the Starter plan is free, so you can try Rise Classroom with a small group. When you're ready to grow, move to Plus or talk to us about a custom plan.",
   },
   {
     question: "Can I use Rise Classroom for my academy or organization?",
@@ -30,7 +30,7 @@ const FAQS = [
   {
     question: "How do I get started with Rise Classroom?",
     answer:
-      "Select Start for free on the website and follow the signup process. You'll be able to explore the options available for your learning setup.",
+      "Select Request access on the website and follow the signup process. You'll be able to explore the options available for your learning setup.",
   },
 ];
 
