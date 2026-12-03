@@ -28,24 +28,25 @@ import {
 } from "@/lib/student-profile";
 import { BrandBadge, Card, CardHeader, MessageButton } from "./shared";
 
+type MentorshipSessionsData = ReturnType<typeof useMentorshipSessions>;
+
 // Each session total sits on its own tint, as on the design's canvas.
-// PENDING-BACKEND: attendance isn't recorded, so Attended and Missed are "--".
-const sessionStats = (held: number | string) => [
+const sessionStats = (sessions: MentorshipSessionsData) => [
   {
     title: "Total sessions",
-    value: held,
+    value: sessions.loading ? "--" : sessions.held,
     icon: Calendar03,
     className: "bg-surface-info-badge text-icon-info",
   },
   {
     title: "Attended",
-    value: "--",
+    value: sessions.attended ?? "--",
     icon: CheckmarkCircle03,
     className: "bg-surface-success-badge text-icon-success",
   },
   {
     title: "Missed",
-    value: "--",
+    value: sessions.missed ?? "--",
     icon: CancelCircle,
     className: "bg-surface-error-badge text-icon-error",
   },
@@ -66,7 +67,7 @@ export function MentorshipTab({
   track?: string;
   cohort?: string;
 }) {
-  const sessions = useMentorshipSessions(mentor);
+  const sessions = useMentorshipSessions(mentor, student.id);
   const jobTitle = useMentorJobTitle(mentor);
   if (!mentor) {
     return (
@@ -137,65 +138,76 @@ export function MentorshipTab({
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,836fr)_minmax(0,284fr)]">
-        <Card>
-          <CardHeader title="Mentorship sessions" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {sessionStats(sessions.loading ? "--" : sessions.held).map(({ title, value, icon: Icon, className }) => (
-              <div
-                key={title}
-                className={`flex min-h-[120px] items-start gap-3 rounded-xl p-5 shadow-[0_1px_3px_rgb(0_0_0/0.15)] ${className}`}
-              >
-                <Icon className="size-8 shrink-0" />
-                <div className="flex flex-col gap-1">
-                  <p className="text-sm font-medium text-text-primary">
-                    {title}
-                  </p>
-                  <p className="text-2xl leading-8 font-semibold text-black">
-                    {value}
-                  </p>
-                </div>
+      <MentorshipSessions sessions={sessions} />
+    </div>
+  );
+}
+
+/** Session totals and the next sessions, from `useMentorshipSessions`. */
+export function MentorshipSessions({
+  sessions,
+}: {
+  sessions: MentorshipSessionsData;
+}) {
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,836fr)_minmax(0,284fr)]">
+      <Card>
+        <CardHeader title="Mentorship sessions" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {sessionStats(sessions).map(({ title, value, icon: Icon, className }) => (
+            <div
+              key={title}
+              className={`flex min-h-[120px] items-start gap-3 rounded-xl p-5 shadow-[0_1px_3px_rgb(0_0_0/0.15)] ${className}`}
+            >
+              <Icon className="size-8 shrink-0" />
+              <div className="flex flex-col gap-1">
+                <p className="text-sm font-medium text-text-primary">
+                  {title}
+                </p>
+                <p className="text-2xl leading-8 font-semibold text-black">
+                  {value}
+                </p>
               </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="gap-3">
+        <CardHeader size="h4" title="Upcoming session" />
+        <div aria-hidden className="h-2" />
+        {sessions.loading ? (
+          <div className="flex flex-col gap-3">
+            {Array.from({ length: 2 }, (_, index) => (
+              <Skeleton key={index} className="h-10 rounded-lg" />
             ))}
           </div>
-        </Card>
-
-        <Card className="gap-3">
-          <CardHeader size="h4" title="Upcoming session" />
-          <div aria-hidden className="h-2" />
-          {sessions.loading ? (
-            <div className="flex flex-col gap-3">
-              {Array.from({ length: 2 }, (_, index) => (
-                <Skeleton key={index} className="h-10 rounded-lg" />
-              ))}
-            </div>
-          ) : sessions.upcoming.length === 0 ? (
-            <p className="font-work text-sm text-text-muted">
-              {sessions.failed
-                ? "Couldn't load their sessions."
-                : "No upcoming sessions."}
-            </p>
-          ) : (
-          <ul className="flex flex-col gap-3">
-            {sessions.upcoming.map((session) => (
-              <li key={session.id} className="flex items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-brand text-icon-info">
-                  <Calendar03 className="size-5" />
-                </span>
-                <div className="flex min-w-0 flex-col gap-1 font-work">
-                  <p className="text-sm font-medium text-text-primary">
-                    {session.date}
-                  </p>
-                  <p className="text-[13px]/[18px] text-text-secondary">
-                    {session.time}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          )}
-        </Card>
-      </div>
+        ) : sessions.upcoming.length === 0 ? (
+          <p className="font-work text-sm text-text-muted">
+            {sessions.failed
+              ? "Couldn't load their sessions."
+              : "No upcoming sessions."}
+          </p>
+        ) : (
+        <ul className="flex flex-col gap-3">
+          {sessions.upcoming.map((session) => (
+            <li key={session.id} className="flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-brand text-icon-info">
+                <Calendar03 className="size-5" />
+              </span>
+              <div className="flex min-w-0 flex-col gap-1 font-work">
+                <p className="text-sm font-medium text-text-primary">
+                  {session.date}
+                </p>
+                <p className="text-[13px]/[18px] text-text-secondary">
+                  {session.time}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        )}
+      </Card>
     </div>
   );
 }
