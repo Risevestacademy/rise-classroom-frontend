@@ -21,7 +21,7 @@ export function LandingNav({ intro = true }: { intro?: boolean }) {
       data-intro={intro ? "nav" : undefined}
       className="fixed inset-x-0 top-0 z-50 h-[64px] bg-white/90 font-tomato shadow-[0_4px_53.5px_rgb(0_0_0/0.09)] backdrop-blur-md lg:h-[80px]"
     >
-      <nav className="mx-auto flex h-full w-full max-w-[1040px] items-center justify-between px-4 lg:px-0">
+      <nav className="mx-auto flex h-full w-full max-w-[1040px] items-center justify-between px-3 min-[360px]:px-4 lg:px-0">
         <Link href="/" aria-label="Rise Classroom home" className="shrink-0">
           <Image
             src="/landing/v2/logo-nav.svg"
@@ -30,7 +30,7 @@ export function LandingNav({ intro = true }: { intro?: boolean }) {
             height={34}
             preload
             unoptimized
-            className="h-7 w-auto lg:h-[34px] lg:translate-y-[3px]"
+            className="h-[22px] w-auto min-[360px]:h-7 lg:h-[34px] lg:translate-y-[3px]"
           />
         </Link>
 
@@ -56,17 +56,17 @@ export function LandingNav({ intro = true }: { intro?: boolean }) {
           </ul>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 min-[360px]:gap-2">
           <HoverPrefetchLink
             href="/sign-in"
-            className="landing-btn hidden h-10 items-center rounded-2xl bg-white px-4 text-[14px] leading-5 font-medium text-text-brand [--btn-fill:var(--color-brand-50)] sm:flex"
+            className="landing-btn flex h-10 items-center rounded-2xl bg-white px-3 text-[14px] leading-5 font-medium text-text-brand [--btn-fill:var(--color-brand-50)] sm:px-4"
           >
             <RollText>Sign in</RollText>
           </HoverPrefetchLink>
           <HoverPrefetchLink
             href="/sign-up"
             data-magnetic
-            className="landing-btn flex h-10 items-center rounded-full bg-brand-950 px-4 text-[14px] leading-5 font-medium text-white ring-3 ring-brand-400 [--btn-fill:var(--color-brand-800)]"
+            className="landing-btn flex h-10 items-center rounded-full bg-brand-950 px-3 text-[14px] leading-5 font-medium text-white ring-3 ring-brand-400 [--btn-fill:var(--color-brand-800)] sm:px-4"
           >
             <RollText>Request access</RollText>
           </HoverPrefetchLink>
