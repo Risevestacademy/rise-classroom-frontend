@@ -33,8 +33,17 @@ const preview = 5;
 const settleMs = 1500;
 
 /** Every search result in one area, grouped by kind, for the `?q=` in the URL. */
-export function SearchScreen({ scope = "admin" }: { scope?: SearchScope }) {
-  const { groups, intro, peopleNote, searchable, startTitle } = searchScopes[scope];
+export function SearchScreen({
+  scope = "admin",
+  embedded = false,
+}: {
+  scope?: SearchScope;
+  /* Inside a layout that already has the page's main element and padding, as the student area does. */
+  embedded?: boolean;
+}) {
+  const { groups, intro, peopleNote, placeholder, searchable, startTitle } =
+    searchScopes[scope];
+  const Root = embedded ? "div" : "main";
   const tabs = [allTab, ...groups];
   const query = useSearchParams().get("q") ?? "";
   const [tab, setTab] = useTabParam(tabs);
@@ -69,7 +78,7 @@ export function SearchScreen({ scope = "admin" }: { scope?: SearchScope }) {
   });
 
   return (
-    <main className="min-w-0 flex-1 px-4 pt-6 pb-8 sm:px-6 lg:px-8">
+    <Root className={embedded ? "min-w-0" : "min-w-0 flex-1 px-4 pt-6 pb-8 sm:px-6 lg:px-8"}>
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold text-text-primary">Search</h1>
         <p className="font-work text-sm text-text-secondary" aria-live="polite">
@@ -85,7 +94,7 @@ export function SearchScreen({ scope = "admin" }: { scope?: SearchScope }) {
       <SearchField
         value={query}
         onValueChange={setQuery}
-        placeholder="Search people, cohorts, curriculum…"
+        placeholder={placeholder}
         className="mt-4 bg-surface-default md:hidden"
         inputClassName="text-sm"
         autoFocus={!query}
@@ -137,12 +146,12 @@ export function SearchScreen({ scope = "admin" }: { scope?: SearchScope }) {
           )}
 
           <p className="mt-6 font-work text-xs text-text-muted">
-            {peopleNote} Live sessions are searched{" "}
+            {peopleNote && `${peopleNote} `}Live sessions are searched{" "}
             {sessionWindowDays} days either side of today.
           </p>
         </>
       )}
-    </main>
+    </Root>
   );
 }
 
