@@ -5,6 +5,8 @@ import * as React from "react";
 import { DEMO_ROLES, type DemoRole, ROLE_MESSAGE, SCREEN } from "@/components/landing/showcase/demo/protocol";
 import { cn } from "@/lib/utils";
 
+const DEMO_PATH = "/showcase/demo";
+
 /**
  * A tablet running the real app, signed in as whichever role the visitor
  * picks. The app lives in a frame laid out at tablet size and scaled to fit,
@@ -47,9 +49,17 @@ export function ShowcaseTablet() {
             {scale > 0 && (
               <iframe
                 ref={frame}
-                src="/showcase/demo?role=admin"
+                src={`${DEMO_PATH}?role=admin`}
                 title="Rise Classroom, signed in as the selected role"
-                onLoad={() => setLoaded(true)}
+                onLoad={(event) => {
+                  // Never let the frame wander into the real app (it would ask to sign in).
+                  const view = event.currentTarget.contentWindow;
+                  if (view && view.location.pathname !== DEMO_PATH) {
+                    view.location.replace(`${DEMO_PATH}?role=${role}`);
+                    return;
+                  }
+                  setLoaded(true);
+                }}
                 className="absolute top-0 left-0 origin-top-left border-0"
                 style={{ width: SCREEN.width, height: SCREEN.height, transform: `scale(${scale})` }}
               />

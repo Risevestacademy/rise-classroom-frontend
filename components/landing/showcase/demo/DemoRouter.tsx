@@ -35,7 +35,6 @@ function splitHref(href: string, from: string) {
 
 export function DemoRouter({ path, isDemoPath, onNavigate, onBlocked, children }: DemoRouterProps) {
   const searchParams = useSearchParams();
-  const root = React.useRef<HTMLDivElement>(null);
 
   const go = React.useCallback(
     (href: string) => {
@@ -68,9 +67,8 @@ export function DemoRouter({ path, isDemoPath, onNavigate, onBlocked, children }
 
   // Links navigate through Next's own router, not the context, so their clicks
   // are caught first. Marking the event handled makes next/link stand down.
+  // Watched on the whole document: menus and dialogs render in portals.
   React.useEffect(() => {
-    const element = root.current;
-    if (!element) return;
     const onClick = (event: MouseEvent) => {
       const anchor = (event.target as Element | null)?.closest?.("a[href]");
       if (!(anchor instanceof HTMLAnchorElement) || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
@@ -79,8 +77,8 @@ export function DemoRouter({ path, isDemoPath, onNavigate, onBlocked, children }
       event.preventDefault();
       go(href);
     };
-    element.addEventListener("click", onClick, true);
-    return () => element.removeEventListener("click", onClick, true);
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
   }, [go]);
 
   return (
@@ -89,9 +87,7 @@ export function DemoRouter({ path, isDemoPath, onNavigate, onBlocked, children }
         <PathParamsContext.Provider value={{}}>
           <SearchParamsContext.Provider value={searchParams as unknown as URLSearchParams}>
             <NavigationPromisesContext.Provider value={null}>
-              <div ref={root} className="contents">
-                {children}
-              </div>
+              {children}
             </NavigationPromisesContext.Provider>
           </SearchParamsContext.Provider>
         </PathParamsContext.Provider>
