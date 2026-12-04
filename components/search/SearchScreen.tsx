@@ -44,6 +44,8 @@ export function SearchScreen({
   const { groups, intro, peopleNote, placeholder, searchable, startTitle } =
     searchScopes[scope];
   const Root = embedded ? "div" : "main";
+  /* The note under the results is about live sessions, so an area that doesn't search them has none. */
+  const searchesSessions = groups.some(({ value }) => value === "sessions");
   const tabs = [allTab, ...groups];
   const query = useSearchParams().get("q") ?? "";
   const [tab, setTab] = useTabParam(tabs);
@@ -145,10 +147,12 @@ export function SearchScreen({
             </div>
           )}
 
-          <p className="mt-6 font-work text-xs text-text-muted">
-            {peopleNote && `${peopleNote} `}Live sessions are searched{" "}
-            {sessionWindowDays} days either side of today.
-          </p>
+          {searchesSessions && (
+            <p className="mt-6 font-work text-xs text-text-muted">
+              {peopleNote && `${peopleNote} `}Live sessions are searched{" "}
+              {sessionWindowDays} days either side of today.
+            </p>
+          )}
         </>
       )}
     </Root>
