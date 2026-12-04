@@ -3,7 +3,7 @@ import Image from "next/image";
 import { GridRow } from "@/components/landing/GridRow";
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { CheckIcon } from "@/components/landing/LandingIcons";
-import { CUSTOM_FROM_STUDENTS, CUSTOM_PRICE, PLAN_LIMITS, PLAN_TEAM, PLUS_PRICE } from "@/components/landing/plan-limits";
+import { CUSTOM_FROM_STUDENTS, CUSTOM_PRICE, PLAN_LIMITS, PLAN_LOOK, PLAN_TEAM, PLUS_PRICE } from "@/components/landing/plan-limits";
 import { RollText } from "@/components/landing/RollText";
 import { cn } from "@/lib/utils";
 import { CtaLabel } from "@/components/landing/CtaLabel";
@@ -35,8 +35,7 @@ const PLANS: Plan[] = [
   {
     name: "Starter",
     audience: "Trying it out",
-    gradient: "plan-starter",
-    base: "#e6e9ff",
+    ...PLAN_LOOK.starter,
     price: "$0",
     per: "/mo",
     cta: { label: "Request access", href: "/sign-up" },
@@ -54,9 +53,7 @@ const PLANS: Plan[] = [
   {
     name: "Plus",
     audience: "Small academy or bootcamp",
-    gradient: "plan-plus",
-    base: "#10164f",
-    dark: true,
+    ...PLAN_LOOK.plus,
     badge: "Recommended",
     price: PLUS_PRICE.usd,
     per: "/mo",
@@ -78,8 +75,7 @@ const PLANS: Plan[] = [
   {
     name: "Custom",
     audience: `Companies, universities, ${CUSTOM_FROM_STUDENTS}+ students`,
-    gradient: "plan-custom",
-    base: "#e4f2ee",
+    ...PLAN_LOOK.custom,
     price: `From ${CUSTOM_PRICE.usd}`,
     per: "/mo",
     local: `From ${CUSTOM_PRICE.local} per month`,

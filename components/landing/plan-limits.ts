@@ -32,3 +32,13 @@ export const PLUS_PRICE = { usd: "$49", local: "₦45,000" };
 
 /** What Custom starts from, set the same way. */
 export const CUSTOM_PRICE = { usd: "$499", local: "₦500,000" };
+
+/**
+ * Each plan's card look: its pre-rendered gradient (scripts/landing-gradients.mjs),
+ * the base colour shown while it loads, and whether text on it is light.
+ */
+export const PLAN_LOOK = {
+  starter: { gradient: "plan-starter", base: "#e6e9ff", dark: false },
+  plus: { gradient: "plan-plus", base: "#10164f", dark: true },
+  custom: { gradient: "plan-custom", base: "#e4f2ee", dark: false },
+} as const;

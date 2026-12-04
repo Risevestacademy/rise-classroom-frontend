@@ -10,7 +10,7 @@ import { CtaLabel } from "@/components/landing/CtaLabel";
 const NAV_LINKS = [
   { label: "Features", href: "/#features" },
   { label: "How it works", href: "/#how-it-works" },
-  { label: "Pricing", href: "/#pricing" },
+  { label: "Pricing", href: "/pricing" },
 ];
 
 /* intro={false} leaves out the hero intro hook, which keeps the nav hidden

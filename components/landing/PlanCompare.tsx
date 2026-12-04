@@ -1,12 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
 
 import { CtaLabel } from "@/components/landing/CtaLabel";
 import { GridRow } from "@/components/landing/GridRow";
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { CheckIcon } from "@/components/landing/LandingIcons";
-import { CUSTOM_FROM_STUDENTS, CUSTOM_PRICE, MAX_SESSION_HOURS, PLAN_LIMITS, PLAN_TEAM, PLUS_PRICE } from "@/components/landing/plan-limits";
+import { CUSTOM_FROM_STUDENTS, CUSTOM_PRICE, MAX_SESSION_HOURS, PLAN_LIMITS, PLAN_LOOK, PLAN_TEAM, PLUS_PRICE } from "@/components/landing/plan-limits";
 import { cn } from "@/lib/utils";
 
 const CONTACT_EMAIL = "contact@riseclassroom.com";
@@ -108,6 +109,7 @@ function reasons(plan: PlanId, needs: Needs): string[] {
 export function PlanCompare() {
   const [needs, setNeeds] = useState<Needs>(PRESETS[1].needs);
   const best = match(needs);
+  const look = PLAN_LOOK[best];
   // Until a number is changed, the first slider shows how to use it.
   const [adjusted, setAdjusted] = useState(false);
   const set = (patch: Partial<Needs>) => setNeeds((current) => ({ ...current, ...patch }));
@@ -184,27 +186,51 @@ export function PlanCompare() {
 
           {/* The match */}
           <div className="flex flex-col gap-4 border-t border-landing-line bg-[#f8fafa] p-5 sm:p-8 lg:border-t-0 lg:border-l" aria-live="polite">
-            <div className="relative overflow-hidden rounded-[12px] bg-brand-950 p-6 text-white">
-              <span aria-hidden className="landing-grain" />
-              <p className="relative text-[13px] leading-5 text-white/70">Your best fit</p>
+            {/* Wears the matched plan's own card gradient; the gradients cross-fade as the match changes. */}
+            <div
+              className={cn(
+                "relative isolate overflow-hidden rounded-[12px] p-6 transition-colors duration-700",
+                look.dark ? "text-white" : "text-text-primary",
+              )}
+              style={{ backgroundColor: look.base }}
+            >
+              {PLAN_IDS.map((id) => (
+                <Image
+                  key={id}
+                  src={`/landing/v2/gradients/${PLAN_LOOK[id].gradient}.webp`}
+                  alt=""
+                  fill
+                  sizes="440px"
+                  unoptimized
+                  className={cn("-z-1 object-cover transition-opacity duration-700", best === id ? "opacity-100" : "opacity-0")}
+                />
+              ))}
+              <span aria-hidden className="landing-grain -z-1" />
+              <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[12px] ring-1 ring-black/[0.06] ring-inset" />
+              <p className="relative text-[13px] leading-5 opacity-75">Your best fit</p>
               <div key={best} className="relative flex items-baseline justify-between gap-4 motion-safe:animate-[compare-in_500ms_cubic-bezier(0.16,1,0.3,1)]">
                 <h3 className="font-tomato text-[36px] leading-[44px] font-semibold">{PLANS[best].name}</h3>
                 <p className="font-tomato text-[20px] leading-7 font-semibold">
                   {PLANS[best].price}
-                  {PLANS[best].per && <span className="ml-0.5 text-[13px] font-medium text-white/70">{PLANS[best].per}</span>}
+                  {PLANS[best].per && <span className="ml-0.5 text-[13px] font-medium opacity-70">{PLANS[best].per}</span>}
                 </p>
               </div>
               <ul className="relative mt-4 flex flex-col gap-2">
                 {reasons(best, needs).map((reason) => (
-                  <li key={reason} className="flex gap-2.5 text-[13px] leading-5 text-white/85">
-                    <span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-landing-lavender" />
+                  <li key={reason} className="flex gap-2.5 text-[13px] leading-5 opacity-90">
+                    <span aria-hidden className={cn("mt-[7px] size-1.5 shrink-0 rounded-full", look.dark ? "bg-landing-lavender" : "bg-brand-900")} />
                     {reason}
                   </li>
                 ))}
               </ul>
               <HoverPrefetchLink
                 href={PLANS[best].cta.href}
-                className="landing-cta relative mt-6 flex h-11 w-full items-center justify-center rounded-full bg-white font-tomato text-[14px] leading-5 font-medium text-brand-950 [--cta-fill:var(--color-landing-lavender)]"
+                className={cn(
+                  "landing-cta relative mt-6 flex h-11 w-full items-center justify-center rounded-full font-tomato text-[14px] leading-5 font-medium",
+                  look.dark
+                    ? "bg-white text-brand-950 [--cta-fill:var(--color-landing-lavender)]"
+                    : "bg-brand-950 text-white",
+                )}
               >
                 <CtaLabel>{PLANS[best].cta.label}</CtaLabel>
               </HoverPrefetchLink>
@@ -272,7 +298,7 @@ function Slider({
           <StepButton label={`Fewer ${label.toLowerCase()}`} disabled={index === 0} onClick={() => step(-1)}>
             −
           </StepButton>
-          <span className="min-w-[3ch] text-center font-tomato text-[20px] leading-7 font-semibold text-text-primary tabular-nums">
+          <span className="min-w-[3ch] text-center font-landing text-[20px] leading-7 font-semibold text-text-primary tabular-nums">
             {stops[index]}
             {index === last && "+"}
           </span>
@@ -446,7 +472,11 @@ function CompareTable({ best }: { best: PlanId }) {
   return (
     <GridRow innerClassName="pb-16 lg:pb-24">
       <div className="pt-12 lg:px-10 lg:pt-16">
-        <h3 className="text-[24px] leading-8 font-medium text-text-primary">Every detail, side by side</h3>
+        <h2 data-reveal="lines" className="text-[32px] leading-[38px] font-medium text-text-primary">
+          Every detail,
+          <br />
+          side by side
+        </h2>
       </div>
       <div role="table" aria-label="Plan comparison" className="mt-6 lg:px-10">
         {/* Plan names stay in view while the rows scroll past. */}
