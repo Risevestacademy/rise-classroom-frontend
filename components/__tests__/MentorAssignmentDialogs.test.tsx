@@ -211,21 +211,25 @@ describe("AssignStudentsDialog", () => {
 });
 
 describe("ReassignStudentDialog", () => {
-  const mentors = envelope({
-    items: [
-      mentor,
-      makeUser({ id: "mentor-2", name: "Kemi Ade", email: "kemi@example.com", role: "MENTOR" }),
-    ],
-    page: 1,
-    limit: 100,
-    total: 2,
-    totalPages: 1,
-  });
+  const onTrack = [
+    { cohort: { id: "cohort-1", name: "Cohort 2026" }, track: { id: "track-1", name: "Design" } },
+  ];
+  const mentorsPage = (...items: ReturnType<typeof makeUser>[]) =>
+    envelope({ items, page: 1, limit: 100, total: items.length, totalPages: 1 });
+  const studentProfile = envelope(
+    makeUser({
+      id: "student-1",
+      studentProfile: [
+        {
+          cohort: { id: "cohort-1", name: "Cohort 2026" },
+          enrollment: [{ status: "ENROLLED", track: { id: "track-1", name: "Design" } }],
+        },
+      ],
+    }),
+  );
 
-  it("needs a new mentor, leaving out the current one", async () => {
-    mockApi({ "GET /admin/users": mentors });
-    const onReassign = vi.fn(async () => {});
-    const { user } = renderWithClient(
+  function renderDialog(onReassign = vi.fn(async () => {})) {
+    return renderWithClient(
       <ReassignStudentDialog
         student={{ id: "student-1", name: "Ozavize Bello", email: "oza@example.com" }}
         currentMentor={{ id: "mentor-1", name: "David Orobosa" }}
@@ -234,17 +238,50 @@ describe("ReassignStudentDialog", () => {
         onReassign={onReassign}
       />,
     );
+  }
+
+  it("offers only other mentors on the student's cohort and track", async () => {
+    mockApi({
+      "GET /admin/users/student-1": studentProfile,
+      "GET /admin/users": mentorsPage(
+        mentor,
+        makeUser({ id: "mentor-2", name: "Kemi Ade", role: "MENTOR", mentorTrack: onTrack }),
+        makeUser({
+          id: "mentor-3",
+          name: "Femi Lawal",
+          role: "MENTOR",
+          mentorTrack: [
+            { cohort: { id: "cohort-1", name: "Cohort 2026" }, track: { id: "track-2", name: "Backend" } },
+          ],
+        }),
+      ),
+    });
+    const onReassign = vi.fn(async () => {});
+    const { user } = renderDialog(onReassign);
 
     expect(screen.getByLabelText("Current mentor")).toHaveValue("David Orobosa");
     const submit = screen.getByRole("button", { name: "Reassign student" });
     expect(submit).toBeDisabled();
 
+    await screen.findByText("Select a mentor");
     await user.click(screen.getByRole("combobox", { name: /New mentor/ }));
     expect(await screen.findByRole("option", { name: "Kemi Ade" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "David Orobosa" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Femi Lawal" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("option", { name: "Kemi Ade" }));
     await user.click(submit);
     expect(onReassign).toHaveBeenCalledWith("mentor-2");
+  });
+
+  it("says so when no other mentor is on the student's track", async () => {
+    mockApi({
+      "GET /admin/users/student-1": studentProfile,
+      "GET /admin/users": mentorsPage(mentor),
+    });
+    renderDialog();
+
+    expect(await screen.findByText("No other mentors on this student’s track")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reassign student" })).toBeDisabled();
   });
 });

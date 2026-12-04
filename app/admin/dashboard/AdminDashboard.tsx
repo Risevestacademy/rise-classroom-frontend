@@ -211,9 +211,10 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
           {isEmpty ? (
             <AdminSetupChecklist fallback={<DashboardEmptyState />} />
           ) : (
-            <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[657fr_463fr]">
-                <section className={cn(cardClass, "flex flex-col gap-6 p-6")}>
+            <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[657fr_463fr] xl:items-start">
+              {/* Each column stacks on its own so a tall card leaves no gap. */}
+              <div className="contents xl:flex xl:flex-col xl:gap-4">
+                <section className={cn(cardClass, "order-1 xl:order-none flex flex-col gap-6 p-6")}>
                   <CardHeader
                     title="Program Health"
                     subtitle="Overall program health across all tracks"
@@ -296,7 +297,26 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                   </div> */}
                 </section>
 
-                <section className={cn(cardClass, "flex flex-col gap-6 p-6 xl:min-h-[390px]")}>
+                <section className={cn(cardClass, "order-3 xl:order-none flex flex-col gap-3 p-6")}>
+                  <CardHeader
+                    title="Tracks"
+                    subtitle="Who's on each track in this cohort"
+                    action={<Button onClick={() => {router.push("/admin/tracks")}} variant="tertiary" size="sm">
+                      View all
+                      <ArrowRight02 className="size-4" />
+                    </Button>}
+                  />
+                  <TrackOverview
+                    cohortId={cohortId}
+                    enabled={isReady}
+                    tracks={activeTracks.isPending ? null : tracks}
+                    tracksFailed={activeTracks.isError}
+                  />
+                </section>
+              </div>
+
+              <div className="contents xl:flex xl:flex-col xl:gap-4">
+                <section className={cn(cardClass, "order-2 xl:order-none flex flex-col gap-6 p-6 xl:min-h-[390px]")}>
                   <div className="flex items-center gap-3">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-brand text-text-error">
                       <AlertCircle className="size-5" />
@@ -323,27 +343,8 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                     </Button>
                   </div> */}
                 </section>
-              </div>
 
-              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[621fr_499fr]">
-                <section className={cn(cardClass, "flex flex-col gap-3 p-6")}>
-                  <CardHeader
-                    title="Tracks"
-                    subtitle="Who's on each track in this cohort"
-                    action={<Button onClick={() => {router.push("/admin/tracks")}} variant="tertiary" size="sm">
-                      View all
-                      <ArrowRight02 className="size-4" />
-                    </Button>}
-                  />
-                  <TrackOverview
-                    cohortId={cohortId}
-                    enabled={isReady}
-                    tracks={activeTracks.isPending ? null : tracks}
-                    tracksFailed={activeTracks.isError}
-                  />
-                </section>
-
-                <section className={cn(cardClass, "flex flex-col gap-3 p-6")}>
+                <section className={cn(cardClass, "order-4 xl:order-none flex flex-col gap-3 p-6")}>
                   <CardHeader
                     title="Upcoming Activites"
                     subtitle="What's coming up next"

@@ -376,11 +376,35 @@ function ReassignStudentForm({
   onReassign: (mentorId: string) => Promise<unknown>;
 }) {
   const mentors = useQuery(mentorQueries.list());
+  const profile = useQuery(adminQueries.user(student.id));
   const [mentorId, setMentorId] = React.useState("");
 
+  // Only mentors on one of the student's cohort and track pairs can take them.
+  const scopeKeys = new Set(
+    (profile.data?.studentProfile ?? []).flatMap((membership) =>
+      (membership.enrollment ?? []).map(
+        (enrollment) => `${membership.cohort?.id}:${enrollment.track?.id}`,
+      ),
+    ),
+  );
   const options = (mentors.data ?? [])
-    .filter((mentor) => mentor.id !== currentMentor.id)
+    .filter(
+      (mentor) =>
+        mentor.id !== currentMentor.id &&
+        staffAssignments(mentor.user).some((assignment) =>
+          scopeKeys.has(`${assignment.cohort?.id}:${assignment.track?.id}`),
+        ),
+    )
     .map((mentor) => ({ value: mentor.id, label: mentor.name }));
+  const isPending = mentors.isPending || profile.isPending;
+  const isError = mentors.isError || profile.isError;
+  const placeholder = isPending
+    ? "Loading mentors…"
+    : isError
+      ? "Couldn’t load mentors"
+      : options.length === 0
+        ? "No other mentors on this student’s track"
+        : "Select a mentor";
 
   const reassign = useMutation({
     mutationFn: (id: string) => onReassign(id),
@@ -404,7 +428,7 @@ function ReassignStudentForm({
       <Select
         label="New mentor"
         required
-        placeholder={mentors.isPending ? "Loading mentors…" : "Select a mentor"}
+        placeholder={placeholder}
         value={mentorId}
         onChange={setMentorId}
         options={options}
