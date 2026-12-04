@@ -45,7 +45,7 @@ export function ExperienceRating({
   if (!rating) return <>--</>;
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Image src={rating.image} alt="" width={16} height={16} />
+      <Image src={rating.image} alt="" width={16} height={16} className="shrink-0" />
       {rating.label}
     </span>
   );

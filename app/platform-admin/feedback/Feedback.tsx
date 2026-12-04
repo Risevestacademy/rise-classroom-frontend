@@ -355,13 +355,25 @@ function FeedbackRow({
         {feedback.category ?? "--"}
       </td>
       <td className={`${cellClass} text-text-primary`}>
-        <div className="flex max-w-90 items-center gap-2">
+        {/* Every piece is a flex box with the same line height, so the rating's face and word sit level with the comment instead of riding on a text line. */}
+        <div className="flex max-w-90 items-center gap-2 leading-5">
           {isExperience && (
-            <span className="shrink-0 text-text-secondary">
+            <span className="flex shrink-0 items-center font-medium">
               <ExperienceRating feedback={feedback} />
             </span>
           )}
-          <span className="truncate">{feedback.description}</span>
+          {feedback.description ? (
+            isExperience ? (
+              /* The sender's own words, quoted after their rating. A long one is cut inside the quotes. */
+              <span className="flex min-w-0 items-center">
+                “<span className="truncate">{feedback.description}</span>”
+              </span>
+            ) : (
+              <span className="truncate">{feedback.description}</span>
+            )
+          ) : (
+            !isExperience && "--"
+          )}
         </div>
       </td>
       <td className={`${cellClass} text-text-secondary`}>

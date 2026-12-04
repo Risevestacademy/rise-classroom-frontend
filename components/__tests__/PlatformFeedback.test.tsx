@@ -120,8 +120,25 @@ describe("Platform admin feedback", () => {
     expect(within(row).getByText("Feature request")).toBeInTheDocument();
     expect(within(row).getByText("Keyboard shortcuts")).toBeInTheDocument();
 
+    /* The row shows the rating's face and word, then the comment in quotes. */
     const experience = within(table()).getByText("Tobi Lade").closest("tr") as HTMLElement;
     expect(within(experience).getByText("Excellent")).toBeInTheDocument();
+    const comment = within(experience).getByText("Great mentors");
+    expect(comment.parentElement).toHaveTextContent("“Great mentors”");
+  });
+
+  it("names an experience's rating in its row when it has no comment", async () => {
+    const silent = feedback("4", {
+      type: "SHARE_EXPERIENCE",
+      category: "Community",
+      description: "",
+      overallExperience: "GOOD",
+    });
+    mockApi({ "GET /platform/feedback": feedbackRoute([silent]) });
+    renderWithClient(<Feedback />);
+
+    const row = (await within(table()).findByText("Ada 4")).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Good")).toBeInTheDocument();
   });
 
   it("asks the API for one type when a filter tab is picked", async () => {
