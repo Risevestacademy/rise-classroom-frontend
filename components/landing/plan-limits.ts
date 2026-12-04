@@ -28,10 +28,10 @@ export const MAX_SESSION_HOURS = 2;
  * Plus's price, a month. The naira price is set on its own for local budgets (not
  * converted from dollars), so it stays a round figure.
  */
-export const PLUS_PRICE = { usd: "$49", local: "₦45,000" };
+export const PLUS_PRICE = { usd: "$49", local: "₦60,000" };
 
 /** What Custom starts from, set the same way. */
-export const CUSTOM_PRICE = { usd: "$499", local: "₦500,000" };
+export const CUSTOM_PRICE = { usd: "$499", local: "₦620,000" };
 
 /**
  * Each plan's card look: its pre-rendered gradient (scripts/landing-gradients.mjs),
