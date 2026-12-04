@@ -22,7 +22,16 @@ import { cn } from "@/lib/utils";
  */
 const canChangePassword = false;
 
-export function ChangePassword() {
+/* Defaults to the academy admin's page; other areas pass their own way back. */
+export function ChangePassword({
+  title = "Personal profile / Password",
+  backHref = profileRoutes.personal,
+  backLabel = "Back to personal profile",
+}: {
+  title?: string;
+  backHref?: string;
+  backLabel?: string;
+}) {
   const router = useRouter();
   const [current, setCurrent] = React.useState("");
   const [next, setNext] = React.useState("");
@@ -35,11 +44,8 @@ export function ChangePassword() {
 
   return (
     <>
-      <SettingsPageTitle
-        backHref={profileRoutes.personal}
-        backLabel="Back to personal profile"
-      >
-        Personal profile / Password
+      <SettingsPageTitle backHref={backHref} backLabel={backLabel}>
+        {title}
       </SettingsPageTitle>
 
       <form
@@ -84,7 +90,7 @@ export function ChangePassword() {
           <Button
             type="button"
             variant="secondary"
-            onClick={() => router.push(profileRoutes.personal)}
+            onClick={() => router.push(backHref)}
           >
             Cancel
           </Button>
