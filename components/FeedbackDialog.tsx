@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { Field } from "@base-ui/react/field";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import {
   experienceRatings,
   feedbackImageExtensions,
   feedbackImageMaxBytes,
+  feedbackKeys,
   feedbackTopics,
   submitFeedback,
   type FeedbackKind,
@@ -101,6 +102,7 @@ function FeedbackForm({
   const [rating, setRating] = React.useState<number | null>(null);
   const [screenshots, setScreenshots] = React.useState<Screenshot[]>([]);
 
+  const queryClient = useQueryClient();
   const submit = useMutation({
     mutationFn: () =>
       submitFeedback({
@@ -110,7 +112,10 @@ function FeedbackForm({
         rating: rating ?? undefined,
         image: screenshots[0]?.file,
       }),
-    onSuccess: onSubmitted,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: feedbackKeys.all });
+      onSubmitted();
+    },
   });
 
   const canSubmit =
@@ -130,7 +135,7 @@ function FeedbackForm({
       aria-label={isExperience ? "What area is this about" : "Topic"}
       className="flex flex-wrap gap-2"
     >
-      {feedbackTopics[kind].map((option) => {
+      {feedbackTopics[kind].map(({ label: option }) => {
         const active = option === topic;
         return (
           <Button

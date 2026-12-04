@@ -586,6 +586,8 @@ describe("academies page", () => {
     expect(screen.getByText("4 Academies")).toBeInTheDocument();
     expect(within(metric("Total Academies")).getByText("4")).toBeInTheDocument();
     expect(within(metric("Active Academies")).getByText("2")).toBeInTheDocument();
+    /* Pixel Academy's admin hasn't finished setting up; a suspended academy isn't counted. */
+    expect(within(metric("Awaiting Set-up")).getByText("1")).toBeInTheDocument();
     expect(within(metric("Suspended Academies")).getByText("1")).toBeInTheDocument();
   });
 
