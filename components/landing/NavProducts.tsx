@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -23,8 +22,8 @@ const PRODUCTS: Product[] = [
     icon: "web",
     href: "/#product",
   },
-  { title: "Mobile App", body: "Teach, learn, and stay connected on the go.", icon: "mobile", href: "/#app", soon: true },
-  { title: "Leafy AI", body: "Get instant explanations, summaries, and personalized learning support.", icon: "leafy", soon: true },
+  { title: "Mobile App", body: "Teach, learn and stay connected on the go.", icon: "mobile", href: "/#app", soon: true },
+  { title: "Leafy AI", body: "Get instant explanations, summaries and personalized support.", icon: "leafy", soon: true },
 ];
 
 /** How long the pointer may be away before the panel closes, so it can cross the gap. */
@@ -99,20 +98,22 @@ export function NavProducts() {
 
       {/* Starts at the nav's bottom edge (20px below the button); the padding
           keeps the pointer inside while it crosses that gap. */}
+      {/* Starts at the nav's bottom edge (20px below the button); the padding
+          keeps the pointer inside while it crosses that gap. */}
       <div
         id={panelId}
         data-open={open}
         inert={!open}
-        className="group/products absolute top-full left-0 pt-[20px] data-[open=false]:pointer-events-none"
+        className="group/products absolute top-full -left-[11px] pt-[20px] data-[open=false]:pointer-events-none"
       >
         <div
           className={cn(
-            "flex w-[760px] origin-[64px_0] justify-between rounded-[12px] bg-white pt-8 pr-8 pb-9 pl-8 font-landing shadow-[0_0_10px_rgb(0_0_0/0.15)]",
+            "w-[392px] origin-[64px_0] rounded-[8px] bg-[#f8fafa] pt-6 pr-[52px] pb-6 pl-8 font-landing shadow-[0_0_10px_rgb(0_0_0/0.15)]",
             "transition-[opacity,translate,scale] duration-[450ms] ease-[cubic-bezier(0.16,1,0.3,1)]",
             "group-data-[open=false]/products:-translate-y-2 group-data-[open=false]/products:scale-[0.97] group-data-[open=false]/products:opacity-0 group-data-[open=false]/products:duration-200",
           )}
         >
-          <ul className="flex w-[337px] flex-col gap-[44px]">
+          <ul className="flex flex-col gap-6">
             {PRODUCTS.map((product, i) => (
               <li
                 key={product.title}
@@ -123,16 +124,6 @@ export function NavProducts() {
               </li>
             ))}
           </ul>
-          <div className="relative mt-[10px] h-[302px] w-[265px] overflow-hidden rounded-[8px]">
-            <Image
-              src="/landing/v2/nav-products-art.webp"
-              alt=""
-              fill
-              sizes="265px"
-              unoptimized
-              className="object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-data-[open=false]/products:scale-110"
-            />
-          </div>
         </div>
       </div>
     </li>
@@ -142,23 +133,23 @@ export function NavProducts() {
 function ProductRow({ product, open, onPick }: { product: Product; open: boolean; onPick: () => void }) {
   const body = (
     <>
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-[8px] bg-white transition-colors duration-300 group-hover/row:bg-[#f1f4f4]">
-        <ProductIcon icon={product.icon} animated={open} />
-      </span>
-      <span className="flex flex-col gap-2">
-        <span className="flex items-center gap-3">
-          <span className="text-[20px] leading-7 font-semibold text-text-primary">{product.title}</span>
+      <ProductIcon icon={product.icon} animated={open} />
+      <span className="flex max-w-[225px] flex-col gap-0.5">
+        <span className="flex items-center gap-2">
+          <span className="text-[14px] leading-[18px] font-medium text-text-primary transition-colors duration-300 group-hover/row:text-brand-900">
+            {product.title}
+          </span>
           {product.soon && (
             <span className="flex h-6 items-center rounded-full bg-[#e8f1ff] px-1.5 font-tomato text-[12px] leading-4 font-medium text-[#2563a8]">
               Coming soon
             </span>
           )}
         </span>
-        <span className="text-[16px] leading-5 text-text-secondary">{product.body}</span>
+        <span className="text-[12px] leading-4 text-text-secondary">{product.body}</span>
       </span>
     </>
   );
-  const className = "group/row flex gap-4";
+  const className = "group/row flex gap-3";
   return product.href ? (
     <Link href={product.href} onClick={onPick} className={className}>
       {body}
@@ -170,16 +161,21 @@ function ProductRow({ product, open, onPick }: { product: Product; open: boolean
 
 function ProductIcon({ icon, animated }: { icon: Product["icon"]; animated: boolean }) {
   if (icon === "leafy") {
-    return <Mascot closeUp size={24} palette={BRAND_PALETTE} animated={animated} paused={!animated} label="" />;
+    return (
+      <span className="mt-px flex size-5 shrink-0 items-center justify-center">
+        <Mascot closeUp size={22} palette={BRAND_PALETTE} animated={animated} paused={!animated} label="" />
+      </span>
+    );
   }
   return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden className="text-text-primary">
-      {icon === "web" ? (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden className="mt-px shrink-0 text-text-primary">
+      {icon === "web" && (
         <>
           <rect x="2.5" y="3.3" width="15" height="10.9" rx="1.6" stroke="currentColor" strokeWidth="1.4" />
           <path d="M7.5 17h5M10 14.2V17" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
         </>
-      ) : (
+      )}
+      {icon === "mobile" && (
         <>
           <rect x="5" y="2" width="10" height="16" rx="2.2" stroke="currentColor" strokeWidth="1.4" />
           <path d="M8.7 4.6h2.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />

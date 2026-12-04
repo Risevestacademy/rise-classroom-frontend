@@ -3,6 +3,7 @@ import Image from "next/image";
 import { GridRow } from "@/components/landing/GridRow";
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { CheckIcon } from "@/components/landing/LandingIcons";
+import { PLAN_LIMITS, PLUS_PRICE } from "@/components/landing/plan-limits";
 import { RollText } from "@/components/landing/RollText";
 import { cn } from "@/lib/utils";
 import { CtaLabel } from "@/components/landing/CtaLabel";
@@ -39,11 +40,11 @@ const PLANS: Plan[] = [
     cta: { label: "Request access", href: "/sign-up" },
     includes: "Try Rise Classroom with",
     features: [
-      "Up to 10 students",
-      "1 cohort and 1 track",
+      `Up to ${PLAN_LIMITS.starter.students} students`,
+      `${PLAN_LIMITS.starter.cohorts} cohort and ${PLAN_LIMITS.starter.tracks} track`,
       "1 instructor",
       "Curriculum, lessons and assignments",
-      "1 live session a month",
+      `${PLAN_LIMITS.starter.liveHours} hours of live classes a month`,
       "Basic progress view",
     ],
   },
@@ -53,17 +54,17 @@ const PLANS: Plan[] = [
     base: "#10164f",
     dark: true,
     badge: "Recommended",
-    price: "$20",
+    price: PLUS_PRICE.usd,
     per: "/mo",
-    local: "₦27,140 per month",
+    local: `${PLUS_PRICE.local} per month`,
     // TODO: point at the Plus sign-up once it exists.
     cta: { label: "Explore Rise Plus", href: mail("Rise Classroom Plus") },
     includes: "Everything in Starter, and",
     features: [
-      "Higher student capacity",
+      `Up to ${PLAN_LIMITS.plus.students} students`,
+      `${PLAN_LIMITS.plus.cohorts} active cohorts and ${PLAN_LIMITS.plus.tracks} tracks`,
+      `${PLAN_LIMITS.plus.liveHours} hours of live classes a month`,
       "Early access to Leafy AI",
-      "More cohorts and learning programs",
-      "Expanded live session capabilities",
       "Advanced analytics and reporting",
       "Priority support",
     ],
@@ -108,7 +109,7 @@ export function PricingSection({ page = false }: { page?: boolean }) {
           </div>
           {!page && (
           <HoverPrefetchLink
-            href="/pricing"
+            href="/pricing#compare"
             className="landing-btn flex h-11 w-fit items-center gap-2 rounded-full bg-white px-5 text-[14px] leading-5 font-medium text-text-primary ring-1 ring-landing-line ring-inset [--btn-fill:var(--color-brand-50)]"
           >
             <RollText>Compare all plans</RollText>

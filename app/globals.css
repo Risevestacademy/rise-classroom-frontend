@@ -285,6 +285,86 @@ input[type="search"]::-webkit-search-decoration {
   }
 }
 
+/* The plan finder's sliders: a soft track filled up to the handle (--fill),
+   and a white handle ringed in navy. */
+.plan-slider {
+  display: block;
+  width: 100%;
+  height: 20px;
+  appearance: none;
+  background: transparent;
+  cursor: grab;
+}
+.plan-slider:active {
+  cursor: grabbing;
+}
+.plan-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-brand-900) var(--fill), var(--color-neutral-200) var(--fill));
+}
+.plan-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-brand-900) var(--fill), var(--color-neutral-200) var(--fill));
+}
+.plan-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid var(--color-brand-900);
+  box-shadow: 0 1px 4px rgb(16 22 79 / 0.25);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.plan-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid var(--color-brand-900);
+  box-shadow: 0 1px 4px rgb(16 22 79 / 0.25);
+}
+.plan-slider:hover::-webkit-slider-thumb,
+.plan-slider:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.plan-slider:focus-visible {
+  outline: none;
+}
+.plan-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--color-brand-200);
+}
+
+/* The finder's "Drag to adjust" bubble sways side to side, like a drag. */
+@media (prefers-reduced-motion: no-preference) {
+  .plan-coach {
+    animation: plan-coach 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+}
+@keyframes plan-coach {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  30% {
+    transform: translateX(10px);
+  }
+  65% {
+    transform: translateX(-10px);
+  }
+}
+
+/* The plan finder's match swaps in from below when it changes. */
+@keyframes compare-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 /*
  * SplitText masks: leave room for italic overhang, descenders, and the
  * hand-drawn strokes that sit just below the text.
