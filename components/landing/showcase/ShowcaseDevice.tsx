@@ -21,6 +21,9 @@ const DEVICES = {
   phone: { bezel: 11, edge: 3, radius: 64, screenRadius: 52, top: 54, bottom: 82 },
 } as const;
 
+/** How much of the screen's height the device may take. */
+const DEVICE_SHARE = 0.78;
+
 /** Room left round the device for the buttons standing off its edge. */
 const BUTTON_ROOM = 6;
 
@@ -82,7 +85,9 @@ export function ShowcaseDevice() {
   React.useEffect(() => {
     const element = stage.current;
     if (!element) return;
-    const measure = (width: number, height: number) => setFit(fitDevice(width, height));
+    // The device stands about three quarters of the screen tall, at most.
+    const measure = (width: number, height: number) =>
+      setFit(fitDevice(width, Math.min(height, window.innerHeight * DEVICE_SHARE)));
     const box = element.getBoundingClientRect();
     measure(box.width, box.height);
     const observer = new ResizeObserver(([entry]) => measure(entry.contentRect.width, entry.contentRect.height));
@@ -103,8 +108,9 @@ export function ShowcaseDevice() {
     : { width: 0, height: 0 };
 
   return (
-    <section aria-label="Try the platform" className="relative h-[calc(140svh-64px)] lg:h-[calc(140svh-80px)]">
-      <div className="sticky top-[64px] h-[calc(100svh-64px)] px-3 py-2 sm:px-6 sm:py-3 lg:top-[80px] lg:h-[calc(100svh-80px)]">
+    // The nav slides away while this is pinned (data-nav-away), so it takes the whole screen.
+    <section data-nav-away aria-label="Try the platform" className="relative h-[140svh]">
+      <div className="sticky top-0 h-svh px-3 py-[2svh] sm:px-6">
         <div className="mx-auto flex h-full max-w-[1280px] flex-col items-center gap-2 rounded-[16px] bg-[#f8fafa] px-2 pt-2 pb-2 shadow-[0_0_5px_rgb(0_0_0/0.25)] sm:gap-3 sm:px-4 sm:pt-3 sm:pb-3">
           <RoleTabs role={role} onPick={pick} />
 
@@ -187,7 +193,7 @@ export function ShowcaseDevice() {
             <div
               role="status"
               className={cn(
-                "pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-neutral-900/90 px-4 py-2 text-[13px] whitespace-nowrap text-white shadow-lg transition-[opacity,translate] duration-300",
+                "pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-[#111819]/90 px-4 py-2 text-[13px] whitespace-nowrap text-white shadow-lg transition-[opacity,translate] duration-300",
                 hint ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
               )}
             >

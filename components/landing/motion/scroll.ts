@@ -81,8 +81,9 @@ export function navAutoHide({ followScroll = true } = {}) {
     });
   }
 
-  // The product tour pins a device to the full screen, so keep out of its way.
-  const tour = one("[data-tour-track]");
+  // The product tour and the showcase pin a device to the full screen, so
+  // keep out of their way.
+  const tour = one("[data-tour-track], [data-nav-away]");
   if (tour) {
     ScrollTrigger.create({
       trigger: tour,
