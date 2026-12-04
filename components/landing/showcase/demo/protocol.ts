@@ -15,6 +15,3 @@ export function isDemoRole(value: unknown): value is DemoRole {
 
 /** What the showcase page sends the frame when a visitor picks a role. */
 export const ROLE_MESSAGE = "rise-showcase-role";
-
-/** The size the app is laid out at inside the tablet: an 11-inch tablet in landscape. */
-export const SCREEN = { width: 1194, height: 834 };

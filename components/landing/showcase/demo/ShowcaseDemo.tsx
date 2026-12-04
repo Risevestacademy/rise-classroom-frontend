@@ -31,8 +31,47 @@ export default function ShowcaseDemo() {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
+  useContainedScroll();
+
   // A fresh app per role, as if a different person signed in.
   return <RoleApp key={role} role={role} />;
+}
+
+/**
+ * Wheel scrolling inside the device stays inside it: when nothing under the
+ * mouse can scroll any further, the page behind isn't scrolled instead.
+ * Touch is left alone so a phone can still scroll past the device.
+ */
+function useContainedScroll() {
+  React.useEffect(() => {
+    const root = document.documentElement;
+    root.style.overscrollBehavior = "none";
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return;
+      for (let el = event.target as Element | null; el; el = el.parentElement) {
+        if (canScroll(el, event.deltaX, event.deltaY)) return;
+      }
+      event.preventDefault();
+    };
+    document.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      root.style.overscrollBehavior = "";
+      document.removeEventListener("wheel", onWheel);
+    };
+  }, []);
+}
+
+function canScroll(el: Element, dx: number, dy: number) {
+  const root = el === document.scrollingElement;
+  const style = getComputedStyle(el);
+  const scrolls = (overflow: string) => root || /auto|scroll|overlay/.test(overflow);
+  if (dy && scrolls(style.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+    if (dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return true;
+  }
+  if (dx && scrolls(style.overflowX) && el.scrollWidth > el.clientWidth + 1) {
+    if (dx < 0 ? el.scrollLeft > 0 : el.scrollLeft + el.clientWidth < el.scrollWidth - 1) return true;
+  }
+  return false;
 }
 
 function RoleApp({ role }: { role: DemoRole }) {

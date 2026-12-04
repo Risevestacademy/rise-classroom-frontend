@@ -8,7 +8,7 @@ import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { LandingMotion } from "@/components/landing/motion/LandingMotion";
 import { ScrollToTop } from "@/components/landing/ScrollToTop";
-import { ShowcaseTablet } from "@/components/landing/showcase/ShowcaseTablet";
+import { ShowcaseDevice } from "@/components/landing/showcase/ShowcaseDevice";
 
 export const metadata: Metadata = {
   title: "Explore the platform",
@@ -42,10 +42,8 @@ export default function ShowcasePage() {
             </p>
           </div>
         </GridRow>
-        <div className="px-4 pt-12 pb-16 lg:px-0 lg:pt-[100px] lg:pb-24">
-          <div className="mx-auto w-full max-w-[959px]">
-            <ShowcaseTablet />
-          </div>
+        <div className="pt-6 pb-10 lg:pt-12 lg:pb-16">
+          <ShowcaseDevice />
         </div>
       </main>
       <LandingFooter />

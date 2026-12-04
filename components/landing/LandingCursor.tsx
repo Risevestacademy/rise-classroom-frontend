@@ -9,7 +9,8 @@ import { gsap } from "@/components/landing/motion/gsap";
  * The normal pointer stays; a small dot trails it (0.45s expo-out) and grows a
  * little over links and buttons. It inverts what's under it, so it reads dark
  * on light sections and light on the navy footer. It steps aside over fields,
- * hides when the mouse leaves the window and shrinks while the button is held.
+ * hides when the mouse leaves the window or enters a frame, and shrinks while
+ * the button is held.
  */
 export function LandingCursor() {
   const root = useRef<HTMLDivElement>(null);
@@ -40,6 +41,9 @@ export function LandingCursor() {
     const over = (e: MouseEvent) => {
       const target = e.target as Element | null;
       if (!target?.closest) return;
+      // The page stops hearing the mouse once it's inside a frame, so step aside
+      // rather than freeze at its edge; it snaps back on the way out.
+      if (target.closest("iframe")) return leave();
       const field = target.closest("input, textarea, select, [contenteditable='true']");
       const link = target.closest("a, button, [role='button'], label, summary");
       el.classList.toggle("-hidden", Boolean(field) || !shown);
