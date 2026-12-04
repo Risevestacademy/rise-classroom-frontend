@@ -20,6 +20,15 @@ describe("platformGeneralSettingGroups", () => {
       "inactivityWarning",
     ]);
   });
+
+  it("describes the time zone without classes or sessions", () => {
+    const timeZone = platformGeneralSettingGroups
+      .flatMap((group) => group.settings)
+      .find((setting) => setting.key === "timeZone");
+    expect(timeZone?.description).toBe(
+      "Used for dates and times on applications, academies and feedback",
+    );
+  });
 });
 
 describe("platform settings search", () => {

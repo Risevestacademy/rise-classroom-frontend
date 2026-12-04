@@ -1,4 +1,4 @@
-import { generalSettingGroups } from "@/lib/general-settings";
+import { generalSettingGroups, type GeneralSettingKey } from "@/lib/general-settings";
 import type { SettingsSearchEntry } from "@/lib/settings";
 
 /* PENDING-BACKEND: the API has no platform settings endpoints yet, so these
@@ -41,13 +41,21 @@ export const platformSettingsNavItems = [
   },
 ] as const;
 
+/* The platform admin runs the platform, not classes, so its descriptions say what each setting touches here. */
+const platformSettingDescriptions: Partial<Record<GeneralSettingKey, string>> = {
+  timeZone: "Used for dates and times on applications, academies and feedback",
+};
+
 /* The academy's general settings, less start of week, which the design leaves out here. */
 export const platformGeneralSettingGroups = generalSettingGroups.map(
   (group) => ({
     ...group,
-    settings: group.settings.filter(
-      (setting) => setting.key !== "startOfWeek",
-    ),
+    settings: group.settings
+      .filter((setting) => setting.key !== "startOfWeek")
+      .map((setting) => ({
+        ...setting,
+        description: platformSettingDescriptions[setting.key] ?? setting.description,
+      })),
   }),
 );
 
