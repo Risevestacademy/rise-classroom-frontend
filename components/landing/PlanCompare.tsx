@@ -6,7 +6,7 @@ import { CtaLabel } from "@/components/landing/CtaLabel";
 import { GridRow } from "@/components/landing/GridRow";
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { CheckIcon } from "@/components/landing/LandingIcons";
-import { MAX_SESSION_HOURS, PLAN_LIMITS, PLUS_PRICE } from "@/components/landing/plan-limits";
+import { CUSTOM_FROM_STUDENTS, CUSTOM_PRICE, MAX_SESSION_HOURS, PLAN_LIMITS, PLAN_TEAM, PLUS_PRICE } from "@/components/landing/plan-limits";
 import { cn } from "@/lib/utils";
 
 const CONTACT_EMAIL = "contact@riseclassroom.com";
@@ -23,28 +23,29 @@ const PLANS: Record<PlanId, { name: string; price: string; per?: string; cta: { 
     // TODO: point at the Plus sign-up once it exists.
     cta: { label: "Explore Rise Plus", href: mail("Rise Classroom Plus") },
   },
-  custom: { name: "Custom", price: "Let's talk", cta: { label: "Talk to our team", href: mail("Rise Classroom for organizations") } },
+  custom: { name: "Custom", price: `From ${CUSTOM_PRICE.usd}`, per: "/mo", cta: { label: "Talk to our team", href: mail("Rise Classroom for organizations") } },
 };
 const PLAN_IDS = Object.keys(PLANS) as PlanId[];
 
-type Needs = { students: number; cohorts: number; tracks: number; liveHours: number; ai: boolean; reports: boolean };
-type Limit = "students" | "cohorts" | "tracks" | "liveHours";
+type Needs = { students: number; cohorts: number; tracks: number; liveHours: number; recordingDays: number; ai: boolean; reports: boolean };
+type Limit = "students" | "cohorts" | "tracks" | "liveHours" | "recordingDays";
 
 /** Slider stops: fine where the plans' limits sit, coarser as numbers grow. */
 const range = (from: number, to: number, step: number) =>
   Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 const STOPS: Record<Limit, number[]> = {
-  students: [...range(1, 10, 1), ...range(15, 100, 5), ...range(125, 500, 25)],
+  students: [...range(1, 10, 1), ...range(15, 100, 5), ...range(125, 500, 25), ...range(600, 1000, 100)],
   cohorts: range(1, 10, 1),
   tracks: range(1, 25, 1),
-  liveHours: [0, 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 30, 40, 50, 60, 80, 100, 120, 160, 200, 240, 300, 400, 500],
+  liveHours: [0, 1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 30, 40, 50, 60, 80, 100],
+  recordingDays: [1, 3, 7, 14, 30, 60, 90, 180, 365],
 };
 
 const PRESETS: { label: string; hint: string; needs: Needs }[] = [
-  { label: "Trying it out", hint: "A small group, a few live classes", needs: { students: 8, cohorts: 1, tracks: 1, liveHours: 4, ai: false, reports: false } },
-  { label: "Tutor", hint: "One class, weekly live classes", needs: { students: 30, cohorts: 1, tracks: 2, liveHours: 16, ai: false, reports: false } },
-  { label: "Bootcamp", hint: "Cohorts back to back, live most days", needs: { students: 90, cohorts: 3, tracks: 8, liveHours: 160, ai: true, reports: true } },
-  { label: "School", hint: "Hundreds of learners, many programs", needs: { students: 400, cohorts: 8, tracks: 20, liveHours: 400, ai: true, reports: true } },
+  { label: "Trying it out", hint: "A small group, a few live classes", needs: { students: 8, cohorts: 1, tracks: 1, liveHours: 4, recordingDays: 7, ai: false, reports: false } },
+  { label: "Tutor", hint: "One class, weekly live classes", needs: { students: 30, cohorts: 1, tracks: 2, liveHours: 12, recordingDays: 30, ai: false, reports: false } },
+  { label: "Bootcamp", hint: "Cohorts back to back, live every week", needs: { students: 90, cohorts: 3, tracks: 8, liveHours: 20, recordingDays: 90, ai: true, reports: true } },
+  { label: "School", hint: "Hundreds of learners, many programs", needs: { students: 600, cohorts: 8, tracks: 20, liveHours: 60, recordingDays: 365, ai: true, reports: true } },
 ];
 
 const LIMIT_COPY: Record<Limit, { label: string; unit: (n: number) => string }> = {
@@ -52,6 +53,7 @@ const LIMIT_COPY: Record<Limit, { label: string; unit: (n: number) => string }> 
   cohorts: { label: "Active cohorts", unit: (n) => `${n} active ${n === 1 ? "cohort" : "cohorts"}` },
   tracks: { label: "Tracks", unit: (n) => `${n} ${n === 1 ? "track" : "tracks"}` },
   liveHours: { label: "Hours of live classes a month", unit: (n) => `${n} ${n === 1 ? "hour" : "hours"} of live classes a month` },
+  recordingDays: { label: "Days to keep class recordings", unit: (n) => `${n} ${n === 1 ? "day" : "days"} of recordings` },
 };
 const LIMITS = Object.keys(LIMIT_COPY) as Limit[];
 
@@ -72,7 +74,7 @@ function reasons(plan: PlanId, needs: Needs): string[] {
     const over = LIMITS.filter((key) => needs[key] > PLAN_LIMITS.plus[key]).map(
       (key) => `${LIMIT_COPY[key].unit(needs[key])} is more than Plus's ${PLAN_LIMITS.plus[key]}.`,
     );
-    return [...over, "Custom is sized to you: your limits, your setup, a team that helps you move in."];
+    return [...over, "Custom is sized to you, with branding, single sign-on, data export and a dedicated support team."];
   }
   const limits = PLAN_LIMITS[plan];
   const name = PLANS[plan].name;
@@ -83,13 +85,14 @@ function reasons(plan: PlanId, needs: Needs): string[] {
     needs.liveHours === 0
       ? `No live classes needed yet; you'd still have ${limits.liveHours} hours of them a month.`
       : `${needs.liveHours} hours of live classes a month (about ${Math.max(1, sessions(needs.liveHours))} two-hour ${sessions(needs.liveHours) > 1 ? "classes" : "class"}); ${name} gives you ${limits.liveHours}.`,
+    `Recordings stay for ${limits.recordingDays} days${needs.recordingDays < limits.recordingDays ? `, longer than the ${needs.recordingDays} you need` : ""}.`,
   ];
   if (plan === "plus") {
     if (needs.ai) out.push("Early access to Leafy AI is included.");
     if (needs.reports) out.push("Advanced analytics and reporting are included.");
     const tight = LIMITS.filter((key) => needs[key] > PLAN_LIMITS.starter[key]);
     if (tight.length > 0) {
-      out.push(`Starter stops at ${tight.map((key) => LIMIT_COPY[key].unit(PLAN_LIMITS.starter[key])).join(", ")}.`);
+      out.push(`Starter stops at ${tight.slice(0, 3).map((key) => LIMIT_COPY[key].unit(PLAN_LIMITS.starter[key])).join(", ")}${tight.length > 3 ? " and more" : ""}.`);
     }
   } else {
     out.push("It's free, so you can try everything before you grow.");
@@ -168,7 +171,9 @@ export function PlanCompare() {
                       ? needs.liveHours === 0
                         ? "None for now"
                         : `About ${Math.max(1, sessions(needs.liveHours))} two-hour ${sessions(needs.liveHours) > 1 ? "classes" : "class"}`
-                      : undefined
+                      : key === "recordingDays"
+                        ? "How long learners can rewatch a class"
+                        : undefined
                   }
                 />
               ))}
@@ -385,13 +390,15 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   {
     title: "People and programs",
     rows: [
-      { label: "Students", values: [`Up to ${PLAN_LIMITS.starter.students}`, `Up to ${PLAN_LIMITS.plus.students}`, SIZED] },
+      { label: "Students", values: [`Up to ${PLAN_LIMITS.starter.students}`, `Up to ${PLAN_LIMITS.plus.students}`, `${CUSTOM_FROM_STUDENTS}+`] },
       {
         label: "Active cohorts",
         hint: "Cohorts running at the same time",
         values: [`${PLAN_LIMITS.starter.cohorts}`, `${PLAN_LIMITS.plus.cohorts}`, SIZED],
       },
       { label: "Tracks", hint: "Learning programs you can run", values: [`${PLAN_LIMITS.starter.tracks}`, `${PLAN_LIMITS.plus.tracks}`, SIZED] },
+      { label: "Instructors", values: [`${PLAN_TEAM.starter.instructors}`, `${PLAN_TEAM.plus.instructors}`, SIZED] },
+      { label: "Mentors", hint: "Guide learners one to one", values: [PLAN_TEAM.starter.mentors, PLAN_TEAM.plus.mentors, "Unlimited"] },
     ],
   },
   {
@@ -400,6 +407,11 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       {
         label: "Hours of live classes a month",
         values: [`${PLAN_LIMITS.starter.liveHours} hours`, `${PLAN_LIMITS.plus.liveHours} hours`, SIZED],
+      },
+      {
+        label: "Class recordings kept",
+        hint: "How long learners can rewatch a class",
+        values: [`${PLAN_LIMITS.starter.recordingDays} days`, `${PLAN_LIMITS.plus.recordingDays} days`, SIZED],
       },
       { label: "Longest live class", values: [`${MAX_SESSION_HOURS} hours`, `${MAX_SESSION_HOURS} hours`, SIZED] },
       {
@@ -416,6 +428,15 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       { label: "Progress tracking", values: ["Basic progress view", "Advanced analytics and reporting", "Advanced analytics and reporting"] },
       { label: "Leafy AI", values: [NO, "Early access", "Early access"] },
       { label: "Priority support", values: [NO, YES, YES] },
+    ],
+  },
+  {
+    title: "For organizations",
+    rows: [
+      { label: "Custom branding", values: [NO, NO, YES] },
+      { label: "Single sign-on (SSO)", values: [NO, NO, YES] },
+      { label: "Dedicated support", values: [NO, NO, YES] },
+      { label: "Data export", values: [NO, NO, YES] },
     ],
   },
 ];

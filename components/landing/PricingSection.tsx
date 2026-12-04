@@ -3,7 +3,7 @@ import Image from "next/image";
 import { GridRow } from "@/components/landing/GridRow";
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { CheckIcon } from "@/components/landing/LandingIcons";
-import { PLAN_LIMITS, PLUS_PRICE } from "@/components/landing/plan-limits";
+import { CUSTOM_FROM_STUDENTS, CUSTOM_PRICE, PLAN_LIMITS, PLAN_TEAM, PLUS_PRICE } from "@/components/landing/plan-limits";
 import { RollText } from "@/components/landing/RollText";
 import { cn } from "@/lib/utils";
 import { CtaLabel } from "@/components/landing/CtaLabel";
@@ -18,6 +18,8 @@ type Plan = {
   base: string;
   dark?: boolean;
   badge?: string;
+  /** Who the plan is for, under its name. */
+  audience: string;
   /** null while the price is still being decided. */
   price: string | null;
   per?: string;
@@ -29,10 +31,10 @@ type Plan = {
   note?: string;
 };
 
-// TODO: Custom's features are still being decided.
 const PLANS: Plan[] = [
   {
     name: "Starter",
+    audience: "Trying it out",
     gradient: "plan-starter",
     base: "#e6e9ff",
     price: "$0",
@@ -42,14 +44,16 @@ const PLANS: Plan[] = [
     features: [
       `Up to ${PLAN_LIMITS.starter.students} students`,
       `${PLAN_LIMITS.starter.cohorts} cohort and ${PLAN_LIMITS.starter.tracks} track`,
-      "1 instructor",
+      `${PLAN_TEAM.starter.instructors} instructor and ${PLAN_TEAM.starter.mentors} mentor`,
       "Curriculum, lessons and assignments",
       `${PLAN_LIMITS.starter.liveHours} hours of live classes a month`,
+      `Class recordings kept for ${PLAN_LIMITS.starter.recordingDays} days`,
       "Basic progress view",
     ],
   },
   {
     name: "Plus",
+    audience: "Small academy or bootcamp",
     gradient: "plan-plus",
     base: "#10164f",
     dark: true,
@@ -63,7 +67,9 @@ const PLANS: Plan[] = [
     features: [
       `Up to ${PLAN_LIMITS.plus.students} students`,
       `${PLAN_LIMITS.plus.cohorts} active cohorts and ${PLAN_LIMITS.plus.tracks} tracks`,
+      `${PLAN_TEAM.plus.instructors} instructors and ${PLAN_TEAM.plus.mentors.toLowerCase()} mentors`,
       `${PLAN_LIMITS.plus.liveHours} hours of live classes a month`,
+      `Class recordings kept for ${PLAN_LIMITS.plus.recordingDays} days`,
       "Early access to Leafy AI",
       "Advanced analytics and reporting",
       "Priority support",
@@ -71,14 +77,21 @@ const PLANS: Plan[] = [
   },
   {
     name: "Custom",
+    audience: `Companies, universities, ${CUSTOM_FROM_STUDENTS}+ students`,
     gradient: "plan-custom",
     base: "#e4f2ee",
-    price: "Let's talk",
-    local: "Built around your organization",
+    price: `From ${CUSTOM_PRICE.usd}`,
+    per: "/mo",
+    local: `From ${CUSTOM_PRICE.local} per month`,
     cta: { label: "Talk to our team", href: mail("Rise Classroom for organizations") },
     includes: "Everything in Plus, and",
-    features: [],
-    note: "A learning environment built around your organization's needs, goals and scale.",
+    features: [
+      `${CUSTOM_FROM_STUDENTS}+ students, with limits set around you`,
+      "Custom branding",
+      "Single sign-on (SSO)",
+      "Dedicated support",
+      "Data export",
+    ],
   },
 ];
 
@@ -147,7 +160,10 @@ export function PricingSection({ page = false }: { page?: boolean }) {
                 <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[16px] ring-1 ring-black/[0.06] ring-inset" />
 
                 <div className={cn("relative flex flex-col items-start gap-3", plan.dark ? "text-white" : "text-text-primary")}>
-                  <h3 className="text-[24px] leading-7 font-medium">{plan.name}</h3>
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="text-[24px] leading-7 font-medium">{plan.name}</h3>
+                    <p className="text-[13px] leading-5 opacity-75">{plan.audience}</p>
+                  </div>
                   {plan.badge && (
                     <span className="inline-flex h-6 items-center rounded-lg border border-white px-2.5 font-tomato text-[12px] leading-none font-medium">
                       {plan.badge}
