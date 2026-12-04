@@ -1,11 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import type { Role } from "@/lib/auth";
 import { pushChangedMessage } from "@/lib/push";
+import { sessionQuery } from "@/lib/session-query";
 import { usePushNotifications } from "@/lib/use-push-notifications";
 
 /* Refetches every notification list when the service worker says a push
@@ -28,12 +30,24 @@ function useRefreshOnPush(): void {
   }, [queryClient]);
 }
 
+/* What the prompt promises. The platform admin runs the platform, not classes,
+   so theirs is about applications, academies and feedback. */
+const pushReasons: Partial<Record<Role, string>> = {
+  PLATFORM_ADMIN:
+    "Get updates on new applications, academies and feedback on this device, even when Rise Classroom is closed.",
+};
+const defaultPushReason =
+  "Get reminders for classes, assignments and feedback on this device, even when Rise Classroom is closed.";
+
 /* Sits in every signed-in area. Offers push notifications to a user who
    hasn't answered yet on this browser; the browser's own permission question
    only appears once they say yes. It hides while Leafy is talking in the same corner. */
 export function PushNotifications(): React.JSX.Element | null {
   const push = usePushNotifications();
+  const { data: session } = useQuery(sessionQuery());
   useRefreshOnPush();
+  const role = session?.user.role;
+  const reason = (role && pushReasons[role]) || defaultPushReason;
 
   if (push.state !== "off" || push.choice !== null) return null;
 
@@ -53,10 +67,7 @@ export function PushNotifications(): React.JSX.Element | null {
           >
             Turn on notifications
           </h2>
-          <p className="mt-1 text-sm text-neutral-500">
-            Get reminders for classes, assignments and feedback on this device,
-            even when Rise Classroom is closed.
-          </p>
+          <p className="mt-1 text-sm text-neutral-500">{reason}</p>
           {push.failed && (
             <p role="alert" className="mt-2 text-sm text-text-error">
               Notifications couldn&apos;t be turned on. Please try again.
