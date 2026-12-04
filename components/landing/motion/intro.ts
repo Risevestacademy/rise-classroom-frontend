@@ -51,7 +51,7 @@ export function heroIntro() {
 }
 
 /** The words the highlight cycles through, in the designer's casing. */
-const KEYWORDS = ["LEARNING.", "Teaching.", "Managing."];
+const KEYWORDS = ["LEARNING.", "TEACHING.", "MANAGING."];
 /** Seconds each word stays up. */
 const KEYWORD_HOLD = 2.4;
 
