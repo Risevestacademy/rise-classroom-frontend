@@ -18,13 +18,16 @@ export function HeroSection() {
             <span data-intro="line" className="block overflow-clip">
               EVERY PART OF
             </span>
-            {/* The highlight is drawn in from the left, then tips into its tilt. */}
+            {/* The highlight is drawn in from the left, then tips into its tilt.
+                Its word keeps changing, so screen readers get the first one only. */}
+            <span className="sr-only">LEARNING.</span>
             <span
+              aria-hidden
               data-intro="highlight"
               style={{ transform: "rotate(-2.4deg)" }}
               className="mt-2 block rounded-[8px] bg-landing-lavender px-4 py-2.5 sm:mt-0"
             >
-              <span data-intro="highlight-text" className="block overflow-clip">
+              <span data-intro="highlight-text" className="block overflow-clip whitespace-nowrap">
                 LEARNING.
               </span>
             </span>

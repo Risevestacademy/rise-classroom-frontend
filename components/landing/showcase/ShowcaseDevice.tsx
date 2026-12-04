@@ -3,7 +3,7 @@
 import * as React from "react";
 import { BatteryFull, ChevronLeft, ChevronRight, Copy, Ellipsis, Lock, PanelLeft, Plus, RotateCw, Share, Wifi } from "lucide-react";
 
-import { DEMO_ROLES, type DemoRole, EDGE_MESSAGE, ROLE_MESSAGE } from "@/components/landing/showcase/demo/protocol";
+import { DEMO_ROLES, type DemoRole, EDGE_MESSAGE, LEAVE_MESSAGE, ROLE_MESSAGE } from "@/components/landing/showcase/demo/protocol";
 import { cn } from "@/lib/utils";
 
 const DEMO_PATH = "/showcase/demo";
@@ -29,36 +29,41 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
 type Fit = { kind: Kind; scale: number; screen: { width: number; height: number } };
 
 /**
- * Fills the space it's given. Rather than shrinking one fixed screen until
- * it's unreadable, the screen takes the space's shape (within what a real
- * device could look like) and is never drawn much below 3/4 size; the app
- * reflows to the screen it gets, as it would on the device.
+ * Real screen shapes, long side over short: from the squarest iPad (13")
+ * to the slimmest (mini), and from an iPhone SE to a Pro. Within its range
+ * the screen takes whichever shape best fills the space.
+ */
+const SHAPES = {
+  tablet: { short: 820, min: 520, max: 1024, ratio: [1366 / 1024, 1133 / 744], scale: 0.75 },
+  phone: { short: 393, min: 340, max: 430, ratio: [667 / 375, 852 / 393], scale: 0.8 },
+} as const;
+
+/**
+ * Fills as much of the space as a real device's shape allows. Rather than
+ * shrinking one fixed screen until it's unreadable, the screen is sized in
+ * fewer points when space is short (never drawn much below 3/4 size); the
+ * app reflows to the screen it gets, as it would on a smaller device. A
+ * tablet turns to portrait in a space taller than it is wide.
  */
 function fitDevice(width: number, height: number): Fit {
   const kind: Kind = width < 600 ? "phone" : "tablet";
+  const shape = SHAPES[kind];
   const frame = 2 * (DEVICES[kind].bezel + DEVICES[kind].edge);
-  const w = width - 2 * BUTTON_ROOM;
-  const h = height - 2 * BUTTON_ROOM;
-  let screen;
-  if (kind === "tablet") {
-    const target = clamp(h / (834 + frame), 0.75, 1);
-    const screenHeight = clamp(h / target - frame, 440, 1024);
-    const screenWidth = clamp(Math.min(w / target - frame, screenHeight * 2.3), screenHeight * 1.3, 1366);
-    screen = { width: Math.round(screenWidth), height: Math.round(screenHeight) };
-  } else {
-    const target = clamp(w / (393 + frame), 0.8, 1);
-    screen = {
-      width: Math.round(clamp(w / target - frame, 340, 430)),
-      height: Math.round(clamp(h / target - frame, 560, 932)),
-    };
-  }
-  const scale = Math.min(w / (screen.width + frame), h / (screen.height + frame));
+  const w = width - 2 * BUTTON_ROOM - frame;
+  const h = height - 2 * BUTTON_ROOM - frame;
+  const portrait = kind === "phone" || h > w;
+  const [long, short] = portrait ? [h, w] : [w, h];
+  const ratio = clamp(long / short, shape.ratio[0], shape.ratio[1]);
+  // The short side the space holds at full size, then in points.
+  const fill = Math.min(short, long / ratio);
+  const target = clamp(fill / shape.short, shape.scale, 1);
+  const side = clamp(fill / target, shape.min, shape.max);
+  const screen = portrait
+    ? { width: Math.round(side), height: Math.round(side * ratio) }
+    : { width: Math.round(side * ratio), height: Math.round(side) };
+  const scale = Math.min((w + frame) / (screen.width + frame), (h + frame) / (screen.height + frame));
   return { kind, scale: Math.max(scale, 0.1), screen };
 }
-
-/** A mouse has to settle on the device before it takes over the wheel. */
-const SETTLE_MS = 250;
-const SETTLE_DISTANCE = 6;
 
 /**
  * The real app, signed in as whichever role the visitor picks, on an iPad
@@ -72,7 +77,6 @@ export function ShowcaseDevice() {
   const stage = React.useRef<HTMLDivElement>(null);
   const [fit, setFit] = React.useState<Fit | null>(null);
   const [loaded, setLoaded] = React.useState(false);
-  const engage = useEngagement();
   const hint = useEdgeHint();
 
   React.useEffect(() => {
@@ -150,8 +154,6 @@ export function ShowcaseDevice() {
                           }}
                           className="block size-full border-0"
                         />
-                        {/* Until the mouse settles here, the wheel keeps scrolling the page. */}
-                        {!engage.engaged && <div className="absolute inset-0" {...engage.overlay} />}
                         <div
                           aria-hidden
                           className={cn(
@@ -189,7 +191,7 @@ export function ShowcaseDevice() {
                 hint ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
               )}
             >
-              {hint ? "Move your mouse off the screen to keep scrolling the page" : ""}
+              {hint ? "You’re at the end. Keep scrolling to move on down the page" : ""}
             </div>
           </div>
         </div>
@@ -199,59 +201,22 @@ export function ShowcaseDevice() {
 }
 
 /**
- * Scrolling past the device shouldn't get stuck on it: a cover over the screen
- * passes the wheel to the page until the mouse is moved on it (not just
- * carried there by the page scrolling) or clicked. Leaving the screen
- * covers it again.
+ * Shown when someone keeps scrolling with the app already at its end; a hard
+ * push hands the wheel back to the page (the frame sends what to scroll).
  */
-function useEngagement() {
-  const [engaged, setEngaged] = React.useState(false);
-  const lastWheel = React.useRef(0);
-  const anchor = React.useRef<{ x: number; y: number } | null>(null);
-
-  React.useEffect(() => {
-    const onWheel = () => {
-      lastWheel.current = performance.now();
-      anchor.current = null;
-    };
-    window.addEventListener("wheel", onWheel, { passive: true });
-    return () => window.removeEventListener("wheel", onWheel);
-  }, []);
-
-  // While the app has the mouse, the page only hears it once it's left the screen.
-  React.useEffect(() => {
-    if (!engaged) return;
-    const release = () => setEngaged(false);
-    document.addEventListener("pointermove", release, { passive: true });
-    return () => document.removeEventListener("pointermove", release);
-  }, [engaged]);
-
-  const overlay = {
-    onPointerMove: (event: React.PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      if (performance.now() - lastWheel.current < SETTLE_MS || !anchor.current) {
-        anchor.current = { x: event.clientX, y: event.clientY };
-        return;
-      }
-      const moved = Math.hypot(event.clientX - anchor.current.x, event.clientY - anchor.current.y);
-      if (moved >= SETTLE_DISTANCE) setEngaged(true);
-    },
-    onPointerLeave: () => {
-      anchor.current = null;
-    },
-    onPointerDown: () => setEngaged(true),
-  };
-
-  return { engaged, overlay };
-}
-
-/** Shown when someone keeps scrolling with the app already at its end. */
 function useEdgeHint() {
   const [hint, setHint] = React.useState(false);
   React.useEffect(() => {
     let timer = 0;
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || (event.data as { type?: string })?.type !== EDGE_MESSAGE) return;
+      if (event.origin !== window.location.origin) return;
+      const data = event.data as { type?: string; dy?: number };
+      if (data?.type === LEAVE_MESSAGE && typeof data.dy === "number") {
+        window.scrollBy({ top: data.dy, behavior: "instant" });
+        setHint(false);
+        return;
+      }
+      if (data?.type !== EDGE_MESSAGE) return;
       setHint(true);
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setHint(false), 2400);

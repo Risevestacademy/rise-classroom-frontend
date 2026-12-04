@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DemoRouter } from "@/components/landing/showcase/demo/DemoRouter";
 import { mockRoutesFor } from "@/components/landing/showcase/demo/fixtures";
 import { installMockFetch, setMockRoutes } from "@/components/landing/showcase/demo/mock-fetch";
-import { type DemoRole, EDGE_MESSAGE, isDemoRole, ROLE_MESSAGE } from "@/components/landing/showcase/demo/protocol";
+import { type DemoRole, EDGE_MESSAGE, isDemoRole, LEAVE_MESSAGE, ROLE_MESSAGE } from "@/components/landing/showcase/demo/protocol";
 import { ROLE_DEMOS } from "@/components/landing/showcase/demo/roles";
 
 installMockFetch();
@@ -40,33 +40,63 @@ export default function ShowcaseDemo() {
 /**
  * Wheel scrolling inside the device stays inside it: when nothing under the
  * mouse can scroll any further, the page behind isn't scrolled instead.
- * Touch is left alone so a phone can still scroll past the device. Keeping
- * on scrolling against the end tells the page, which explains how to leave.
+ * Touch is left alone so a phone can still scroll past the device.
+ *
+ * Pushing on against the end shows the page's hint; pushing hard (as if to
+ * get out) hands the rest of that burst to the page, so it scrolls on.
  */
 function useContainedScroll() {
   React.useEffect(() => {
     const root = document.documentElement;
     root.style.overscrollBehavior = "none";
     let pushed = 0;
+    let hinted = false;
+    let leaving = false;
     let since = 0;
-    const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey) return;
-      for (let el = event.target as Element | null; el; el = el.parentElement) {
-        if (canScroll(el, event.deltaX, event.deltaY)) {
+    const post = (message: object) => window.parent.postMessage(message, window.location.origin);
+    const pixels = (event: WheelEvent, delta: number) =>
+      delta * (event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? window.innerHeight : 1);
+
+    // Judged by whether anything actually moved: with display scaling a
+    // scroller can stop a fraction of a pixel short of its end and still
+    // look scrollable.
+    const push = (event: WheelEvent, before: string, chain: Element[]) => {
+      window.setTimeout(() => {
+        if (scrolled(chain) !== before) {
           pushed = 0;
+          hinted = false;
           return;
         }
-      }
-      event.preventDefault();
-      // A burst of scrolling against the end, not a stray tick.
+        pushed += Math.abs(pixels(event, event.deltaY));
+        if (!hinted && pushed > HINT_PUSH) {
+          hinted = true;
+          post({ type: EDGE_MESSAGE });
+        }
+        if (pushed > LEAVE_PUSH) leaving = true;
+      }, 50);
+    };
+
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return;
+      // A pause ends the burst: pushing starts over.
       const now = performance.now();
-      if (now - since > 700) pushed = 0;
-      since = now;
-      pushed += Math.abs(event.deltaY) + Math.abs(event.deltaX);
-      if (pushed > 240) {
+      if (now - since > BURST_GAP_MS) {
         pushed = 0;
-        window.parent.postMessage({ type: EDGE_MESSAGE }, window.location.origin);
+        hinted = false;
+        leaving = false;
       }
+      since = now;
+
+      const chain: Element[] = [];
+      for (let el = event.target as Element | null; el; el = el.parentElement) chain.push(el);
+      const free = chain.some((el) => canScroll(el, event.deltaX, event.deltaY));
+      if (leaving && !free) {
+        event.preventDefault();
+        post({ type: LEAVE_MESSAGE, dy: pixels(event, event.deltaY) });
+        return;
+      }
+      push(event, scrolled(chain), chain);
+      if (!free) event.preventDefault();
     };
     document.addEventListener("wheel", onWheel, { passive: false });
     return () => {
@@ -76,15 +106,26 @@ function useContainedScroll() {
   }, []);
 }
 
+/** Pixels of wheel against the app's end before the hint shows, and before the page takes over. */
+const HINT_PUSH = 150;
+const LEAVE_PUSH = 600;
+/** A gap this long between wheel events starts a new burst. */
+const BURST_GAP_MS = 400;
+
+/** Where everything under the mouse is scrolled to. */
+function scrolled(chain: Element[]) {
+  return chain.map((el) => `${el.scrollTop},${el.scrollLeft}`).join(";");
+}
+
 function canScroll(el: Element, dx: number, dy: number) {
   const root = el === document.scrollingElement;
   const style = getComputedStyle(el);
   const scrolls = (overflow: string) => root || /auto|scroll|overlay/.test(overflow);
   if (dy && scrolls(style.overflowY) && el.scrollHeight > el.clientHeight + 1) {
-    if (dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return true;
+    if (dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 2) return true;
   }
   if (dx && scrolls(style.overflowX) && el.scrollWidth > el.clientWidth + 1) {
-    if (dx < 0 ? el.scrollLeft > 0 : el.scrollLeft + el.clientWidth < el.scrollWidth - 1) return true;
+    if (dx < 0 ? el.scrollLeft > 0 : el.scrollLeft + el.clientWidth < el.scrollWidth - 2) return true;
   }
   return false;
 }

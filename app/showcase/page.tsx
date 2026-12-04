@@ -23,7 +23,7 @@ export default function ShowcasePage() {
       <ScrollToTop />
       <LandingNav />
       <main className="relative overflow-clip bg-white pt-16 font-landing lg:pt-20">
-        <GridRow innerClassName="px-0 pt-10 pb-12 lg:px-10 lg:pt-16 lg:pb-0">
+        <GridRow innerClassName="px-0 pt-10 pb-12 lg:px-10 lg:pt-16 lg:pb-14">
           <Image
             src="/landing/v2/showcase-platform.webp"
             alt=""

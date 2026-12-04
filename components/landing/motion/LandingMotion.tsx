@@ -65,7 +65,7 @@ export function LandingMotion({ sections = true }: { sections?: boolean }) {
     }
 
     mm.add(MEDIA.motion, (context) => {
-      heroIntro();
+      const stopKeywords = heroIntro();
       navAutoHide();
       // Split text only once the fonts are in: a late font forces a re-split,
       // and re-splitting while ScrollTrigger is measuring breaks its refresh.
@@ -80,6 +80,7 @@ export function LandingMotion({ sections = true }: { sections?: boolean }) {
       heroExit();
       showcaseRise();
       footerDusk();
+      return stopKeywords;
     });
 
     // Without motion the nav still gets out of the way, just instantly.
