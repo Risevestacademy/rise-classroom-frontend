@@ -15,3 +15,6 @@ export function isDemoRole(value: unknown): value is DemoRole {
 
 /** What the showcase page sends the frame when a visitor picks a role. */
 export const ROLE_MESSAGE = "rise-showcase-role";
+
+/** What the frame tells the page when someone keeps scrolling with the app at its end. */
+export const EDGE_MESSAGE = "rise-showcase-edge";

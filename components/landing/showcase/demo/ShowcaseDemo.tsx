@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DemoRouter } from "@/components/landing/showcase/demo/DemoRouter";
 import { mockRoutesFor } from "@/components/landing/showcase/demo/fixtures";
 import { installMockFetch, setMockRoutes } from "@/components/landing/showcase/demo/mock-fetch";
-import { type DemoRole, isDemoRole, ROLE_MESSAGE } from "@/components/landing/showcase/demo/protocol";
+import { type DemoRole, EDGE_MESSAGE, isDemoRole, ROLE_MESSAGE } from "@/components/landing/showcase/demo/protocol";
 import { ROLE_DEMOS } from "@/components/landing/showcase/demo/roles";
 
 installMockFetch();
@@ -40,18 +40,33 @@ export default function ShowcaseDemo() {
 /**
  * Wheel scrolling inside the device stays inside it: when nothing under the
  * mouse can scroll any further, the page behind isn't scrolled instead.
- * Touch is left alone so a phone can still scroll past the device.
+ * Touch is left alone so a phone can still scroll past the device. Keeping
+ * on scrolling against the end tells the page, which explains how to leave.
  */
 function useContainedScroll() {
   React.useEffect(() => {
     const root = document.documentElement;
     root.style.overscrollBehavior = "none";
+    let pushed = 0;
+    let since = 0;
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey) return;
       for (let el = event.target as Element | null; el; el = el.parentElement) {
-        if (canScroll(el, event.deltaX, event.deltaY)) return;
+        if (canScroll(el, event.deltaX, event.deltaY)) {
+          pushed = 0;
+          return;
+        }
       }
       event.preventDefault();
+      // A burst of scrolling against the end, not a stray tick.
+      const now = performance.now();
+      if (now - since > 700) pushed = 0;
+      since = now;
+      pushed += Math.abs(event.deltaY) + Math.abs(event.deltaX);
+      if (pushed > 240) {
+        pushed = 0;
+        window.parent.postMessage({ type: EDGE_MESSAGE }, window.location.origin);
+      }
     };
     document.addEventListener("wheel", onWheel, { passive: false });
     return () => {
