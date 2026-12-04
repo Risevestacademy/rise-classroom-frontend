@@ -43,7 +43,11 @@ function feedback(
 }
 
 const records = [
-  feedback("1", { attachmentUrl: "https://res.cloudinary.com/demo/shot.png" }),
+  feedback("1", {
+    attachmentUrl: "https://res.cloudinary.com/demo/shot.png",
+    organizationId: "org-1",
+    organization: { id: "org-1", name: "Lagos Code Academy", slug: "lagos-code-academy" },
+  }),
   feedback("2", {
     type: "SUGGEST_IMPROVEMENT",
     category: "Feature request",
@@ -85,7 +89,7 @@ describe("Platform admin feedback", () => {
   });
 
   it("counts everything and each type", async () => {
-    mockApi({ "GET /feedback": feedbackRoute() });
+    mockApi({ "GET /platform/feedback": feedbackRoute() });
     renderWithClient(<Feedback />);
 
     const card = async (title: string) =>
@@ -96,8 +100,18 @@ describe("Platform admin feedback", () => {
     expect(await within(await card("Experiences shared")).findByText("1")).toBeInTheDocument();
   });
 
+  it("shows each submission's academy, and -- for a sender outside one", async () => {
+    mockApi({ "GET /platform/feedback": feedbackRoute() });
+    renderWithClient(<Feedback />);
+
+    const row = (await within(table()).findByText("Ada 1")).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Lagos Code Academy")).toBeInTheDocument();
+    const outside = within(table()).getByText("Tobi Lade").closest("tr") as HTMLElement;
+    expect(within(outside).getAllByText("--").length).toBeGreaterThan(0);
+  });
+
   it("lists each submission with its sender, type and topic", async () => {
-    mockApi({ "GET /feedback": feedbackRoute() });
+    mockApi({ "GET /platform/feedback": feedbackRoute() });
     renderWithClient(<Feedback />);
 
     const row = (await within(table()).findByText("Ada 2")).closest("tr") as HTMLElement;
@@ -111,7 +125,7 @@ describe("Platform admin feedback", () => {
   });
 
   it("asks the API for one type when a filter tab is picked", async () => {
-    const api = mockApi({ "GET /feedback": feedbackRoute() });
+    const api = mockApi({ "GET /platform/feedback": feedbackRoute() });
     const { user } = renderWithClient(<Feedback />);
     await within(table()).findByText("Ada 1");
 
@@ -119,7 +133,7 @@ describe("Platform admin feedback", () => {
 
     expect(await within(table()).findByText("Keyboard shortcuts")).toBeInTheDocument();
     expect(within(table()).queryByText("Problem 1")).not.toBeInTheDocument();
-    const filtered = api.urls("GET /feedback").find(
+    const filtered = api.urls("GET /platform/feedback").find(
       (url) =>
         url.searchParams.get("type") === "SUGGEST_IMPROVEMENT" &&
         url.searchParams.get("limit") === String(pageSizes[0]),
@@ -128,7 +142,7 @@ describe("Platform admin feedback", () => {
   });
 
   it("opens a submission's details with its screenshot", async () => {
-    mockApi({ "GET /feedback": feedbackRoute() });
+    mockApi({ "GET /platform/feedback": feedbackRoute() });
     const { user } = renderWithClient(<Feedback />);
 
     await user.click(await screen.findByRole("button", { name: "View feedback from Ada 1" }));
@@ -137,6 +151,7 @@ describe("Platform admin feedback", () => {
     expect(within(panel).getByText("Feedback details")).toBeInTheDocument();
     expect(within(panel).getByText("1@example.com · Student")).toBeInTheDocument();
     expect(within(panel).getByText("Problem 1")).toBeInTheDocument();
+    expect(within(panel).getByText("Lagos Code Academy")).toBeInTheDocument();
     expect(within(panel).getByRole("img", { name: "Screenshot attached by Ada 1" })).toHaveAttribute(
       "src",
       "https://res.cloudinary.com/demo/shot.png",
@@ -144,7 +159,7 @@ describe("Platform admin feedback", () => {
   });
 
   it("shows an experience's rating in its details", async () => {
-    mockApi({ "GET /feedback": feedbackRoute() });
+    mockApi({ "GET /platform/feedback": feedbackRoute() });
     const { user } = renderWithClient(<Feedback />);
 
     await user.click(await screen.findByRole("button", { name: "View feedback from Tobi Lade" }));
@@ -157,7 +172,7 @@ describe("Platform admin feedback", () => {
 
   it("pages through the API's results", async () => {
     const many = Array.from({ length: 12 }, (_, index) => feedback(String(index + 1)));
-    mockApi({ "GET /feedback": feedbackRoute(many) });
+    mockApi({ "GET /platform/feedback": feedbackRoute(many) });
     const { user } = renderWithClient(<Feedback />);
 
     expect(await within(table()).findByText("Ada 1")).toBeInTheDocument();
@@ -170,14 +185,14 @@ describe("Platform admin feedback", () => {
   });
 
   it("says so when there's no feedback yet", async () => {
-    mockApi({ "GET /feedback": feedbackRoute([]) });
+    mockApi({ "GET /platform/feedback": feedbackRoute([]) });
     renderWithClient(<Feedback />);
 
     expect(await screen.findByText("No feedback yet")).toBeInTheDocument();
   });
 
   it("offers a retry when the list fails to load", async () => {
-    mockApi({ "GET /feedback": reply(500, { success: false, message: "down" }) });
+    mockApi({ "GET /platform/feedback": reply(500, { success: false, message: "down" }) });
     renderWithClient(<Feedback />);
 
     expect(await screen.findByText("We couldn't load the feedback.")).toBeInTheDocument();

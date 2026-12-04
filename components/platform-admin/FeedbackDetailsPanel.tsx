@@ -99,16 +99,21 @@ function FeedbackBody({ feedback }: { feedback: FeedbackRecord }) {
 
       <PanelSection title="Feedback">
         <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-          <PanelField label="Topic" value={feedback.category ?? "--"} />
+          <PanelField
+            label="Academy"
+            value={feedback.organization?.name ?? "--"}
+          />
           <PanelField
             label="Submitted on"
             value={shortDate(new Date(feedback.createdAt))}
             align="end"
           />
+          <PanelField label="Topic" value={feedback.category ?? "--"} />
           {isExperience && (
             <PanelField
               label="Overall experience"
               value={<ExperienceRating feedback={feedback} />}
+              align="end"
             />
           )}
         </div>

@@ -12,7 +12,7 @@ import {
 import { PlatformTopNav } from "@/components/platform-admin/PlatformTopNav";
 import { StatCard } from "@/components/StatCard";
 import { Button } from "@/components/ui/button";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination, pageSizes } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { shortDate } from "@/lib/calendar";
 import {
@@ -82,7 +82,15 @@ export function Feedback() {
   );
 }
 
-/* Rendered outside the page's Suspense boundary. */
+/* Rendered outside the page's Suspense boundary, so it can't read the
+   URL's page; it shows the first page loading, like the academies page. */
+const loadingPagination: PageState = {
+  page: 1,
+  setPage: () => {},
+  pageSize: pageSizes[0],
+  setPageSize: () => {},
+};
+
 export function FeedbackLoading() {
   return (
     <FeedbackView>
@@ -91,7 +99,18 @@ export function FeedbackLoading() {
           <StatCard key={title} title={title} value="--" loading />
         ))}
       </div>
-      <Skeleton className="h-64 w-full rounded-xl" />
+      <FeedbackTable
+        feedbacks={[]}
+        total={0}
+        totalPages={1}
+        type="ALL"
+        onTypeChange={() => {}}
+        pagination={loadingPagination}
+        isPending
+        isFetching={false}
+        isError={false}
+        onRetry={() => {}}
+      />
     </FeedbackView>
   );
 }
@@ -197,9 +216,13 @@ function FeedbackTable({
       <section className="rounded-xl bg-surface-default p-4 shadow-[0_1px_3px_0_rgb(0_0_0/0.15)] sm:p-6">
         <div>
           <h2 className="text-xl font-semibold text-text-primary">Submissions</h2>
-          <p className="mt-1 font-work text-sm text-text-secondary">
-            {isPending ? "--" : total} {total === 1 ? "submission" : "submissions"}
-          </p>
+          {isPending ? (
+            <Skeleton className="mt-1.5 h-4 w-24" />
+          ) : (
+            <p className="mt-1 font-work text-sm text-text-secondary">
+              {total} {total === 1 ? "submission" : "submissions"}
+            </p>
+          )}
         </div>
 
         <div
@@ -236,10 +259,11 @@ function FeedbackTable({
             isFetching && "opacity-60",
           )}
         >
-          <table className="w-full min-w-240 text-left">
+          <table className="w-full min-w-270 text-left">
             <thead className="bg-neutral-100 font-work text-sm text-text-primary">
               <tr className="h-11">
                 <th className={`${cellClass} font-normal`}>Submitted by</th>
+                <th className={`${cellClass} font-normal`}>Academy</th>
                 <th className={`${cellClass} font-normal`}>Type</th>
                 <th className={`${cellClass} font-normal`}>Topic</th>
                 <th className={`${cellClass} font-normal`}>Feedback</th>
@@ -251,14 +275,18 @@ function FeedbackTable({
             </thead>
             <tbody className="font-work text-sm">
               {isPending ? (
-                <tr>
-                  <td colSpan={6} className="py-4">
-                    <Skeleton className="h-32 w-full" />
-                  </td>
-                </tr>
+                Array.from({ length: 5 }).map((_, index) => (
+                  <tr key={index} className="h-[60px]">
+                    {Array.from({ length: 7 }).map((_, cell) => (
+                      <td key={cell} className="px-3">
+                        <Skeleton className="h-4 w-full max-w-32" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
               ) : feedbacks.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-text-muted">
+                  <td colSpan={7} className="py-10 text-center text-text-muted">
                     No feedback of this type yet.
                   </td>
                 </tr>
@@ -316,6 +344,9 @@ function FeedbackRow({
         {feedback.user?.email && (
           <p className="text-xs text-text-secondary">{feedback.user.email}</p>
         )}
+      </td>
+      <td className={`${cellClass} text-text-secondary`}>
+        {feedback.organization?.name ?? "--"}
       </td>
       <td className={cellClass}>
         <FeedbackTypeBadge type={feedback.type} />

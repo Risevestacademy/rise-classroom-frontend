@@ -89,6 +89,8 @@ export type FeedbackRecord = {
   createdAt: string;
   updatedAt: string;
   user?: { id: string; name: string; email: string; role: string };
+  /* The sender's academy, on the platform admin's list; null for someone outside one. */
+  organization?: { id: string; name: string; slug: string } | null;
 };
 
 /* The API names the message field differently for each form. */
@@ -159,8 +161,9 @@ export type FeedbackListParams = {
   limit?: number;
 };
 
+/* Every organization's feedback, for the platform admin. */
 export async function listFeedback({ type, page, limit }: FeedbackListParams = {}) {
-  const { data } = await api.get<Envelope<FeedbackPage>>("/feedback", {
+  const { data } = await api.get<Envelope<FeedbackPage>>("/platform/feedback", {
     query: { type, page, limit },
   });
   return data;
