@@ -128,6 +128,8 @@ function AcademiesView({
 
   const listed = academies;
   const activeCount = listed.filter(isActiveAcademy).length;
+  /* Active, but the super admin hasn't finished onboarding yet. */
+  const awaitingSetupCount = listed.filter(isAwaitingSetup).length;
   const suspendedCount = listed.filter((academy) => academy.status === "SUSPENDED").length;
   const query = search.trim().toLowerCase();
   const matching = listed.filter(
@@ -153,9 +155,14 @@ function AcademiesView({
             </p>
           </div>
 
-          <div className="grid max-w-[900px] grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid max-w-[1200px] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard title="Total Academies" value={stat(listed.length)} loading={isPending} />
             <StatCard title="Active Academies" value={stat(activeCount)} loading={isPending} />
+            <StatCard
+              title="Awaiting Set-up"
+              value={stat(awaitingSetupCount)}
+              loading={isPending}
+            />
             <StatCard
               title="Suspended Academies"
               value={stat(suspendedCount)}
