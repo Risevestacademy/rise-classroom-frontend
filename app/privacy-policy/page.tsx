@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { tomatoGrotesk } from "@/app/fonts";
+import { lato2, tomatoGrotesk } from "@/app/fonts";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNav } from "@/components/landing/LandingNav";
+import { ScrollToTop } from "@/components/landing/ScrollToTop";
 import { LegalContents } from "@/components/landing/LegalContents";
 import { LandingMotion } from "@/components/landing/motion/LandingMotion";
 
@@ -395,14 +396,11 @@ const sections: { id: string; title: string; body: ReactNode }[] = [
 
 export default function PrivacyPolicyPage() {
   return (
-    // display: contents keeps the layout as it was; it only scopes the font.
-    <div className={`contents ${tomatoGrotesk.variable}`}>
+    // display: contents keeps the layout as it was; it only scopes the fonts.
+    <div className={`contents ${tomatoGrotesk.variable} ${lato2.variable}`}>
+      <ScrollToTop />
       <LandingNav intro={false} />
-      {/* Same reveal as the home page: main lifts away to show the footer. */}
-      <main
-        data-landing-main
-        className="relative z-10 overflow-clip rounded-b-[40px] bg-white"
-      >
+      <main data-landing-main className="relative overflow-clip bg-white">
         <div className="mx-auto w-full max-w-[1440px] px-4 pt-[72px] pb-24 lg:grid lg:grid-cols-[328px_minmax(0,1fr)] lg:px-8 lg:pt-[100px] lg:pb-32">
           <div aria-hidden className="hidden border-r border-neutral-200 lg:block" />
           <header className="pt-12 pb-12 lg:pt-[72px] lg:pb-14 lg:pl-4">

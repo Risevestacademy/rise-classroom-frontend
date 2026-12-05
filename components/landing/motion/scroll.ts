@@ -81,8 +81,9 @@ export function navAutoHide({ followScroll = true } = {}) {
     });
   }
 
-  // The product tour pins a device to the full screen, so keep out of its way.
-  const tour = one("[data-tour-track]");
+  // The product tour and the showcase pin a device to the full screen, so
+  // keep out of their way.
+  const tour = one("[data-tour-track], [data-nav-away]");
   if (tour) {
     ScrollTrigger.create({
       trigger: tour,
@@ -124,71 +125,37 @@ export function navScrolledState() {
 }
 
 /**
- * One background for the whole page that blends to each section's colour as
- * it takes over the viewport, instead of hard edges between sections.
- * Sections marked data-bg-keep hold on to their own background.
- */
-export function backgroundMorph() {
-  const main = one("[data-landing-main]");
-  if (!main) return;
-  const sections = all("[data-bg]", main);
-  if (!sections.length) return;
-
-  gsap.set(
-    sections.filter((section) => !section.hasAttribute("data-bg-keep")),
-    { backgroundColor: "transparent" }
-  );
-  gsap.set(main, { backgroundColor: sections[0].dataset.bg });
-
-  sections.forEach((section) => {
-    ScrollTrigger.create({
-      trigger: section,
-      start: "top 55%",
-      end: "bottom 55%",
-      onToggle: (self) => {
-        if (!self.isActive) return;
-        gsap.to(main, {
-          backgroundColor: section.dataset.bg,
-          duration: 0.9,
-          ease: "power2.out",
-          overwrite: "auto",
-        });
-      },
-    });
-  });
-}
-
-/**
  * Scroll reveals driven by data attributes:
  * - data-reveal="lines" | "words": masked rise, then any hand-drawn stroke draws in
  * - data-reveal="chars": letters flip up one by one
  * - data-reveal="fill": words brighten in step with the scroll
  * - data-reveal="scramble": text decodes from random letters
- * - data-reveal="up": fade and rise
+ * - data-reveal="up": rises out of a mask
+ * - data-reveal="frame": wipes open from the bottom, its contents settling from a zoom
  * (data-reveal-group is handled by revealGroups.)
  */
 export function scrollReveals() {
   all("[data-reveal='lines'], [data-reveal='words']").forEach((el) => {
     const type = el.dataset.reveal as "lines" | "words";
-    SplitText.create(el, {
+    revealOnEnter(el, {
       type,
       mask: type,
       linesClass: "split-line",
       wordsClass: "split-word",
       // Keep circled words whole so the stroke stays with them on any line.
       ignore: "[data-hand-drawn]",
-      autoSplit: true,
-      onSplit: (self) =>
+      build: (self) =>
         drawStrokes(
           gsap
-            .timeline({
-              scrollTrigger: { trigger: el, start: "top 85%", once: true },
-            })
+            .timeline({ paused: true })
+            // Each line rises out of its mask and tips level as it lands.
             .from(self[type], {
-              yPercent: 110,
-              duration: 1.2,
+              yPercent: 115,
+              rotation: 4,
+              transformOrigin: "0% 0%",
+              duration: 1.3,
               ease: EASE_OUT,
-              stagger: type === "lines" ? 0.12 : 0.05,
+              stagger: type === "lines" ? 0.1 : 0.05,
             }),
           el,
           0.9
@@ -198,11 +165,11 @@ export function scrollReveals() {
 
   all("[data-reveal='chars']").forEach((el) => {
     gsap.set(el, { perspective: 600 });
-    SplitText.create(el, {
+    revealOnEnter(el, {
       type: "words,chars",
-      autoSplit: true,
-      onSplit: (self) =>
+      build: (self) =>
         gsap.from(self.chars, {
+          paused: true,
           rotateX: -90,
           yPercent: 40,
           opacity: 0,
@@ -210,7 +177,6 @@ export function scrollReveals() {
           duration: 1,
           ease: EASE_OUT,
           stagger: 0.025,
-          scrollTrigger: { trigger: el, start: "top 85%", once: true },
         }),
     });
   });
@@ -256,18 +222,77 @@ export function scrollReveals() {
   });
 
   all("[data-reveal='up']").forEach((el) => {
-    gsap.from(el, {
-      y: 40,
-      opacity: 0,
-      duration: 1,
-      ease: EASE_OUT,
-      scrollTrigger: { trigger: el, start: "top 88%", once: true },
-    });
+    gsap.fromTo(el, ...wipeUp({ scrollTrigger: { trigger: el, start: "top 88%", once: true } }));
+  });
+
+  // A frame wipes open from the bottom while what's inside settles from a zoom.
+  all("[data-reveal='frame']").forEach((el) => {
+    const tl = gsap.timeline({ scrollTrigger: { trigger: el, start: "top 85%", once: true } });
+    tl.fromTo(
+      el,
+      { clipPath: "inset(100% 0% 0% 0%)" },
+      { clipPath: "inset(0% 0% 0% 0%)", duration: 1.4, ease: "power4.inOut", clearProps: "clipPath" },
+    );
+    if (el.firstElementChild) {
+      tl.fromTo(el.firstElementChild, { scale: 1.18 }, { scale: 1, duration: 1.8, ease: EASE_OUT, clearProps: "scale" }, 0.1);
+    }
   });
 }
 
 /**
- * Staggered fade-and-rise for data-reveal-group / data-reveal-item. On mobile
+ * Splits `el` and plays the animation `build` makes once it scrolls into view.
+ * The trigger lives outside the split: SplitText re-splits on resize and font
+ * swaps, and a trigger created (or killed by `once`) inside that callback can
+ * land in the middle of ScrollTrigger's refresh and corrupt every position on
+ * the page. Re-splits after the reveal just jump to the end.
+ */
+function revealOnEnter(
+  el: HTMLElement,
+  { build, ...split }: SplitText.Vars & { build: (self: SplitText) => gsap.core.Animation }
+) {
+  let played = false;
+  let anim: gsap.core.Animation | undefined;
+  SplitText.create(el, {
+    ...split,
+    autoSplit: true,
+    onSplit: (self) => {
+      anim = build(self);
+      if (played) anim.progress(1);
+      return anim;
+    },
+  });
+  ScrollTrigger.create({
+    trigger: el,
+    start: "top 85%",
+    onEnter: () => {
+      if (played) return;
+      played = true;
+      anim?.play();
+    },
+  });
+}
+
+/**
+ * Rises out of an invisible floor: the element slides up while a mask opens
+ * from its bottom edge, so it seems to come up from behind the line below.
+ */
+function wipeUp(vars: gsap.TweenVars = {}): [gsap.TweenVars, gsap.TweenVars] {
+  return [
+    { y: 70, clipPath: "inset(100% 0% 0% 0%)" },
+    {
+      y: 0,
+      clipPath: "inset(0% 0% 0% 0%)",
+      duration: 1.3,
+      ease: "power4.out",
+      // Let shadows and hover lifts show again once it has landed.
+      clearProps: "clipPath,transform",
+      ...vars,
+    },
+  ];
+}
+
+/**
+ * Staggered rise-from-a-mask for data-reveal-group / data-reveal-item. On mobile
  * the items stack far apart, so each one gets its own trigger instead of the
  * whole group firing at once (which would finish the lower items off-screen).
  */
@@ -276,24 +301,14 @@ export function revealGroups({ perItem }: { perItem: boolean }) {
     const items = all("[data-reveal-item]", group);
     if (perItem) {
       items.forEach((item) =>
-        gsap.from(item, {
-          y: 32,
-          opacity: 0,
-          duration: 0.9,
-          ease: EASE_OUT,
-          scrollTrigger: { trigger: item, start: "top 90%", once: true },
-        })
+        gsap.fromTo(item, ...wipeUp({ scrollTrigger: { trigger: item, start: "top 90%", once: true } })),
       );
       return;
     }
-    gsap.from(items, {
-      y: 48,
-      opacity: 0,
-      duration: 1,
-      ease: EASE_OUT,
-      stagger: 0.1,
-      scrollTrigger: { trigger: group, start: "top 85%", once: true },
-    });
+    gsap.fromTo(
+      items,
+      ...wipeUp({ stagger: 0.12, scrollTrigger: { trigger: group, start: "top 85%", once: true } }),
+    );
   });
 }
 
@@ -327,230 +342,86 @@ export function keywordMarquee() {
   });
 }
 
-/**
- * Value prop cards on smaller screens: each card, and then its icon, reveals
- * as it arrives. Desktop deals them in one at a time with valueDeal instead.
- */
-export function valueCards() {
-  const grid = one("[data-value-grid]");
-  if (!grid) return;
-
-  all("[data-value-card]", grid).forEach((card) => {
-    gsap
-      .timeline({
-        scrollTrigger: { trigger: card, start: "top 88%", once: true },
-      })
-      .from(card, { y: 32, opacity: 0, duration: 0.9, ease: EASE_OUT })
-      .from(
-        card.querySelector("[data-value-icon]"),
-        { scale: 0, rotate: -30, duration: 0.8, ease: "back.out(2)" },
-        0.3
-      );
+/** The grid's hairlines draw themselves in as each row arrives. */
+export function gridLines() {
+  all("[data-grid-row]").forEach((row) => {
+    const lines = all("[data-grid-line]", row);
+    gsap.from(lines, {
+      scaleX: (_, el: HTMLElement) => (el.dataset.gridLine === "x" ? 0 : 1),
+      scaleY: (_, el: HTMLElement) => (el.dataset.gridLine === "y" ? 0 : 1),
+      duration: 1.4,
+      ease: "power3.inOut",
+      scrollTrigger: { trigger: row, start: "top 92%", once: true },
+    });
   });
 }
 
-/**
- * "Works together", desktop: the cards are dealt in one after the other. Each
- * rises from a deck below the middle of the row, tilted, and fans out into its
- * own column; its icon pops as it lands. The first is dealt as the row scrolls
- * in, then the section holds still while the other two follow.
- */
-export function valueDeal() {
-  const section = one("[data-value-section]");
-  const grid = one("[data-value-grid]");
-  if (!section || !grid) return;
-  const cards = all("[data-value-card]", grid);
-  if (cards.length !== 3) return;
-  const [first, middle, last] = cards;
-
-  // Hold once the whole row is on screen: the row just clear of the bottom
-  // (not the section's padding, so more of the heading stays in view on
-  // short screens), or the section's centre on the centre when it fits.
-  const holdAt = () => {
-    if (section.offsetHeight <= window.innerHeight) return "center center";
-    const below = section.getBoundingClientRect().bottom -
-      grid.getBoundingClientRect().bottom;
-    return `bottom-=${Math.max(0, below - 24)} bottom`;
-  };
-
-  const deal = (
-    tl: gsap.core.Timeline,
-    card: HTMLElement,
-    tilt: number,
-    at: number
-  ) =>
-    tl
-      .fromTo(
-        card,
-        {
-          x: () => middle.offsetLeft - card.offsetLeft,
-          y: () => window.innerHeight * 0.85,
-          rotate: tilt,
-          autoAlpha: 0,
-        },
-        {
-          x: 0,
-          y: 0,
-          rotate: 0,
-          autoAlpha: 1,
-          duration: 1,
-          ease: "power3.out",
-        },
-        at
-      )
-      .from(
-        card.querySelector("[data-value-icon]"),
-        { scale: 0, rotate: -30, duration: 0.45, ease: "back.out(2)" },
-        at + 0.7
-      );
-
-  deal(
-    gsap.timeline({
-      scrollTrigger: {
-        trigger: grid,
-        start: "top bottom",
-        endTrigger: section,
-        end: holdAt,
-        // The row sits inside the section that pins next; measure it as such.
-        pinnedContainer: section,
-        scrub: 0.8,
-        invalidateOnRefresh: true,
-      },
-    }),
-    first,
-    -9,
-    0
-  );
-
-  const held = gsap.timeline({
-    scrollTrigger: {
-      trigger: section,
-      start: holdAt,
-      end: () => `+=${window.innerHeight * 1.4}`,
-      pin: true,
-      scrub: 0.8,
-      invalidateOnRefresh: true,
-      // The pin adds scroll space, so it must be measured before the
-      // triggers further down the page (created earlier) are.
-      refreshPriority: 1,
-    },
-  });
-  deal(held, middle, 4, 0);
-  deal(held, last, 9, 1.1);
-  // A beat with all three in place before the page moves on.
-  held.to({}, { duration: 0.6 });
-}
-
-/** Audience columns: the photo is unclipped bottom-up, and each column's label and bullets follow. */
-export function solutionCards() {
-  all("[data-solution-media]").forEach((media) => {
-    gsap
-      .timeline({
-        defaults: { ease: EASE_OUT },
-        scrollTrigger: { trigger: media, start: "top 80%", once: true },
-      })
-      .fromTo(
-        media,
-        { clipPath: "inset(100% 0% 0% 0%)" },
-        { clipPath: "inset(0% 0% 0% 0%)", duration: 1.4 }
-      )
-      .from(media.querySelector("img"), { scale: 1.15, duration: 1.6 }, 0);
-  });
-
-  all("[data-solution-card]").forEach((card) => {
-    gsap
-      .timeline({
-        defaults: { ease: EASE_OUT },
-        scrollTrigger: { trigger: card, start: "top 80%", once: true },
-      })
-      .from(all("[data-solution-text]", card), {
-        y: 20,
-        opacity: 0,
-        duration: 0.9,
-      })
-      .from(
-        all("[data-solution-point]", card),
-        { x: -12, opacity: 0, duration: 0.8, stagger: 0.07 },
-        0.2
-      )
-      .from(
-        all("[data-solution-point] svg", card),
-        { rotate: -90, duration: 0.8, stagger: 0.07 },
-        0.2
-      );
-  });
-}
-
-/** The dark testimonials panel grows from an inset rounded card to full bleed. */
-export function testimonialsExpand() {
-  const section = one("[data-testimonials]");
-  if (!section) return;
-
-  gsap.fromTo(
-    section,
-    { clipPath: "inset(0% 4% 0% 4% round 32px)" },
-    {
-      clipPath: "inset(0% 0% 0% 0% round 0px)",
-      ease: "none",
-      scrollTrigger: {
-        trigger: section,
-        start: "top bottom",
-        end: "top 25%",
-        scrub: true,
-      },
-    }
-  );
-}
-
-/**
- * Pricing cards are unclipped from the bottom as they rise. On mobile they
- * stack, so each card triggers on its own.
- */
-export function pricingCards({ perItem }: { perItem: boolean }) {
-  const cards = all("[data-pricing-card]");
-  if (!cards.length) return;
-
-  const groups = perItem ? cards.map((card) => [card]) : [cards];
-  groups.forEach((group) =>
+/** The value icons draw their own strokes once they're on screen. */
+export function valueIcons() {
+  all("[data-value]").forEach((item) => {
+    const paths = item.querySelectorAll(STROKES);
+    if (!paths.length) return;
     gsap.fromTo(
-      group,
-      { y: 80, clipPath: "inset(100% 0% 0% 0% round 16px)" },
+      paths,
+      { drawSVG: "0%" },
       {
-        y: 0,
-        clipPath: "inset(0% 0% 0% 0% round 16px)",
-        duration: 1.3,
-        ease: EASE_OUT,
+        drawSVG: "100%",
+        duration: 1.6,
+        ease: "power2.inOut",
         stagger: 0.12,
-        // Drop the clip afterwards so it doesn't cut off the card shadow.
-        clearProps: "clipPath",
-        scrollTrigger: { trigger: group[0], start: "top 85%", once: true },
-      }
-    )
+        scrollTrigger: { trigger: item, start: "top 85%", once: true },
+      },
+    );
+  });
+}
+
+/**
+ * Leaving the hero: its words sink back and fade under the product screen
+ * that rises over them, so the two sections hand over instead of just
+ * scrolling past each other.
+ */
+export function heroExit() {
+  const content = one("[data-hero-content]");
+  if (!content) return;
+  gsap.to(content, {
+    yPercent: 35,
+    scale: 0.92,
+    opacity: 0.15,
+    ease: "none",
+    scrollTrigger: { trigger: content, start: "top 20%", end: "bottom top", scrub: true },
+  });
+}
+
+/** The product screen rises and settles as the showcase scrolls in. */
+export function showcaseRise() {
+  const showcase = one("[data-showcase]");
+  if (!showcase) return;
+  gsap.fromTo(
+    showcase,
+    { y: 90, scale: 0.94, transformPerspective: 1400, rotateX: 10 },
+    {
+      y: 0,
+      scale: 1,
+      rotateX: 0,
+      ease: "none",
+      scrollTrigger: { trigger: showcase, start: "top bottom", end: "top 25%", scrub: true },
+    },
   );
 }
 
 /**
- * The footer wordmark rises and unclips as the page lifts off the footer,
- * while its dot layers drift past each other.
+ * Evening falls into the footer: a light wash over its navy fades out as it
+ * arrives, while the app card's phone and ribbon rise into place.
  */
-export function footerReveal() {
-  const main = one("[data-landing-main]");
-  const wordmark = one("[data-footer-wordmark]");
-  if (!main || !wordmark) return;
-
-  gsap.fromTo(
-    wordmark,
-    { yPercent: 30, clipPath: "inset(100% 0% 0% 0%)" },
-    {
-      yPercent: 0,
-      clipPath: "inset(0% 0% 0% 0%)",
-      ease: "none",
-      scrollTrigger: {
-        trigger: main,
-        start: "bottom bottom",
-        end: "max",
-        scrub: true,
-      },
-    }
-  );
+export function footerDusk() {
+  const footer = one("[data-landing-footer]");
+  if (!footer) return;
+  const scrub = { trigger: footer, start: "top bottom", end: "top 25%", scrub: true };
+  const dusk = one("[data-footer-dusk]");
+  if (dusk) gsap.fromTo(dusk, { opacity: 0.9 }, { opacity: 0, ease: "power1.in", scrollTrigger: scrub });
+  const phone = one("[data-app-phone]");
+  if (phone) gsap.from(phone, { yPercent: 28, rotate: 4, ease: "none", scrollTrigger: scrub });
+  const ribbon = one("[data-ribbon]");
+  if (ribbon) gsap.from(ribbon, { clipPath: "inset(0 100% 0 0)", ease: "none", scrollTrigger: { ...scrub, end: "top top" } });
 }
+
