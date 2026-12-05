@@ -3,8 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { Download, FileText, Megaphone, WifiOff } from "lucide-react";
+import { Download, ExternalLink, FileText, Megaphone, WifiOff } from "lucide-react";
 
 import { Crumbs } from "@/components/control-tower/ControlTowerParts";
 import { NoticeBox } from "@/components/notifications/NotificationParts";
@@ -16,23 +15,23 @@ import {
   NOTIFICATIONS_PATH,
   formatDateTime,
   senderRoleLabels,
-  studentNotificationQueries,
-  useAnnouncements,
+  useAnnouncement,
   type Announcement,
   type AnnouncementAttachment,
+  type AnnouncementLink,
 } from "@/lib/student-notifications";
 import { formatFileSize } from "@/lib/utils";
 
 export default function AnnouncementPage() {
   const { announcementId } = useParams<{ announcementId: string }>();
-  const query = useQuery(studentNotificationQueries.announcement(announcementId));
-  const { markRead } = useAnnouncements();
+  const { query, announcement, markRead } = useAnnouncement(announcementId);
 
-  const announcement = query.data;
+  /* Opening it marks its inbox notification read, once that has loaded. */
+  const unread = announcement ? !announcement.isRead : false;
   React.useEffect(() => {
-    if (announcement && !announcement.isRead) markRead(announcement.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per announcement
-  }, [announcement?.id]);
+    if (unread) markRead();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once each time it shows as unread
+  }, [unread]);
 
   return (
     <div className="mx-auto flex w-full max-w-180 flex-col gap-6">
@@ -115,6 +114,19 @@ function AnnouncementCard({ announcement }: { announcement: Announcement }) {
         ))}
       </div>
 
+      {announcement.links.length > 0 && (
+        <div className="mt-8">
+          <p className="text-sm text-neutral-800">
+            {announcement.links.length === 1 ? "Link" : "Links"}
+          </p>
+          <ul className="mt-4 flex flex-col gap-2">
+            {announcement.links.map((link) => (
+              <LinkItem key={link.id} link={link} />
+            ))}
+          </ul>
+        </div>
+      )}
+
       {announcement.attachments.length > 0 && (
         <div className="mt-8">
           <p className="text-sm text-neutral-800">
@@ -128,6 +140,28 @@ function AnnouncementCard({ announcement }: { announcement: Announcement }) {
         </div>
       )}
     </article>
+  );
+}
+
+/* A link the sender added: its label, or the address when it has none. Opens in a new tab. */
+function LinkItem({ link }: { link: AnnouncementLink }) {
+  return (
+    <li>
+      <a
+        href={link.url}
+        target="_blank"
+        rel="noreferrer"
+        className="flex items-center gap-4 rounded-xl bg-neutral-100 px-5 py-4 hover:bg-neutral-200/70"
+      >
+        <ExternalLink className="size-5 shrink-0 text-neutral-500" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm text-neutral-800">{link.label || link.url}</span>
+          {link.label && (
+            <span className="block truncate font-work text-xs text-neutral-500">{link.url}</span>
+          )}
+        </span>
+      </a>
+    </li>
   );
 }
 
