@@ -20,6 +20,7 @@ import {
   type InstructorTrack,
 } from "@/lib/instructor";
 import { liveSessionQueries, type LiveSession } from "@/lib/live-sessions";
+import { myMenteesQuery, type MyMentee } from "@/lib/mentors";
 import {
   isAwaitingSetup,
   platformQueries,
@@ -58,7 +59,21 @@ export type SearchGroup =
   | "requests";
 
 /* Whose search it is. Each area searches only what its role can open, and links into its own pages. */
-export type SearchScope = "admin" | "instructor" | "student" | "platform-admin";
+export type SearchScope = "admin" | "instructor" | "mentor" | "student" | "platform-admin";
+
+const searchScopeNames: readonly string[] = [
+  "admin",
+  "instructor",
+  "mentor",
+  "student",
+  "platform-admin",
+];
+
+/* The scope for an area's root path, e.g. "/mentor", or null where the area has no search. */
+export function searchScopeOf(basePath: string) {
+  const name = basePath.replace(/^\//, "");
+  return searchScopeNames.includes(name) ? (name as SearchScope) : null;
+}
 
 type ScopeConfig = {
   groups: readonly { value: SearchGroup; label: string }[];
@@ -100,6 +115,19 @@ export const searchScopes: Record<SearchScope, ScopeConfig> = {
       "You can search your students' names and emails, your tracks, curriculum content and live session titles.",
     peopleNote: "Students are matched by name or email.",
     placeholder: "Search students, tracks, curriculum…",
+  },
+  mentor: {
+    groups: [
+      { value: "people", label: "My students" },
+      { value: "sessions", label: "Live sessions" },
+    ],
+    label: "Search your students and live sessions",
+    intro: "Find your students and live sessions.",
+    startTitle: "Search your mentoring",
+    searchable:
+      "You can search your students' names, emails and cohorts, and live session titles.",
+    peopleNote: "Students are matched by name, email or cohort.",
+    placeholder: "Search students, sessions…",
   },
   student: {
     groups: [
@@ -355,6 +383,21 @@ export function studentResults(students: InstructorStudent[], query: string) {
             ? "Invited"
             : undefined,
       score: scoreMatch(query, user.name, [user.email]),
+    })),
+  );
+}
+
+/* A mentor's students, from their active mentorships. */
+export function menteeResults(mentees: MyMentee[], query: string) {
+  return ranked(
+    mentees.map(({ student: { user, cohort } }) => ({
+      id: user.id,
+      kind: "student" as const,
+      title: user.name,
+      subtitle: `Student · ${cohort.name} · ${user.email}`,
+      href: `/mentor/students/${user.id}`,
+      image: user.image,
+      score: scoreMatch(query, user.name, [user.email, cohort.name]),
     })),
   );
 }
@@ -981,9 +1024,67 @@ export function usePlatformSearch(
   };
 }
 
+/* Mentor search: their own students and the live sessions they can see. Neither has a search endpoint, so both lists load once (when `enabled`) and are filtered here. */
+export function useMentorSearch(
+  rawQuery: string,
+  { enabled = true, debounce = 250 }: { enabled?: boolean; debounce?: number } = {},
+): SearchState {
+  const query = useDebounced(rawQuery.trim(), debounce);
+  const active = query.length >= minQueryLength;
+  const [range] = React.useState(sessionWindow);
+
+  const mentees = useQuery({ ...myMenteesQuery(), enabled });
+  const sessions = useQuery({ ...liveSessionQueries.list(range), enabled });
+  const now = useCurrentMinute() ?? 0;
+
+  const waiting = active && enabled;
+  return {
+    query: active ? query : "",
+    results: {
+      people: active ? menteeResults(mentees.data ?? [], query) : [],
+      cohorts: [],
+      tracks: [],
+      curriculum: [],
+      assignments: [],
+      sessions: active
+        ? sessionResults(sessions.data ?? [], query, now, "mentor")
+        : [],
+      academies: [],
+      requests: [],
+    },
+    loading: {
+      people: waiting && mentees.isPending,
+      cohorts: false,
+      tracks: false,
+      curriculum: false,
+      assignments: false,
+      sessions: waiting && sessions.isPending,
+      academies: false,
+      requests: false,
+    },
+    failed: {
+      people: mentees.isError,
+      cohorts: false,
+      tracks: false,
+      curriculum: false,
+      assignments: false,
+      sessions: sessions.isError,
+      academies: false,
+      requests: false,
+    },
+    peopleTotal: 0,
+    retry: () => {
+      for (const failed of [mentees, sessions]) {
+        if (failed.isError) void failed.refetch();
+      }
+    },
+  };
+}
+
 const scopeSearches = {
   admin: useAdminSearch,
   instructor: useInstructorSearch,
+  mentor: useMentorSearch,
   student: useStudentSearch,
   "platform-admin": usePlatformSearch,
 } satisfies Record<SearchScope, typeof useAdminSearch>;
