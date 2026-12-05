@@ -117,6 +117,8 @@ export function ParticipantsPanel({
   onCamerasOff,
   onDisableScreenShare,
   onInvite,
+  removed = [],
+  onReadmit,
 }: {
   participants: Participant[];
   isHost: boolean;
@@ -133,6 +135,9 @@ export function ParticipantsPanel({
   onDisableScreenShare: () => void;
   /** Brings people into the call; left out for those who can't search the academy. */
   onInvite?: (people: { id: string; name: string }[]) => Promise<void>;
+  /** People the host removed during this call, who can be let back in. */
+  removed?: { identity: string; name: string }[];
+  onReadmit?: (person: { identity: string; name: string }) => void;
 }) {
   const [actionsOpen, setActionsOpen] = React.useState(false);
   const [adding, setAdding] = React.useState(false);
@@ -178,6 +183,27 @@ export function ParticipantsPanel({
           />
         ))}
       </ul>
+
+      {isHost && onReadmit && removed.length > 0 && (
+        <section aria-label="Removed" className="flex flex-col gap-1">
+          <h3 className="text-sm font-medium text-room-text-muted">Removed</h3>
+          <ul className="flex flex-col gap-1">
+            {removed.map((person) => (
+              <li key={person.identity} className="flex min-h-[52px] items-center gap-4">
+                <PersonAvatar name={person.name} colorKey={person.identity} size={36} className="size-[38px]" />
+                <p className="min-w-0 flex-1 truncate text-base text-white">{person.name}</p>
+                <button
+                  type="button"
+                  onClick={() => onReadmit(person)}
+                  className="flex h-9 cursor-pointer items-center rounded-xl border border-room-panel-border bg-room-panel-raised px-3 text-sm font-medium text-white transition-colors hover:bg-room-control-hover"
+                >
+                  Let back in
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {isHost && (
         <section className="rounded-xl border border-room-panel-border bg-room-panel-raised">
