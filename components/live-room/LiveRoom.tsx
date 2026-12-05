@@ -300,7 +300,7 @@ export function LiveRoom({
       ) : stage.name === "connecting" ? (
         <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4">
           <Spinner className="size-8 text-room-active" />
-          <p className="text-base text-room-text">Joining {title}…</p>
+          <p className="text-base text-room-text">Joining live session…</p>
         </div>
       ) : stage.name === "room" ? (
         <LiveKitRoom

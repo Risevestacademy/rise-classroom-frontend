@@ -16,6 +16,7 @@ import { AttendanceTab } from "@/components/student-profile/AttendanceTab";
 import { NotesTab } from "@/components/student-profile/NotesTab";
 import {
   ActivityTimeline,
+  type TimelineGroup,
   BrandBadge,
   Card,
   CardHeader,
@@ -894,22 +895,24 @@ function OverviewMetric({
   );
 }
 
+/* One timeline group per day, holding that day's activities in order. A group per activity would repeat a day's label, and the label is the group's key. */
+function activityByDay(
+  activities: readonly { title: string; detail: string; date: string }[],
+): TimelineGroup[] {
+  const days = new Map<string, TimelineGroup["items"][number][]>();
+  for (const { title, detail, date } of activities) {
+    const items = days.get(date) ?? [];
+    items.push({ time: date, title, detail });
+    days.set(date, items);
+  }
+  return Array.from(days, ([label, items]) => ({ label, items }));
+}
+
 function ActivityOverviewCard() {
   return (
     <Card className="gap-4">
       <CardHeader title="Recent Activities" />
-      <ActivityTimeline
-        groups={uiDummyStudent.recentActivity.map((activity) => ({
-          label: activity.date,
-          items: [
-            {
-              time: activity.date,
-              title: activity.title,
-              detail: activity.detail,
-            },
-          ],
-        }))}
-      />
+      <ActivityTimeline groups={activityByDay(uiDummyStudent.recentActivity)} />
     </Card>
   );
 }

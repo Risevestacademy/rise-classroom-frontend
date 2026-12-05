@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Field } from "@base-ui/react/field";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 
 import {
@@ -13,7 +14,6 @@ import {
   UserMultiple,
   Video,
 } from "@/assets/icons";
-import { AudiencePicker } from "@/components/announcements/AudiencePicker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,37 +27,46 @@ import { Label } from "@/components/ui/label";
 import { SelectInput } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  announcementCategories,
-  audienceLabel,
-  type AdminAnnouncement,
-  type AnnouncementAudience,
-  type AnnouncementCategory,
+  announcementQueries,
+  attachmentAccept,
+  createAnnouncement,
+  publishAnnouncement,
+  uploadAnnouncementAttachment,
 } from "@/lib/announcements";
 import { formatFileSize } from "@/lib/utils";
 
 const attachmentKinds = [
-  { label: "Photo", accept: "image/*", icon: Image01 },
-  { label: "Video", accept: "video/*", icon: Video },
-  { label: "File", accept: undefined, icon: Attachment },
+  { label: "Photo", accept: attachmentAccept.photo, icon: Image01 },
+  { label: "Video", accept: attachmentAccept.video, icon: Video },
+  { label: "File", accept: attachmentAccept.file, icon: Attachment },
 ] as const;
 
-// The Category and Audience fields aren't base-ui Fields, so they use a
+// The Cohort and Audience fields aren't base-ui Fields, so they use a
 // plain label styled like <Label>, without its "(Optional)" marker.
 const labelClass = "flex items-center gap-1 py-0.5 text-sm font-medium text-text-primary";
 
-const categoryOptions = announcementCategories.map(({ value, label }) => ({
-  value,
-  label,
-}));
+const chevron = <ArrowDown01 className="size-4" />;
+
+type Option = { value: string; label: string };
+
+/** The cohorts and tracks the sender may announce to. */
+export type AudienceOptions = {
+  cohorts: Option[];
+  tracksFor: (cohortId: string) => Option[];
+  /** Admins can send to a whole cohort; mentors only to their tracks. */
+  wholeCohort: boolean;
+  defaultCohortId?: string;
+};
+
+const WHOLE_COHORT = "cohort";
 
 /** The New announcement button and the form it opens. */
 export function CreateAnnouncementDialog({
-  fixedAudience,
-  onPublish,
+  audience,
+  onSaved,
 }: {
-  /** Replaces the Audience picker with this, when the sender can't choose. */
-  fixedAudience?: AnnouncementAudience;
-  onPublish: (announcement: AdminAnnouncement) => void;
+  audience: AudienceOptions;
+  onSaved: (message: string) => void;
 }) {
   const [open, setOpen] = React.useState(false);
 
@@ -71,10 +80,10 @@ export function CreateAnnouncementDialog({
       <DialogContent className="w-151 p-6 sm:p-6">
         {open && (
           <AnnouncementForm
-            fixedAudience={fixedAudience}
+            audience={audience}
             onCancel={() => setOpen(false)}
-            onPublish={(announcement) => {
-              onPublish(announcement);
+            onSaved={(message) => {
+              onSaved(message);
               setOpen(false);
             }}
           />
@@ -85,40 +94,72 @@ export function CreateAnnouncementDialog({
 }
 
 function AnnouncementForm({
-  fixedAudience,
+  audience,
   onCancel,
-  onPublish,
+  onSaved,
 }: {
-  fixedAudience?: AnnouncementAudience;
+  audience: AudienceOptions;
   onCancel: () => void;
-  onPublish: (announcement: AdminAnnouncement) => void;
+  onSaved: (message: string) => void;
 }) {
+  const queryClient = useQueryClient();
   const [title, setTitle] = React.useState("");
   const [content, setContent] = React.useState("");
-  const [category, setCategory] = React.useState<AnnouncementCategory | "">("");
-  const [audience, setAudience] = React.useState<AnnouncementAudience | null>(
-    fixedAudience ?? null,
+  const [cohortId, setCohortId] = React.useState(
+    audience.defaultCohortId ??
+      (audience.cohorts.length === 1 ? audience.cohorts[0].value : ""),
   );
+  const tracks = cohortId ? audience.tracksFor(cohortId) : [];
+  const [target, setTarget] = React.useState("");
+  const audienceOptions = [
+    ...(audience.wholeCohort ? [{ value: WHOLE_COHORT, label: "Whole cohort" }] : []),
+    ...tracks.map((track) => ({ value: track.value, label: `${track.label} track` })),
+  ];
+  // With one choice there's nothing to pick.
+  const audienceValue =
+    target || (audienceOptions.length === 1 ? audienceOptions[0].value : "");
   const [files, setFiles] = React.useState<File[]>([]);
 
-  const canPublish = Boolean(title.trim() && content.trim() && category);
+  const save = useMutation({
+    mutationFn: async (publish: boolean) => {
+      const draft = await createAnnouncement({
+        title: title.trim(),
+        description: content.trim(),
+        cohortId,
+        trackId: audienceValue === WHOLE_COHORT ? null : audienceValue,
+      });
+      const failed: string[] = [];
+      for (const file of files) {
+        await uploadAnnouncementAttachment(draft.id, file).catch(() =>
+          failed.push(file.name),
+        );
+      }
+      // Without every file it's kept as a draft, so nothing goes out incomplete.
+      if (publish && failed.length === 0) await publishAnnouncement(draft.id);
+      return { published: publish && failed.length === 0, failed };
+    },
+    onSuccess: ({ published, failed }) => {
+      void queryClient.invalidateQueries({ queryKey: announcementQueries.all() });
+      onSaved(
+        failed.length > 0
+          ? `Saved as a draft, but ${failed.join(", ")} couldn't be attached.`
+          : published
+            ? "Announcement published."
+            : "Saved as a draft.",
+      );
+    },
+  });
+
+  const canSave = Boolean(
+    title.trim() && content.trim() && cohortId && audienceValue && !save.isPending,
+  );
 
   return (
     <form
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!category) return;
-        // PENDING-BACKEND: there's no endpoint to publish an announcement or
-        // upload its attachments yet, so it only joins this page's list.
-        onPublish({
-          id: crypto.randomUUID(),
-          title: title.trim(),
-          content: content.trim(),
-          category,
-          audience: audience ?? { type: "EVERYONE" },
-          publishedAt: new Date().toISOString(),
-        });
+        save.mutate(true);
       }}
     >
       <DialogHeader className="min-h-10 justify-center">
@@ -133,6 +174,7 @@ function AnnouncementForm({
         inputProps={{
           placeholder: "Enter a clear and concise title",
           value: title,
+          maxLength: 255,
           onChange: (event) => setTitle(event.target.value),
           leadingIcon: null,
         }}
@@ -142,6 +184,7 @@ function AnnouncementForm({
         <Label required>Content</Label>
         <Textarea
           value={content}
+          maxLength={10000}
           onChange={(event) => setContent(event.target.value)}
           placeholder="Write your announcement"
           className="min-h-19 text-[13px]/4.5"
@@ -150,52 +193,64 @@ function AnnouncementForm({
 
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
-          <label htmlFor="announcement-category" className={labelClass}>
-            Category <span className="text-text-error">*</span>
+          <label htmlFor="announcement-cohort" className={labelClass}>
+            Cohort <span className="text-text-error">*</span>
           </label>
           <SelectInput
-            id="announcement-category"
-            value={category}
-            onChange={setCategory}
-            options={categoryOptions}
-            placeholder="Select a category"
+            id="announcement-cohort"
+            value={cohortId}
+            onChange={(value) => {
+              setCohortId(value);
+              setTarget("");
+            }}
+            options={audience.cohorts}
+            placeholder="Select a cohort"
             leadingIcon={<Rows />}
             className="h-9 px-2.5"
-            chevron={<ArrowDown01 className="size-4" />}
+            chevron={chevron}
           />
         </div>
         <div className="flex flex-col gap-1">
-          {fixedAudience ? (
-            <>
-              <span className={labelClass}>Audience</span>
-              <p className="flex h-9 items-center gap-2.5 rounded-lg border border-border-default bg-surface-subtle px-2.5 text-sm text-text-primary">
-                <UserMultiple className="size-4 shrink-0" />
-                {audienceLabel(fixedAudience)}
-              </p>
-            </>
-          ) : (
-            <>
-              <label htmlFor="announcement-audience" className={labelClass}>
-                Audience
-              </label>
-              <AudiencePicker
-                id="announcement-audience"
-                value={audience}
-                onChange={setAudience}
-              />
-            </>
-          )}
+          <label htmlFor="announcement-audience" className={labelClass}>
+            Audience <span className="text-text-error">*</span>
+          </label>
+          <SelectInput
+            id="announcement-audience"
+            value={audienceValue}
+            onChange={setTarget}
+            options={audienceOptions}
+            placeholder={cohortId ? "Select an audience" : "Pick a cohort first"}
+            disabled={!cohortId}
+            leadingIcon={<UserMultiple />}
+            className="h-9 px-2.5"
+            chevron={chevron}
+          />
         </div>
       </div>
 
       <Attachments files={files} onChange={setFiles} />
 
+      {save.isError && (
+        <p role="alert" className="text-sm text-text-error">
+          {save.error.message}
+        </p>
+      )}
+
       <DialogFooter className="mt-0 gap-4 sm:justify-end">
         <Button type="button" variant="secondary" size="lg" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" size="lg" disabled={!canPublish}>
-          Publish now
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          disabled={!canSave}
+          onClick={() => save.mutate(false)}
+        >
+          Save as draft
+        </Button>
+        <Button type="submit" size="lg" disabled={!canSave}>
+          {save.isPending ? "Saving…" : "Publish now"}
         </Button>
       </DialogFooter>
     </form>

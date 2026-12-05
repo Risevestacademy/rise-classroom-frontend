@@ -335,6 +335,64 @@ function EmptyRow({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Confirms ending a student's mentorship with this mentor. */
+export function UnassignStudentDialog({
+  student,
+  mentorName,
+  open,
+  onOpenChange,
+  onUnassign,
+}: {
+  student: Person;
+  mentorName: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onUnassign: () => Promise<unknown>;
+}) {
+  const unassign = useMutation({
+    mutationFn: onUnassign,
+    onSuccess: () => onOpenChange(false),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="w-[583px]">
+        <div className="flex flex-col gap-6">
+          <DialogHeader>
+            <DialogTitle className={titleClass}>Unassign student</DialogTitle>
+            <DialogDescription className={descriptionClass}>
+              {student.name} will be removed from {mentorName}&apos;s students
+              and won&apos;t have a mentor until you assign one.
+            </DialogDescription>
+          </DialogHeader>
+
+          <PersonCard person={student} />
+
+          {unassign.isError && (
+            <p role="alert" className="font-work text-sm text-text-error">
+              {unassign.error.message}
+            </p>
+          )}
+
+          <DialogFooter className="mt-0 gap-4 sm:justify-end">
+            <Button variant="secondary" size="lg" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="lg"
+              disabled={unassign.isPending}
+              onClick={() => unassign.mutate()}
+            >
+              {unassign.isPending ? "Unassigning…" : "Unassign student"}
+            </Button>
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function ReassignStudentDialog({
   student,
   currentMentor,
@@ -376,11 +434,35 @@ function ReassignStudentForm({
   onReassign: (mentorId: string) => Promise<unknown>;
 }) {
   const mentors = useQuery(mentorQueries.list());
+  const profile = useQuery(adminQueries.user(student.id));
   const [mentorId, setMentorId] = React.useState("");
 
+  // Only mentors on one of the student's cohort and track pairs can take them.
+  const scopeKeys = new Set(
+    (profile.data?.studentProfile ?? []).flatMap((membership) =>
+      (membership.enrollment ?? []).map(
+        (enrollment) => `${membership.cohort?.id}:${enrollment.track?.id}`,
+      ),
+    ),
+  );
   const options = (mentors.data ?? [])
-    .filter((mentor) => mentor.id !== currentMentor.id)
+    .filter(
+      (mentor) =>
+        mentor.id !== currentMentor.id &&
+        staffAssignments(mentor.user).some((assignment) =>
+          scopeKeys.has(`${assignment.cohort?.id}:${assignment.track?.id}`),
+        ),
+    )
     .map((mentor) => ({ value: mentor.id, label: mentor.name }));
+  const isPending = mentors.isPending || profile.isPending;
+  const isError = mentors.isError || profile.isError;
+  const placeholder = isPending
+    ? "Loading mentors…"
+    : isError
+      ? "Couldn’t load mentors"
+      : options.length === 0
+        ? "No other mentors on this student’s track"
+        : "Select a mentor";
 
   const reassign = useMutation({
     mutationFn: (id: string) => onReassign(id),
@@ -404,7 +486,7 @@ function ReassignStudentForm({
       <Select
         label="New mentor"
         required
-        placeholder={mentors.isPending ? "Loading mentors…" : "Select a mentor"}
+        placeholder={placeholder}
         value={mentorId}
         onChange={setMentorId}
         options={options}

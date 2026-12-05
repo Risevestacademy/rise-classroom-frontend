@@ -93,9 +93,9 @@ const overviewDescriptions: Record<ProfileRole, string> = {
   mentor: "Your account, bio and the students you mentor",
 };
 
-/* What Edit profile changes; mentors also write a bio. */
+/* What Edit profile changes; students also add a location and description, mentors a bio. */
 const editDescriptions: Record<ProfileRole, string> = {
-  student: "Update your display name and phone number",
+  student: "Update your photo, display name, phone number, location and description",
   instructor: "Update your display name and phone number",
   mentor: "Update your display name, phone number and bio",
 };
@@ -185,7 +185,7 @@ export function ProfileOverviewScreen() {
           <Button
             variant="secondary"
             size="medium"
-            className="w-full bg-white text-neutral-800"
+            className="w-full bg-white text-text-error"
             onClick={() => setLogOutOpen(true)}
           >
             <LogOut />
@@ -514,21 +514,32 @@ function EditProfileForm({ profile }: { profile: MyProfile }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const trackField = useTrackField(profile);
-  const withBio = role === "mentor";
+  /* Mentors call it a bio; students call it a description. Both are `description`. */
+  const withBio = role === "mentor" || role === "student";
+  const bioLabel = role === "student" ? "Description" : "Bio";
+  const bioPlaceholder =
+    role === "student"
+      ? "A little about yourself and what you’re learning"
+      : "What you do, and how you can help your students";
+  const withLocation = role === "student";
   const bioId = React.useId();
 
   const initialName = profile.displayName?.trim() ?? "";
   const initialPhone = profile.phoneNumber ?? "";
+  const initialLocation = profile.location?.trim() ?? "";
   const initialBio = profile.description?.trim() ?? "";
   const [name, setName] = React.useState(initialName);
   const [phone, setPhone] = React.useState(initialPhone);
+  const [location, setLocation] = React.useState(initialLocation);
   const [bio, setBio] = React.useState(initialBio);
   const [submitted, setSubmitted] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
 
   const trimmedName = name.trim();
   const trimmedPhone = phone.trim();
+  const trimmedLocation = location.trim();
   const trimmedBio = bio.trim();
+  const locationChanged = withLocation && trimmedLocation !== initialLocation;
   const bioChanged = withBio && trimmedBio !== initialBio;
   const nameError =
     submitted && !trimmedName && initialName ? "Enter a display name" : null;
@@ -537,7 +548,10 @@ function EditProfileForm({ profile }: { profile: MyProfile }) {
       ? "Enter a valid phone number"
       : null;
   const isDirty =
-    trimmedName !== initialName || trimmedPhone !== initialPhone || bioChanged;
+    trimmedName !== initialName ||
+    trimmedPhone !== initialPhone ||
+    locationChanged ||
+    bioChanged;
 
   const save = useMutation({
     mutationFn: updateMyProfile,
@@ -568,6 +582,7 @@ function EditProfileForm({ profile }: { profile: MyProfile }) {
     save.mutate({
       ...(trimmedName !== initialName && { displayName: trimmedName }),
       ...(trimmedPhone !== initialPhone && { phoneNumber: trimmedPhone }),
+      ...(locationChanged && { location: trimmedLocation }),
       /* An emptied bio is sent as "", which the API takes as clearing it. */
       ...(bioChanged && { description: trimmedBio }),
     });
@@ -617,17 +632,33 @@ function EditProfileForm({ profile }: { profile: MyProfile }) {
             }}
           />
 
+          {withLocation && (
+            <FormField
+              label="Location"
+              inputProps={{
+                size: "medium",
+                leadingIcon: null,
+                value: location,
+                maxLength: 100,
+                placeholder: "Lagos, Nigeria",
+                autoComplete: "address-level2",
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                  setLocation(event.target.value),
+              }}
+            />
+          )}
+
           {withBio && (
             <div className="flex flex-col gap-1.5">
               <label htmlFor={bioId} className="text-sm font-medium text-neutral-800">
-                Bio
+                {bioLabel}
               </label>
               <Textarea
                 id={bioId}
                 value={bio}
                 maxLength={bioMaxLength}
                 onChange={(event) => setBio(event.target.value)}
-                placeholder="What you do, and how you can help your students"
+                placeholder={bioPlaceholder}
                 className="min-h-28"
               />
               <p className="flex justify-between gap-3 text-xs text-neutral-400">

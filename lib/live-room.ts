@@ -30,9 +30,7 @@ export const LABEL_ATTRIBUTE = "label";
 /** A link to the person's profile photo, for their tile and avatar. */
 export const AVATAR_ATTRIBUTE = "avatar";
 export const HAND_ATTRIBUTE = "hand";
-/** A feedback signal someone has left up, e.g. "slower". */
-export const FEEDBACK_ATTRIBUTE = "feedback";
-/** Data channel topic for emoji reactions. */
+/** Data channel topic for emoji reactions, and feedback sent as `feedback:<value>`. */
 export const REACTIONS_TOPIC = "reactions";
 /** Data channel topic the host uses to tell everyone the session has ended. */
 export const SESSION_TOPIC = "rise.session";
@@ -40,13 +38,15 @@ export const SESSION_TOPIC = "rise.session";
 /** One-off reactions that float up the room. */
 export const reactionEmojis = ["💖", "😩", "😂", "😍", "😝", "🤒", "😭", "😳", "🤓", "😎", "👏🏾"] as const;
 
-/** Feedback that stays on someone's tile until they clear it. */
+export const FEEDBACK_PREFIX = "feedback:";
+
+/** Feedback that floats up the room like a reaction, with what it means. */
 export const feedbackOptions = [
-  { value: "yes", label: "Answering Yes", emoji: "👍🏾" },
-  { value: "no", label: "Answering No", emoji: "❌" },
-  { value: "go", label: "Asking You to Go", emoji: "➡️" },
-  { value: "slower", label: "Slower", emoji: "🐌" },
-  { value: "faster", label: "Faster", emoji: "🛼" },
+  { value: "yes", label: "Answering Yes", emoji: "👍🏾", said: "said yes" },
+  { value: "no", label: "Answering No", emoji: "❌", said: "said no" },
+  { value: "go", label: "Asking You to Go", emoji: "➡️", said: "asked to go ahead" },
+  { value: "slower", label: "Slower", emoji: "🐌", said: "asked to go slower" },
+  { value: "faster", label: "Faster", emoji: "🛼", said: "asked to go faster" },
 ] as const;
 
 /**
@@ -170,6 +170,10 @@ export const muteParticipant = (sessionId: string, identity: string) =>
 /** Removes someone for the rest of the session, until a host readmits them. */
 export const removeParticipant = (sessionId: string, identity: string) =>
   api.delete(`/live-sessions/${sessionId}/participants/${encodeURIComponent(identity)}`);
+
+/** Lets someone the host removed join again; they rejoin with a new token. */
+export const readmitParticipant = (sessionId: string, identity: string) =>
+  api.post(`/live-sessions/${sessionId}/participants/${encodeURIComponent(identity)}/readmit`);
 
 /** Hosts and moderators keep their microphones and cameras. */
 export const muteEveryone = (sessionId: string) => api.post(`/live-sessions/${sessionId}/mute-all`);

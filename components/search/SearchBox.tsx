@@ -13,11 +13,12 @@ import {
 import { SearchField } from "@/components/ui/search-field";
 import {
   minQueryLength,
-  searchGroups,
+  searchScopes,
   searchHref,
-  useAdminSearch,
+  useScopedSearch,
   useRecentSearches,
   type SearchResult,
+  type SearchScope,
 } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -42,12 +43,13 @@ function isTyping(target: EventTarget | null) {
  * The top bar's search. Typing shows the best few matches of each kind;
  * Enter (or "See all results") opens the search page. "/" or Ctrl/⌘ K
  * focuses it from anywhere. On the search page it edits that page's query.
+ * `scope` picks whose data it searches and which area its links open in.
  */
-export function AdminSearchBox() {
+export function SearchBox({ scope = "admin" }: { scope?: SearchScope }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const onSearchPage = pathname === "/admin/search";
+  const onSearchPage = pathname === `/${scope}/search`;
   const pageQuery = onSearchPage ? (params.get("q") ?? "") : "";
 
   const [value, setValue] = React.useState(pageQuery);
@@ -57,7 +59,7 @@ export function AdminSearchBox() {
   const [activeIndex, setActiveIndex] = React.useState(-1);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const listId = React.useId();
-  const { recent, add } = useRecentSearches();
+  const { recent, add } = useRecentSearches(scope);
 
   // Follows the page's query, e.g. after a recent search on the page is picked.
   const [syncedQuery, setSyncedQuery] = React.useState(pageQuery);
@@ -66,7 +68,9 @@ export function AdminSearchBox() {
     setValue(pageQuery);
   }
 
-  const search = useAdminSearch(value, { enabled: armed && !onSearchPage });
+  const search = useScopedSearch(scope, value, {
+    enabled: armed && !onSearchPage,
+  });
 
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -86,7 +90,7 @@ export function AdminSearchBox() {
 
   const options: Option[] = searching
     ? [
-        ...searchGroups.flatMap(({ value: group, label }) =>
+        ...searchScopes[scope].groups.flatMap(({ value: group, label }) =>
           search.results[group].slice(0, perGroup).map(
             (result): Option => ({
               type: "result",
@@ -97,12 +101,12 @@ export function AdminSearchBox() {
             }),
           ),
         ),
-        { type: "all", id: `${listId}-all`, href: searchHref(trimmed) },
+        { type: "all", id: `${listId}-all`, href: searchHref(trimmed, undefined, scope) },
       ]
     : recent.map((query) => ({
         type: "recent",
         id: `${listId}-recent-${query}`,
-        href: searchHref(query),
+        href: searchHref(query, undefined, scope),
         query,
       }));
 
@@ -127,7 +131,7 @@ export function AdminSearchBox() {
   function go(option: Option | undefined) {
     if (option?.type === "recent") add(option.query);
     else if (trimmed) add(trimmed);
-    const href = option?.href ?? (trimmed ? searchHref(trimmed) : null);
+    const href = option?.href ?? (trimmed ? searchHref(trimmed, undefined, scope) : null);
     if (!href) return;
     setOpen(false);
     inputRef.current?.blur();
@@ -175,7 +179,7 @@ export function AdminSearchBox() {
         }}
         onKeyDown={onKeyDown}
         placeholder="Search"
-        label="Search people, cohorts, curriculum and sessions"
+        label={searchScopes[scope].label}
         role="combobox"
         aria-expanded={showPanel}
         aria-controls={listId}
@@ -295,14 +299,39 @@ export function AdminSearchBox() {
 }
 
 /** Below `md` the box is hidden, so the bar shows a button to the search page. */
-export function AdminSearchButton() {
+export function SearchButton({ scope = "admin" }: { scope?: SearchScope }) {
   return (
     <Link
-      href="/admin/search"
+      href={`/${scope}/search`}
       aria-label="Search"
       className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-icon-primary hover:bg-neutral-200 md:hidden"
     >
       <Search01 className="size-5" />
     </Link>
+  );
+}
+
+/* The search as a top bar shows it: the box from `md` up, a button to the search page below that. */
+export function TopNavSearch({ scope }: { scope: SearchScope }) {
+  return (
+    <>
+      {/* Reads the URL, so it waits for the page to render on the client. */}
+      <React.Suspense
+        fallback={
+          <div className="hidden md:block">
+            <SearchField
+              value=""
+              onValueChange={() => {}}
+              placeholder="Search"
+              className="h-10 w-50 lg:w-60"
+              inputClassName="text-sm"
+            />
+          </div>
+        }
+      >
+        <SearchBox scope={scope} />
+      </React.Suspense>
+      <SearchButton scope={scope} />
+    </>
   );
 }

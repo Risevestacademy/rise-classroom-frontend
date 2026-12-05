@@ -1,6 +1,6 @@
 import type { WeeklyTask } from "@/lib/instructor";
 import { notificationText } from "@/lib/notification-text";
-import type { TrackProgress } from "@/lib/student";
+import { taskHref, type TrackProgress } from "@/lib/student";
 import { assignmentHref, type StudentSubmission } from "@/lib/student-assignments";
 import type { StudentNotification } from "@/lib/student-notifications";
 import {
@@ -139,7 +139,7 @@ export function upcomingDeadlines(
       kind: "Weekly task" as const,
       dueAt: task.dueDate,
       state: state(task.dueDate, task.status === "IN_PROGRESS"),
-      href: null,
+      href: taskHref(task.id),
     }));
 
   return [...assignments, ...weeklyTasks]

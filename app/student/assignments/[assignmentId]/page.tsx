@@ -22,6 +22,10 @@ import { FileDropzone, type UploadedFile } from "@/components/ui/file-upload";
 import { Label } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  SubmitConfirmDialog,
+  type WorkAction,
+} from "@/components/assignments/SubmitConfirmDialog";
 import { SubmittedWork } from "@/components/assignments/SubmittedWork";
 import { Notice } from "@/components/lessons/Notice";
 import { ResourceRow } from "@/components/lessons/ResourceRow";
@@ -74,6 +78,11 @@ function SubmissionForm({
   const [text, setText] = useState(submission?.textContent ?? "");
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  /* Which action is waiting on the student's say-so, if any. The last one is
+     kept so the dialog keeps its wording while it closes. */
+  const [confirming, setConfirming] = useState<WorkAction | null>(null);
+  const [lastAction, setLastAction] = useState<WorkAction>("submit");
+  if (confirming && confirming !== lastAction) setLastAction(confirming);
 
   const linkInvalid = link.trim() !== "" && !toHttpUrl(link.trim());
   const pickedFile = files[0]?.file ?? null;
@@ -120,6 +129,7 @@ function SubmissionForm({
       setFiles([]);
       setSavedAt(new Date().toISOString());
     },
+    onSettled: () => setConfirming(null),
   });
 
   const submit = useMutation({
@@ -141,118 +151,141 @@ function SubmissionForm({
         queryKey: studentAssignmentKeys.allSubmissions,
       });
     },
+    /* A failure shows under the form, so the dialog steps aside either way. */
+    onSettled: () => setConfirming(null),
   });
 
   const busy = save.isPending || submit.isPending;
   const error = save.error ?? submit.error;
   const pastDue = isPastDue(assignment.dueAt);
+  const work =
+    type === "LINK"
+      ? link.trim()
+      : type === "TEXT"
+        ? text.trim()
+        : (pickedFile?.name ?? submission?.fileName ?? "Saved file");
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (hasWork && !busy) submit.mutate();
-      }}
-      className="flex flex-col gap-5"
-    >
-      {type === "LINK" && (
-        <FormField
-          label="Link to your work"
-          required
-          invalid={linkInvalid}
-          error={linkInvalid ? "Enter a full link, starting with https://" : undefined}
-          hint={linkInvalid ? undefined : "For example a Figma file, Google Doc or GitHub repo"}
-          inputProps={{
-            type: "basic",
-            size: "medium",
-            value: link,
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-              setLink(event.target.value),
-            placeholder: "https://",
-            leadingIcon: <Link2 />,
-          }}
-        />
-      )}
+    <>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          /* Submitting can't be undone, so the student checks their work first. */
+          if (hasWork && !busy) setConfirming("submit");
+        }}
+        className="flex flex-col gap-5"
+      >
+        {type === "LINK" && (
+          <FormField
+            label="Link to your work"
+            required
+            invalid={linkInvalid}
+            error={linkInvalid ? "Enter a full link, starting with https://" : undefined}
+            hint={linkInvalid ? undefined : "For example a Figma file, Google Doc or GitHub repo"}
+            inputProps={{
+              type: "basic",
+              size: "medium",
+              value: link,
+              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                setLink(event.target.value),
+              placeholder: "https://",
+              leadingIcon: <Link2 />,
+            }}
+          />
+        )}
 
-      {type === "TEXT" && (
-        <Field.Root className="flex flex-col">
-          <Label required>Your answer</Label>
-          <div className="mt-1.5">
-            <Textarea
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="Write your answer here"
-              className="min-h-48"
+        {type === "TEXT" && (
+          <Field.Root className="flex flex-col">
+            <Label required>Your answer</Label>
+            <div className="mt-1.5">
+              <Textarea
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                placeholder="Write your answer here"
+                className="min-h-48"
+              />
+            </div>
+          </Field.Root>
+        )}
+
+        {type === "FILE_UPLOAD" && (
+          <div className="flex flex-col gap-3">
+            {submission?.fileUrl && files.length === 0 && (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-medium text-neutral-700">Saved file</p>
+                <SubmittedWork work={submission} />
+              </div>
+            )}
+            <FileDropzone
+              label={submission?.fileUrl ? "Replace file" : "Your file"}
+              files={files}
+              onChange={setFiles}
+              createFile={(file) => ({
+                id: `${file.name}-${file.lastModified}`,
+                name: file.name,
+                sizeBytes: file.size,
+                file,
+              })}
+              extensions={submissionFileExtensions}
+              maxBytes={submissionFileMaxBytes}
+              formatsLabel="PDF, DOCX, PPTX, XLSX, ZIP, JPG, PNG and MP4"
+              multiple={false}
             />
           </div>
-        </Field.Root>
-      )}
+        )}
 
-      {type === "FILE_UPLOAD" && (
-        <div className="flex flex-col gap-3">
-          {submission?.fileUrl && files.length === 0 && (
-            <div className="flex flex-col gap-2">
-              <p className="text-sm font-medium text-neutral-700">Saved file</p>
-              <SubmittedWork work={submission} />
-            </div>
-          )}
-          <FileDropzone
-            label={submission?.fileUrl ? "Replace file" : "Your file"}
-            files={files}
-            onChange={setFiles}
-            createFile={(file) => ({
-              id: `${file.name}-${file.lastModified}`,
-              name: file.name,
-              sizeBytes: file.size,
-              file,
-            })}
-            extensions={submissionFileExtensions}
-            maxBytes={submissionFileMaxBytes}
-            formatsLabel="PDF, DOCX, PPTX, XLSX, ZIP, JPG, PNG and MP4"
-            multiple={false}
-          />
+        {pastDue && (
+          <p className="flex items-start gap-2 rounded-xl bg-surface-warning-badge px-3 py-2.5 text-xs text-text-warning">
+            <AlertCircle className="mt-px h-4 w-4 shrink-0" />
+            The due date has passed. You can still submit, but it will be marked late.
+          </p>
+        )}
+
+        {error && (
+          <p role="alert" className="text-xs text-text-error">
+            {error.message}
+          </p>
+        )}
+
+        <div className="flex flex-col gap-2">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={!hasWork || busy}
+            className="w-full"
+          >
+            {submit.isPending ? "Submitting…" : "Submit assignment"}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            disabled={!changed || !hasWork || busy}
+            onClick={() => setConfirming("draft")}
+            className="w-full border-neutral-200 text-neutral-800"
+          >
+            {save.isPending ? "Saving…" : "Save draft"}
+          </Button>
+          <p className="text-center text-xs text-neutral-400">
+            {savedAt && !changed
+              ? `Draft saved at ${formatTime(savedAt)}`
+              : "You can change your work until you submit it."}
+          </p>
         </div>
-      )}
-
-      {pastDue && (
-        <p className="flex items-start gap-2 rounded-xl bg-surface-warning-badge px-3 py-2.5 text-xs text-text-warning">
-          <AlertCircle className="mt-px h-4 w-4 shrink-0" />
-          The due date has passed. You can still submit, but it will be marked late.
-        </p>
-      )}
-
-      {error && (
-        <p role="alert" className="text-xs text-text-error">
-          {error.message}
-        </p>
-      )}
-
-      <div className="flex flex-col gap-2">
-        <Button
-          type="submit"
-          size="lg"
-          disabled={!hasWork || busy}
-          className="w-full"
-        >
-          {submit.isPending ? "Submitting…" : "Submit assignment"}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="lg"
-          disabled={!changed || !hasWork || busy}
-          onClick={() => save.mutate()}
-          className="w-full border-neutral-200 text-neutral-800"
-        >
-          {save.isPending ? "Saving…" : "Save draft"}
-        </Button>
-        <p className="text-center text-xs text-neutral-400">
-          {savedAt && !changed
-            ? `Draft saved at ${formatTime(savedAt)}`
-            : "You can change your work until you submit it."}
-        </p>
-      </div>
-    </form>
+      </form>
+      <SubmitConfirmDialog
+        action={confirming ?? lastAction}
+        open={confirming !== null}
+        onOpenChange={(open) => !open && setConfirming(null)}
+        type={type}
+        work={work}
+        late={pastDue}
+        pending={busy}
+        onConfirm={() =>
+          confirming === "draft" ? save.mutate() : submit.mutate()
+        }
+      />
+    </>
   );
 }
 
@@ -296,6 +329,13 @@ function AssignmentView({
 }) {
   const editable = canEditSubmission(submission);
   const badge = submission ? submissionBadges[submission.status] : null;
+  /* Beside the submission date while the work waits on the instructor. */
+  const reviewBadge =
+    submission?.status === "SUBMITTED"
+      ? { label: "Awaiting review", status: "info" as const }
+      : submission?.status === "UNDER_REVIEW"
+        ? { label: "Under review", status: "warning" as const }
+        : null;
   const instructions = instructionsText(assignment.instructions);
 
   return (
@@ -416,10 +456,19 @@ function AssignmentView({
                 submission && (
                   <div className="flex flex-col gap-3">
                     <SubmittedWork work={submission} />
-                    {submission.submittedAt && (
-                      <p className="text-xs text-neutral-400">
-                        Submitted {formatDue(submission.submittedAt)}
-                      </p>
+                    {(submission.submittedAt || reviewBadge) && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {submission.submittedAt && (
+                          <p className="text-xs text-neutral-400">
+                            Submitted {formatDue(submission.submittedAt)}
+                          </p>
+                        )}
+                        {reviewBadge && (
+                          <Badge variant="light" status={reviewBadge.status} size="sm">
+                            {reviewBadge.label}
+                          </Badge>
+                        )}
+                      </div>
                     )}
                     {submission.status === "ON_HOLD" ? (
                       <p className="text-xs text-neutral-500">

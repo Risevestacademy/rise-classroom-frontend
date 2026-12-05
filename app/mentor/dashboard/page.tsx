@@ -138,6 +138,7 @@ export default function MentorDashboardPage() {
             <StudentsProgressCard
               title="Students progress"
               students={students}
+              studentHref={(student) => `/mentor/students/${student.id}`}
               loading={mentees.isPending}
               emptyMessage={
                 mentees.error

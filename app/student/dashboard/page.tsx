@@ -3,10 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { CompanionGreeting } from "@/components/mascot/Companion";
 import { ContinueLearningCard } from "@/components/student-dashboard/ContinueLearningCard";
 import { RecentActivityCard } from "@/components/student-dashboard/RecentActivityCard";
 import { UpcomingDeadlinesCard } from "@/components/student-dashboard/UpcomingDeadlinesCard";
+import { LeafyTour } from "@/components/tour/LeafyTour";
 import { UpcomingEvents } from "@/components/student-dashboard/UpcomingEvents";
 import { sessionQuery } from "@/lib/session-query";
 import { continueLearning } from "@/lib/student-dashboard";
@@ -27,38 +27,52 @@ export default function StudentDashboardPage() {
   const user = session.data?.user;
   const firstName = (user?.displayName ?? user?.name ?? "").split(" ")[0];
   const hasStarted = Boolean(
-    curriculum.enrollment && continueLearning(curriculum.enrollment, curriculum.topics)
+    curriculum.enrollment &&
+    continueLearning(curriculum.enrollment, curriculum.topics),
   );
 
   return (
     <div className="flex flex-col gap-8">
-      <CompanionGreeting
-        heading={
-          session.isPending ? (
-            <Skeleton className="h-8 w-64" />
-          ) : (
-            <h1 className="text-2xl font-medium text-neutral-800">
-              {getGreeting()}
-              {firstName ? `, ${firstName}` : ""}
-            </h1>
-          )
-        }
-        subtitle={
-          curriculum.isPending || hasStarted
+      <div data-tour="greeting" className="w-fit">
+        {session.isPending ? (
+          <Skeleton className="h-8 w-64" />
+        ) : (
+          <h1 className="text-2xl font-medium text-neutral-800">
+            {getGreeting()}
+            {firstName ? `, ${firstName}` : ""}
+          </h1>
+        )}
+        <p className="mt-1 text-sm text-neutral-500">
+          {curriculum.isPending || hasStarted
             ? "Here’s what’s happening in your learning journey"
-            : "Your learning journey starts here"
-        }
-      />
+            : "Your learning journey starts here"}
+        </p>
+      </div>
 
-      {/* Two rows, so Recent Activity and Upcoming deadlines line up and share a height. */}
+      {/* Two rows, so Recent Activity and Upcoming deadlines line up and share a height.
+          Each card sits in a one-cell grid, which stretches it to fill its row and gives
+          Leafy's tour something to point at. That cell can shrink (min-w-0, and grid-cols-1
+          is minmax(0, 1fr)), so a long one-line title, such as an announcement's, is cut
+          short with an ellipsis instead of widening the card past the screen. */}
       <div className="grid grid-cols-1 gap-x-6 gap-y-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <ContinueLearningCard />
-        <div className="xl:border-b xl:border-neutral-200 xl:pb-4">
+        <div data-tour="continue-learning" className="grid min-w-0 grid-cols-1">
+          <ContinueLearningCard />
+        </div>
+        <div
+          data-tour="upcoming-events"
+          className="min-w-0 xl:border-b xl:border-neutral-200 xl:pb-4"
+        >
           <UpcomingEvents />
         </div>
-        <RecentActivityCard className="min-h-72 xl:min-h-120" />
-        <UpcomingDeadlinesCard className="min-h-72 xl:min-h-120" />
+        <div data-tour="recent-activity" className="grid min-w-0 grid-cols-1">
+          <RecentActivityCard className="min-h-72 xl:min-h-120" />
+        </div>
+        <div data-tour="deadlines" className="grid min-w-0 grid-cols-1">
+          <UpcomingDeadlinesCard className="min-h-72 xl:min-h-120" />
+        </div>
       </div>
+
+      <LeafyTour tour="dashboard" />
     </div>
   );
 }

@@ -68,7 +68,49 @@ async function findCurriculumId(cohortId: string, trackId: string) {
   return record?.id ?? null;
 }
 
+export type EnrollmentAssignmentStatus =
+  | "ASSIGNED"
+  | "DRAFT"
+  | "MISSED"
+  | "ON_HOLD"
+  | "SUBMITTED"
+  | "UNDER_REVIEW"
+  | "CHANGES_REQUESTED"
+  | "GRADED"
+  | "REVIEWED";
+
+/** One assignment on a student's enrollment, with how far they've got with it. */
+export type EnrollmentAssignment = {
+  assignmentId: string;
+  assignmentName: string;
+  linkedContent: { type: "TOPIC" | "LESSON"; name: string };
+  dueAt: string | null;
+  status: EnrollmentAssignmentStatus;
+  /** Only once it's graded. */
+  grade?: number;
+};
+
+async function listEnrollmentAssignments(enrollmentId: string) {
+  const items: EnrollmentAssignment[] = [];
+  for (let page = 1, totalPages = 1; page <= totalPages; page++) {
+    const { data } = await api.get<Envelope<Paginated<EnrollmentAssignment>>>(
+      `/admin/enrollments/${enrollmentId}/assignments`,
+      { query: { page, limit: 100 } },
+    );
+    items.push(...data.items);
+    totalPages = data.totalPages;
+  }
+  return items;
+}
+
 export const studentProfileQueries = {
+  assignments: (enrollmentId: string) =>
+    queryOptions({
+      queryKey: ["admin", "enrollment-assignments", enrollmentId] as const,
+      queryFn: () => listEnrollmentAssignments(enrollmentId),
+      enabled: enrollmentId.length > 0,
+    }),
+
   completedLessons: (studentProfileId: string) =>
     queryOptions({
       queryKey: ["admin", "progress", studentProfileId] as const,
@@ -180,6 +222,151 @@ export function useStudentProgress(student: AdminUser) {
   };
 }
 
+export type AssignmentStatus =
+  | "notSubmitted"
+  | "submitted"
+  | "awaitingGrading"
+  | "changesRequested"
+  | "graded"
+  | "overdue";
+
+/** A row on the student's Assignments tab. */
+export type StudentAssignment = {
+  id: string;
+  title: string;
+  kind: string;
+  module: string;
+  moduleName: string;
+  dueAt: string | null;
+  dueContext: string;
+  status: AssignmentStatus;
+  score?: number;
+  outOf?: number;
+  /** The assignment in its curriculum, when it's found there. */
+  href?: string;
+};
+
+export function assignmentStatus(
+  { status, dueAt }: Pick<EnrollmentAssignment, "status" | "dueAt">,
+  now = Date.now(),
+): AssignmentStatus {
+  switch (status) {
+    case "MISSED":
+      return "overdue";
+    case "SUBMITTED":
+      return "submitted";
+    case "ON_HOLD":
+    case "UNDER_REVIEW":
+      return "awaitingGrading";
+    case "CHANGES_REQUESTED":
+      return "changesRequested";
+    case "GRADED":
+    case "REVIEWED":
+      return "graded";
+    default:
+      return dueAt && new Date(dueAt).getTime() < now ? "overdue" : "notSubmitted";
+  }
+}
+
+/** Joins the enrollment's assignments with where they sit in the curriculum. */
+export function toStudentAssignments(
+  items: EnrollmentAssignment[],
+  modules: CurriculumModule[],
+  curriculumId: string | null,
+  now = Date.now(),
+): StudentAssignment[] {
+  const published = modules.filter((module) => module.status === "PUBLISHED");
+  return items.map((item) => {
+    const index = published.findIndex((module) =>
+      module.assignments.some((a) => a.id === item.assignmentId),
+    );
+    const trackModule = index === -1 ? undefined : published[index];
+    const details = trackModule?.assignments.find(
+      (a) => a.id === item.assignmentId,
+    );
+    const linked = item.linkedContent.type === "LESSON" ? "Lesson" : "Topic";
+    return {
+      id: item.assignmentId,
+      title: item.assignmentName,
+      kind: details ? `${details.type} · ${details.mode}` : "Assignment",
+      module: trackModule ? `Module ${index + 1}` : linked,
+      moduleName: trackModule?.title ?? item.linkedContent.name,
+      dueAt: item.dueAt,
+      dueContext: details?.afterLesson
+        ? `After lesson ${details.afterLesson}`
+        : item.linkedContent.type === "LESSON"
+          ? item.linkedContent.name
+          : "",
+      status: assignmentStatus(item, now),
+      score: item.grade,
+      outOf: item.grade === undefined ? undefined : (details?.maxPoints ?? 100),
+      href:
+        curriculumId && trackModule
+          ? `/admin/curriculum/${curriculumId}?${new URLSearchParams({
+              tab: "assignments",
+              assignment: item.assignmentId,
+            })}`
+          : undefined,
+    };
+  });
+}
+
+type EnrollmentScope = { enrollmentId: string; cohortId: string; trackId: string };
+
+const enrollmentsOf = (student: AdminUser): EnrollmentScope[] =>
+  (student.studentProfile ?? []).flatMap((membership) =>
+    (membership.enrollment ?? []).flatMap((enrollment) =>
+      enrollment.id
+        ? [
+            {
+              enrollmentId: enrollment.id,
+              cohortId: membership.cohort?.id ?? "",
+              trackId: enrollment.track?.id ?? "",
+            },
+          ]
+        : [],
+    ),
+  );
+
+/** Every assignment on each of the student's enrollments. */
+export function useStudentAssignments(student: AdminUser) {
+  const enrollments = enrollmentsOf(student);
+  const lists = useQueries({
+    queries: enrollments.map((e) => studentProfileQueries.assignments(e.enrollmentId)),
+  });
+  const curricula = useQueries({
+    queries: enrollments.map((e) =>
+      studentProfileQueries.curriculumId(e.cohortId, e.trackId),
+    ),
+  });
+  const moduleLists = useQueries({
+    queries: curricula.map((curriculum) => ({
+      ...curriculumApis.admin.queries.modules(curriculum.data ?? ""),
+      enabled: Boolean(curriculum.data),
+    })),
+  });
+
+  // A curriculum lookup without a cohort or track never runs, so it isn't waited on.
+  const isPending =
+    lists.some((query) => query.isPending) ||
+    [...curricula, ...moduleLists].some((query) => query.isLoading);
+  const error = lists.find((query) => query.error)?.error ?? null;
+
+  return {
+    isPending,
+    error,
+    assignments: isPending
+      ? []
+      : enrollments.flatMap((_, index) =>
+          toStudentAssignments(
+            lists[index].data ?? [],
+            moduleLists[index].data ?? [],
+            curricula[index].data ?? null,
+          ),
+        ),
+  };
+}
+
 export type TrackDeadline = {
   id: string;
   title: string;
@@ -191,21 +378,32 @@ export type TrackDeadline = {
 const startOfDay = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 
+/** Statuses where the student still has to hand the assignment in. */
+const stillToHandIn = new Set<EnrollmentAssignmentStatus>([
+  "ASSIGNED",
+  "DRAFT",
+  "CHANGES_REQUESTED",
+]);
+
 /**
- * The next published assignments due on the student's track, soonest first.
- * PENDING-BACKEND: admins can't read a student's submissions (the instructor
- * submissions endpoint answers 403), so ones already handed in still show.
+ * The next published assignments due on the student's track, soonest first,
+ * leaving out the ones in `handedIn`.
  */
 export function upcomingTrackDeadlines(
   modules: CurriculumModule[],
-  { now = new Date(), limit = 3 } = {},
+  {
+    now = new Date(),
+    limit = 3,
+    handedIn,
+  }: { now?: Date; limit?: number; handedIn?: Set<string> } = {},
 ): TrackDeadline[] {
   // The API tree lists lesson assignments under the module too; keep each once.
   const byId = new Map<string, TrackDeadline>();
   for (const trackModule of modules) {
     if (trackModule.status !== "PUBLISHED") continue;
     for (const { id, title, dueAt, status } of trackModule.assignments) {
-      if (status !== "PUBLISHED" || !dueAt || byId.has(id)) continue;
+      if (status !== "PUBLISHED" || !dueAt || byId.has(id) || handedIn?.has(id))
+        continue;
       if (new Date(dueAt).getTime() < now.getTime()) continue;
       const daysLeft = Math.round(
         (startOfDay(new Date(dueAt)) - startOfDay(now)) / 86_400_000,
@@ -222,7 +420,8 @@ export function upcomingTrackDeadlines(
 export function useStudentDeadlines(student: AdminUser) {
   const membership = student.studentProfile?.[0];
   const cohortId = membership?.cohort?.id ?? "";
-  const trackId = membership?.enrollment?.[0]?.track?.id ?? "";
+  const enrollment = membership?.enrollment?.[0];
+  const trackId = enrollment?.track?.id ?? "";
 
   const curriculum = useQuery(
     studentProfileQueries.curriculumId(cohortId, trackId),
@@ -232,15 +431,25 @@ export function useStudentDeadlines(student: AdminUser) {
     ...curriculumApis.admin.queries.modules(curriculumId),
     enabled: curriculumId.length > 0,
   });
+  const assignments = useQuery(
+    studentProfileQueries.assignments(enrollment?.id ?? ""),
+  );
 
   const isPending =
     (cohortId.length > 0 && trackId.length > 0 && curriculum.isPending) ||
-    (curriculumId.length > 0 && modules.isPending);
+    (curriculumId.length > 0 && modules.isPending) ||
+    assignments.isLoading;
+  // If the student's statuses can't load, every deadline still shows.
+  const handedIn = new Set(
+    (assignments.data ?? [])
+      .filter((item) => !stillToHandIn.has(item.status))
+      .map((item) => item.assignmentId),
+  );
 
   return {
     isPending,
     error: curriculum.error ?? modules.error,
-    deadlines: upcomingTrackDeadlines(modules.data ?? []),
+    deadlines: upcomingTrackDeadlines(modules.data ?? [], { handedIn }),
   };
 }
 
@@ -346,7 +555,15 @@ export function useStudentSessions(student: AdminUser) {
   };
 }
 
-export function useMentorshipSessions(mentor: AdminUser["mentor"]) {
+/**
+ * A student's sessions with their mentor. With the student's user id, it also
+ * counts the held sessions they attended and missed; a session nobody joined
+ * has no attendance, so it counts as neither.
+ */
+export function useMentorshipSessions(
+  mentor: { id: string; mentorshipId: string } | null | undefined,
+  studentUserId?: string,
+) {
   const now = useCurrentMinute();
   const list = useQuery({
     ...liveSessionQueries.list({ mentorId: mentor?.id }),
@@ -356,10 +573,28 @@ export function useMentorshipSessions(mentor: AdminUser["mentor"]) {
     mentor && list.data
       ? list.data.filter((session) => isMentorshipWith(session, mentor))
       : [];
+  const held = sessions.filter((session) => session.status === "completed");
+  const attendance = useQueries({
+    queries: studentUserId
+      ? held.map((session) => liveSessionQueries.attendance(session.id))
+      : [],
+  });
+  const ran = attendance.filter((query) => (query.data?.length ?? 0) > 0);
+  const attended = ran.filter((query) =>
+    query.data!.some(
+      (record) => record.userId === studentUserId && record.status === "PRESENT",
+    ),
+  ).length;
+  const attendanceReady =
+    Boolean(studentUserId) && attendance.every((query) => !query.isPending);
+
   return {
     loading: list.isPending || now === null,
     failed: list.isError,
-    held: sessions.filter((session) => session.status === "completed").length,
+    held: held.length,
+    /** Null until it loads, or without a student to count for. */
+    attended: attendanceReady ? attended : null,
+    missed: attendanceReady ? ran.length - attended : null,
     upcoming:
       now === null
         ? []

@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
-import { Calendar03, Cancel01, Copy01, MoreHorizontal, Repeat, Time04, Track } from "@/assets/icons";
+import { Calendar03, Cancel01, Copy01, MoreHorizontal, Repeat, Study, Time04, Track } from "@/assets/icons";
 import { CancelSessionDialog } from "@/components/calendar/CancelSessionDialog";
 import { EditLiveSessionDialog } from "@/components/calendar/LiveSessionForm";
 import { CohortTabs } from "@/components/cohorts/CohortTabs";
@@ -412,24 +412,23 @@ function SessionPreview({
 
   return (
     <div className="flex flex-col gap-3 p-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300">
+      <div className="flex items-center justify-end gap-2">
+        <ActionsMenu session={session} actions={actions} onCopied={onLinkCopied} />
+        <button
+          type="button"
+          aria-label="Close preview"
+          onClick={onClose}
+          className="flex size-6 items-center justify-center rounded-md text-text-primary transition-colors hover:bg-surface-subtle"
+        >
+          <Cancel01 className="size-5" />
+        </button>
+      </div>
+
       {completed && <SessionRecordingPlayer session={session} />}
 
-      <div className="flex items-start justify-between gap-3 py-2.5">
-        <h2 className="min-w-0 text-xl font-semibold break-words text-text-primary">
-          {session.title}
-        </h2>
-        <div className="flex shrink-0 items-center gap-2">
-          <ActionsMenu session={session} actions={actions} onCopied={onLinkCopied} />
-          <button
-            type="button"
-            aria-label="Close preview"
-            onClick={onClose}
-            className="flex size-6 items-center justify-center rounded-md text-text-primary transition-colors hover:bg-surface-subtle"
-          >
-            <Cancel01 className="size-5" />
-          </button>
-        </div>
-      </div>
+      <h2 className="min-w-0 py-2.5 text-xl font-semibold break-words text-text-primary">
+        {session.title}
+      </h2>
 
       <div className="flex flex-col gap-3 font-work text-sm font-medium text-text-secondary">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -447,6 +446,13 @@ function SessionPreview({
           <Track className="size-6 shrink-0" />
           {session.trackName}
         </span>
+        {session.linkedContent && (
+          <span className="flex items-center gap-3">
+            <Study className="size-6 shrink-0" />
+            {session.linkedContent.type === "LESSON" ? "Lesson" : "Topic"}:{" "}
+            {session.linkedContent.title}
+          </span>
+        )}
       </div>
 
       {session.description && (
@@ -523,6 +529,8 @@ function SessionPreview({
         )}
       </section>
 
+      {completed && <SessionTranscript sessionId={session.id} />}
+
       {/* Opens shortly before the start too, so the host can start it. */}
       {now !== null && sessionStanding(session, now).joinable ? (
         <Button
@@ -589,6 +597,63 @@ function SessionRecordingPlayer({ session }: { session: LiveSession }) {
               : "No recording for this session"
       }
     />
+  );
+}
+
+/** "4:05" from milliseconds into the call. */
+function timestamp(ms: number) {
+  const seconds = Math.floor(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** What was said in a finished session, once the backend has transcribed it. */
+function SessionTranscript({ sessionId }: { sessionId: string }) {
+  const [open, setOpen] = React.useState(false);
+  const transcript = useQuery(liveSessionQueries.transcript(sessionId));
+  const status = transcript.data?.status;
+  if (!transcript.data || status === "NOT_STARTED") return null;
+  const segments = transcript.data.segments ?? [];
+
+  return (
+    <section className="mt-3 flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-lg/6 font-semibold text-text-primary">Transcript</h3>
+        {status === "READY" && segments.length > 0 && (
+          <Button
+            variant="tertiary"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? "Collapse transcript" : "See transcript"}
+          </Button>
+        )}
+      </div>
+      {status !== "READY" || segments.length === 0 ? (
+        <p className="font-work text-sm text-text-secondary">
+          {status === "PROCESSING"
+            ? "The transcript is still processing. Check back soon."
+            : status === "FAILED"
+              ? "We couldn't transcribe this session."
+              : "Nothing was transcribed in this session."}
+        </p>
+      ) : (
+        open && (
+          <ol className="flex max-h-96 flex-col gap-3 overflow-y-auto rounded-xl bg-surface-default p-3 shadow-[0_1px_4px_0_rgb(0_0_0/0.25)]">
+            {segments.map((segment) => (
+              <li key={segment.id} className="flex flex-col gap-1 font-work text-sm">
+                <p className="flex items-center gap-2 text-text-secondary">
+                  <span className="font-medium text-text-primary">
+                    {segment.speakerName ?? "Unknown speaker"}
+                  </span>
+                  {timestamp(segment.startMs)}
+                </p>
+                <p className="text-text-primary">{segment.text}</p>
+              </li>
+            ))}
+          </ol>
+        )
+      )}
+    </section>
   );
 }
 

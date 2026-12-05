@@ -6,7 +6,6 @@ import { ClipboardList, WifiOff } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CompanionPeek } from "@/components/mascot/Companion";
 import {
   CardEmptyState,
   DashboardCard,
@@ -27,7 +26,10 @@ const stateMeta: Record<
   notStarted: { label: "Not started", badge: "neutral", tile: "success" },
 };
 
-const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const dayFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+});
 
 /**
  * The next few things to hand in. Assignments open their page, the same one
@@ -44,12 +46,13 @@ export function UpcomingDeadlinesCard({ className }: { className?: string }) {
   const tasks = useQuery(studentQueries.weeklyTasks({ limit: 100 }));
 
   const isPending =
-    curriculum.isPending || tasks.isPending || (enrollmentId !== "" && submissions.isPending);
+    curriculum.isPending ||
+    tasks.isPending ||
+    (enrollmentId !== "" && submissions.isPending);
   const failed = curriculum.error ?? submissions.error ?? tasks.error;
 
   return (
-    <CompanionPeek target="deadlines" label="Due today. Start here." className={className}>
-      <DashboardCard title="Upcoming deadlines" className="flex-1">
+    <DashboardCard title="Upcoming deadlines" className={className}>
       {isPending ? (
         <div className="flex flex-col gap-4">
           {Array.from({ length: 3 }, (_, index) => (
@@ -73,16 +76,19 @@ export function UpcomingDeadlinesCard({ className }: { className?: string }) {
           deadlines={upcomingDeadlines(
             curriculum.topics,
             submissions.data?.items ?? [],
-            tasks.data?.items ?? []
+            tasks.data?.items ?? [],
           )}
         />
       )}
-      </DashboardCard>
-    </CompanionPeek>
+    </DashboardCard>
   );
 }
 
-function DeadlineList({ deadlines }: { deadlines: ReturnType<typeof upcomingDeadlines> }) {
+function DeadlineList({
+  deadlines,
+}: {
+  deadlines: ReturnType<typeof upcomingDeadlines>;
+}) {
   if (deadlines.length === 0) {
     return (
       <CardEmptyState
@@ -101,9 +107,12 @@ function DeadlineList({ deadlines }: { deadlines: ReturnType<typeof upcomingDead
           <>
             <IconTile icon={ClipboardList} tone={meta.tile} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-neutral-800">{deadline.title}</p>
+              <p className="truncate text-sm font-medium text-neutral-800">
+                {deadline.title}
+              </p>
               <p className="mt-0.5 text-xs text-neutral-400">
-                {deadline.kind} &middot; {dayFormat.format(new Date(deadline.dueAt))}
+                {deadline.kind} &middot;{" "}
+                {dayFormat.format(new Date(deadline.dueAt))}
               </p>
             </div>
             <Badge variant="light" status={meta.badge}>

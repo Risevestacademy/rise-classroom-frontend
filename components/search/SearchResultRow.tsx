@@ -8,10 +8,12 @@ import {
   File01,
   Lesson,
   Mentor,
+  Mortarboard,
   Structure01,
   Teacher,
   Track,
   UserMultiple,
+  UserQuestion,
   Video02,
 } from "@/assets/icons";
 import { PersonAvatar } from "@/components/PersonAvatar";
@@ -38,6 +40,8 @@ const kindIcons: Record<
   assignment: Assignments,
   resource: File01,
   session: Video02,
+  academy: Mortarboard,
+  application: UserQuestion,
 };
 
 const statusTones: Record<string, string> = {
@@ -46,6 +50,12 @@ const statusTones: Record<string, string> = {
   Invited: "text-text-warning",
   Draft: "text-text-warning",
   Ended: "text-text-secondary",
+  Locked: "text-text-secondary",
+  "Awaiting set-up": "text-text-warning",
+  New: "text-brand-primary",
+  Pending: "text-text-warning",
+  Approved: "text-text-success",
+  Declined: "text-text-error",
 };
 
 const isPerson = (kind: SearchResultKind) =>

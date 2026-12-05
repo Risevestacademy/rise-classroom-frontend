@@ -36,10 +36,10 @@ function MenuItem() {
   );
 }
 
-function renderPush(state: PushState) {
+function renderPush(state: PushState, signedIn: AuthUser = user) {
   push.getPushState.mockResolvedValue(state);
   const client = new QueryClient();
-  client.setQueryData(sessionQuery().queryKey, { user } as SessionResponse);
+  client.setQueryData(sessionQuery().queryKey, { user: signedIn } as SessionResponse);
   render(
     <QueryClientProvider client={client}>
       <PushNotifications />
@@ -61,6 +61,16 @@ describe("PushNotifications", () => {
 
     expect(await screen.findByRole("heading", { name: "Turn on notifications" })).toBeInTheDocument();
     expect(push.restorePush).toHaveBeenCalledWith("user-1", "/student/dashboard");
+    expect(screen.getByText(/reminders for classes, assignments and feedback/)).toBeInTheDocument();
+  });
+
+  it("never mentions classes to a platform admin", async () => {
+    renderPush("off", { id: "admin-1", role: "PLATFORM_ADMIN" } as AuthUser);
+
+    await screen.findByRole("heading", { name: "Turn on notifications" });
+    expect(screen.getByText(/new applications, academies and feedback/)).toBeInTheDocument();
+    /* "Rise Classroom" stays; only the word "classes" must not appear. */
+    expect(screen.queryByText(/\bclasses\b/i)).not.toBeInTheDocument();
   });
 
   it.each(["unsupported", "blocked", "on"] as const)(

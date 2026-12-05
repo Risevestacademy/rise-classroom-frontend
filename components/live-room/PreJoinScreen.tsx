@@ -64,12 +64,15 @@ export function PreJoinScreen({
   const choices = saved === null ? null : { ...parseChoices(saved), ...changes };
   const [problem, setProblem] = React.useState<{ kind: "audio" | "video"; error: Error } | null>(null);
 
-  const update = (patch: Partial<DeviceChoices>) =>
-    setChanges((current) => {
-      const next = { ...current, ...patch };
-      localStorage.setItem(CHOICES_KEY, JSON.stringify({ ...parseChoices(readSaved()), ...next }));
-      return next;
-    });
+  const update = React.useCallback(
+    (patch: Partial<DeviceChoices>) =>
+      setChanges((current) => {
+        const next = { ...current, ...patch };
+        localStorage.setItem(CHOICES_KEY, JSON.stringify({ ...parseChoices(readSaved()), ...next }));
+        return next;
+      }),
+    [],
+  );
 
   const audioEnabled = choices?.audioEnabled ?? false;
   const videoEnabled = choices?.videoEnabled ?? false;
@@ -85,14 +88,23 @@ export function PreJoinScreen({
   );
 
   // Whatever fails is switched off, so the preview recovers instead of retrying forever.
-  const audioTrack = usePreviewTracks(audioOptions, (error) => {
-    setProblem({ kind: "audio", error });
-    update({ audioEnabled: false });
-  })?.[0] as LocalAudioTrack | undefined;
-  const videoTrack = usePreviewTracks(videoOptions, (error) => {
-    setProblem({ kind: "video", error });
-    update({ videoEnabled: false });
-  })?.[0] as LocalVideoTrack | undefined;
+  // These must keep their identity: usePreviewTracks restarts the device whenever they change.
+  const onAudioError = React.useCallback(
+    (error: Error) => {
+      setProblem({ kind: "audio", error });
+      update({ audioEnabled: false });
+    },
+    [update],
+  );
+  const onVideoError = React.useCallback(
+    (error: Error) => {
+      setProblem({ kind: "video", error });
+      update({ videoEnabled: false });
+    },
+    [update],
+  );
+  const audioTrack = usePreviewTracks(audioOptions, onAudioError)?.[0] as LocalAudioTrack | undefined;
+  const videoTrack = usePreviewTracks(videoOptions, onVideoError)?.[0] as LocalVideoTrack | undefined;
   const videoRef = React.useRef<HTMLVideoElement>(null);
 
   React.useEffect(() => {

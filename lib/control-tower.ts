@@ -224,6 +224,19 @@ export async function saveWeeklyMetric(input: SaveWeeklyMetricInput) {
   return data;
 }
 
+/** A mentor's review of a submitted week: their feedback, and the week marked reviewed. */
+export async function reviewWeeklyMetric(
+  id: string,
+  input: { status: "REVIEWED"; mentorFeedback?: string },
+) {
+  const { data } = await api.patch<Envelope<WeeklyMetric>>(
+    `/weekly-metrics/${id}/review`,
+    input,
+  );
+
+  return data;
+}
+
 export const controlTowerKeys = {
   student: () => ["student", "control-tower"] as const,
   weeklyMetrics: (studentProfileId: string) =>

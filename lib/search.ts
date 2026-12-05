@@ -14,7 +14,31 @@ import {
 } from "@/lib/admin";
 import { api, type Envelope } from "@/lib/api";
 import { cohortLabel } from "@/lib/cohorts";
+import {
+  instructorQueries,
+  type InstructorStudent,
+  type InstructorTrack,
+} from "@/lib/instructor";
 import { liveSessionQueries, type LiveSession } from "@/lib/live-sessions";
+import { myMenteesQuery, type MyMentee } from "@/lib/mentors";
+import {
+  isAwaitingSetup,
+  platformQueries,
+  type Academy,
+  type ApplicationStatus,
+  type OrganizationApplication,
+} from "@/lib/platform";
+import { studentQueries } from "@/lib/student";
+import { assignmentHref } from "@/lib/student-assignments";
+import {
+  flattenTopics,
+  isUnlocked,
+  lessonHref,
+  lessonQueries,
+  moduleHref,
+  topicAssignments,
+  type CurriculumTopic,
+} from "@/lib/student-lessons";
 import { useCurrentMinute } from "@/lib/use-current-minute";
 import { useDebounced } from "@/lib/use-debounced";
 
@@ -26,7 +50,113 @@ export const searchGroups = [
   { value: "sessions", label: "Live sessions" },
 ] as const;
 
-export type SearchGroup = (typeof searchGroups)[number]["value"];
+/* Students also search their assignments on their own, since that's where their work is.
+   The platform admin searches academies and their applications. */
+export type SearchGroup =
+  | (typeof searchGroups)[number]["value"]
+  | "assignments"
+  | "academies"
+  | "requests";
+
+/* Whose search it is. Each area searches only what its role can open, and links into its own pages. */
+export type SearchScope = "admin" | "instructor" | "mentor" | "student" | "platform-admin";
+
+const searchScopeNames: readonly string[] = [
+  "admin",
+  "instructor",
+  "mentor",
+  "student",
+  "platform-admin",
+];
+
+/* The scope for an area's root path, e.g. "/mentor", or null where the area has no search. */
+export function searchScopeOf(basePath: string) {
+  const name = basePath.replace(/^\//, "");
+  return searchScopeNames.includes(name) ? (name as SearchScope) : null;
+}
+
+type ScopeConfig = {
+  groups: readonly { value: SearchGroup; label: string }[];
+  /* The top bar box's accessible name. */
+  label: string;
+  /* Under the search page's title before anything is typed. */
+  intro: string;
+  startTitle: string;
+  /* What the empty results suggest searching for. */
+  searchable: string;
+  /* Under the results, about how people are matched. Empty where no people are searched. */
+  peopleNote: string;
+  /* The search page's own box, shown on small screens. */
+  placeholder: string;
+};
+
+export const searchScopes: Record<SearchScope, ScopeConfig> = {
+  admin: {
+    groups: searchGroups,
+    label: "Search people, cohorts, curriculum and sessions",
+    intro: "Find people, cohorts, tracks, curriculum and live sessions.",
+    startTitle: "Search the academy",
+    searchable:
+      "You can search names and emails, cohorts, tracks, curriculum content and live session titles.",
+    peopleNote: "People are matched by name or email.",
+    placeholder: "Search people, cohorts, curriculum…",
+  },
+  instructor: {
+    groups: [
+      { value: "people", label: "Students" },
+      { value: "tracks", label: "My tracks" },
+      { value: "curriculum", label: "Curriculum" },
+      { value: "sessions", label: "Live sessions" },
+    ],
+    label: "Search students, tracks, curriculum and sessions",
+    intro: "Find your students, tracks, curriculum and live sessions.",
+    startTitle: "Search your teaching",
+    searchable:
+      "You can search your students' names and emails, your tracks, curriculum content and live session titles.",
+    peopleNote: "Students are matched by name or email.",
+    placeholder: "Search students, tracks, curriculum…",
+  },
+  mentor: {
+    groups: [
+      { value: "people", label: "My students" },
+      { value: "sessions", label: "Live sessions" },
+    ],
+    label: "Search your students and live sessions",
+    intro: "Find your students and live sessions.",
+    startTitle: "Search your mentoring",
+    searchable:
+      "You can search your students' names, emails and cohorts, and live session titles.",
+    peopleNote: "Students are matched by name, email or cohort.",
+    placeholder: "Search students, sessions…",
+  },
+  student: {
+    groups: [
+      { value: "curriculum", label: "Curriculum" },
+      { value: "assignments", label: "Assignments" },
+      { value: "sessions", label: "Live sessions" },
+    ],
+    label: "Search your lessons, assignments and live sessions",
+    intro: "Find modules, lessons, resources, assignments and live sessions.",
+    startTitle: "Search your learning",
+    searchable:
+      "You can search the modules, lessons, resources and assignments on your track, and live session titles.",
+    peopleNote: "",
+    placeholder: "Search lessons, assignments, sessions…",
+  },
+  "platform-admin": {
+    groups: [
+      { value: "academies", label: "Academies" },
+      { value: "requests", label: "Onboarding requests" },
+    ],
+    label: "Search academies and onboarding requests",
+    intro: "Find academies and onboarding requests.",
+    startTitle: "Search the platform",
+    searchable:
+      "You can search academy names, their admins' names and emails, and the applicants on onboarding requests.",
+    peopleNote: "",
+    placeholder: "Search academies, requests…",
+  },
+};
 
 export type SearchResultKind =
   | "student"
@@ -39,7 +169,9 @@ export type SearchResultKind =
   | "lesson"
   | "assignment"
   | "resource"
-  | "session";
+  | "session"
+  | "academy"
+  | "application";
 
 export type SearchResult = {
   id: string;
@@ -159,6 +291,8 @@ export const kindLabels: Record<SearchResultKind, string> = {
   assignment: "Assignment",
   resource: "Resource",
   session: "Live session",
+  academy: "Academy",
+  application: "Onboarding request",
 };
 
 /** Admins have no profile page, so only students, instructors and mentors show. */
@@ -232,14 +366,69 @@ export function trackResults(tracks: Track[], query: string) {
   );
 }
 
+/* An instructor's students, from every track and cohort they teach. A student on two of them shows once. */
+export function studentResults(students: InstructorStudent[], query: string) {
+  const byUser = new Map(students.map((student) => [student.user.id, student]));
+  return ranked(
+    Array.from(byUser.values()).map(({ user }) => ({
+      id: user.id,
+      kind: "student" as const,
+      title: user.name,
+      subtitle: `Student · ${user.email}`,
+      href: `/instructor/students/${user.id}`,
+      status:
+        user.status === "SUSPENDED"
+          ? "Suspended"
+          : user.onboardingStatus === "INVITED"
+            ? "Invited"
+            : undefined,
+      score: scoreMatch(query, user.name, [user.email]),
+    })),
+  );
+}
+
+/* A mentor's students, from their active mentorships. */
+export function menteeResults(mentees: MyMentee[], query: string) {
+  return ranked(
+    mentees.map(({ student: { user, cohort } }) => ({
+      id: user.id,
+      kind: "student" as const,
+      title: user.name,
+      subtitle: `Student · ${cohort.name} · ${user.email}`,
+      href: `/mentor/students/${user.id}`,
+      image: user.image,
+      score: scoreMatch(query, user.name, [user.email, cohort.name]),
+    })),
+  );
+}
+
+/* An instructor's tracks. They're assigned per track and cohort, so each pairing is its own result. */
+export function instructorTrackResults(assignments: InstructorTrack[], query: string) {
+  return ranked(
+    assignments.map((assignment) => {
+      const cohort = assignment.cohort ? cohortLabel(assignment.cohort.name) : "";
+      return {
+        id: assignment.id,
+        kind: "track" as const,
+        title: assignment.track.name,
+        subtitle: cohort || assignment.track.description || "Track",
+        href: `/instructor/my-tracks/${assignment.id}`,
+        status: assignment.track.status === "SUSPENDED" ? "Suspended" : undefined,
+        score: scoreMatch(query, assignment.track.name, [cohort]),
+      };
+    }),
+  );
+}
+
 /** A curriculum and everything in it: modules, lessons, assignments and resources. */
 export function curriculumResults(
   curriculum: CurriculumRecord,
   modules: CurriculumModule[] | undefined,
   trackName: string | undefined,
   query: string,
+  scope: SearchScope = "admin",
 ) {
-  const base = `/admin/curriculum/${curriculum.id}`;
+  const base = `/${scope}/curriculum/${curriculum.id}`;
   const draft = (status: string | undefined) =>
     status === "DRAFT" ? "Draft" : undefined;
   const results: SearchResult[] = [
@@ -329,6 +518,7 @@ export function sessionResults(
   sessions: LiveSession[],
   query: string,
   now: number,
+  scope: SearchScope = "admin",
 ) {
   const series = new Map<string, LiveSession[]>();
   for (const session of sessions) {
@@ -356,7 +546,10 @@ export function sessionResults(
         ]
           .filter(Boolean)
           .join(" · "),
-        href: `/admin/live-sessions?session=${session.id}`,
+        href:
+          scope === "student"
+            ? `/student/live/${session.id}`
+            : `/${scope}/live-sessions?session=${session.id}`,
         status:
           session.status === "live"
             ? "Live"
@@ -369,6 +562,128 @@ export function sessionResults(
         ]),
       };
     }),
+  );
+}
+
+/* A student's own curriculum: modules and lessons (locked ones by title only), and the resources on what's open. */
+export function studentCurriculumResults(topics: CurriculumTopic[], query: string) {
+  const results: SearchResult[] = [];
+  topics.forEach((topic, index) => {
+    const where = `Module ${index + 1}`;
+    const locked = (item: Parameters<typeof isUnlocked>[0]) =>
+      isUnlocked(item) ? undefined : "Locked";
+    results.push({
+      id: topic.id,
+      kind: "module",
+      title: topic.title,
+      subtitle: where,
+      href: moduleHref(topic.id),
+      status: locked(topic),
+      score: scoreMatch(query, topic.title),
+    });
+    topic.lessons.forEach((lesson) => {
+      results.push({
+        id: lesson.id,
+        kind: "lesson",
+        title: lesson.title,
+        subtitle: `${where} · ${topic.title}`,
+        href: lessonHref(lesson.id),
+        status: locked(lesson),
+        score: scoreMatch(query, lesson.title),
+      });
+    });
+    if (!isUnlocked(topic)) return;
+    const resources = [
+      ...(topic.resources ?? []).map((resource) => ({ resource, lesson: null })),
+      ...topic.lessons
+        .filter(isUnlocked)
+        .flatMap((lesson) =>
+          (lesson.resources ?? []).map((resource) => ({ resource, lesson })),
+        ),
+    ];
+    resources.forEach(({ resource, lesson }) => {
+      const title = resource.title || resource.fileName || "Resource";
+      results.push({
+        id: resource.id,
+        kind: "resource",
+        title,
+        subtitle: lesson ? `${topic.title} · ${lesson.title}` : `${where} · ${topic.title}`,
+        href: lesson ? lessonHref(lesson.id) : moduleHref(topic.id),
+        score: scoreMatch(query, title, [resource.fileName ?? ""]),
+      });
+    });
+  });
+  return ranked(results);
+}
+
+/* The assignments on a student's open modules and lessons, linked to their own pages. */
+export function studentAssignmentResults(topics: CurriculumTopic[], query: string) {
+  return ranked(
+    topics.flatMap((topic) =>
+      topicAssignments(topic).map(({ assignment, lesson }) => ({
+        id: assignment.id,
+        kind: "assignment" as const,
+        title: assignment.title,
+        subtitle: lesson ? `${topic.title} · ${lesson.title}` : topic.title,
+        href: assignmentHref(assignment.id),
+        score: scoreMatch(query, assignment.title),
+      })),
+    ),
+  );
+}
+
+/* Academies, matched by name or by their super admin. Each opens on the academies page. */
+export function academyResults(academies: Academy[], query: string) {
+  return ranked(
+    academies.map((academy) => {
+      const users = academy.counts.users;
+      return {
+        id: academy.id,
+        kind: "academy" as const,
+        title: academy.name,
+        subtitle: [academy.admin?.email, `${users} ${users === 1 ? "user" : "users"}`]
+          .filter(Boolean)
+          .join(" · "),
+        href: `/platform-admin/academies?${new URLSearchParams({ academy: academy.id })}`,
+        status:
+          academy.status === "SUSPENDED"
+            ? "Suspended"
+            : isAwaitingSetup(academy)
+              ? "Awaiting set-up"
+              : undefined,
+        score: scoreMatch(query, academy.name, [
+          academy.slug,
+          academy.admin?.name ?? "",
+          academy.admin?.email ?? "",
+        ]),
+      };
+    }),
+  );
+}
+
+/* The same words the onboarding requests page uses for each state. */
+const applicationStatusLabels: Record<ApplicationStatus, string> = {
+  NEW: "New",
+  INFO_REQUESTED: "Pending",
+  APPROVED: "Approved",
+  DECLINED: "Declined",
+};
+
+/* Applications to join, matched by academy name or by the applicant. Each opens on the onboarding requests page. */
+export function applicationResults(applications: OrganizationApplication[], query: string) {
+  return ranked(
+    applications.map((application) => ({
+      id: application.id,
+      kind: "application" as const,
+      title: application.academyName,
+      subtitle: `${application.fullName} · ${application.email}`,
+      href: `/platform-admin/onboarding-requests?${new URLSearchParams({ request: application.id })}`,
+      status: applicationStatusLabels[application.status],
+      score: scoreMatch(query, application.academyName, [
+        application.fullName,
+        application.email,
+      ]),
+    })),
   );
 }
 
@@ -386,12 +701,13 @@ function sessionWindow(today = new Date()) {
   return { from: day(-sessionWindowDays), to: day(sessionWindowDays + 1) };
 }
 
-const curriculumListQuery = {
-  queryKey: ["search", "curriculums"] as const,
+/* The bare records. The curriculum screens' list also counts students and finds instructors, which search doesn't need. */
+const curriculumListQuery = (scope: SearchScope) => ({
+  queryKey: ["search", "curriculums", scope] as const,
   queryFn: async () =>
-    (await api.get<Envelope<CurriculumRecord[]>>("/admin/curriculums")).data,
+    (await api.get<Envelope<CurriculumRecord[]>>(`/${scope}/curriculums`)).data,
   staleTime: 5 * 60_000,
-};
+});
 
 export type SearchState = {
   /** The debounced query the results are for. */
@@ -422,7 +738,7 @@ export function useAdminSearch(
   });
   const cohorts = useQuery({ ...adminQueries.cohorts(), enabled });
   const tracks = useQuery({ ...adminQueries.tracks(), enabled });
-  const curriculums = useQuery({ ...curriculumListQuery, enabled });
+  const curriculums = useQuery({ ...curriculumListQuery("admin"), enabled });
   const sessions = useQuery({ ...liveSessionQueries.list(range), enabled });
   const modules = useQueries({
     queries: (curriculums.data ?? []).map((curriculum) => ({
@@ -451,6 +767,9 @@ export function useAdminSearch(
         )
       : [],
     sessions: active ? sessionResults(sessions.data ?? [], query, now) : [],
+    assignments: [],
+    academies: [],
+    requests: [],
   };
 
   const waiting = active && enabled;
@@ -465,6 +784,9 @@ export function useAdminSearch(
         waiting &&
         (curriculums.isPending || modules.some((module) => module.isPending)),
       sessions: waiting && sessions.isPending,
+      assignments: false,
+      academies: false,
+      requests: false,
     },
     failed: {
       people: people.isError,
@@ -472,6 +794,9 @@ export function useAdminSearch(
       tracks: tracks.isError,
       curriculum: curriculums.isError || modules.some((module) => module.isError),
       sessions: sessions.isError,
+      assignments: false,
+      academies: false,
+      requests: false,
     },
     peopleTotal: people.data?.total ?? 0,
     retry: () => {
@@ -482,9 +807,301 @@ export function useAdminSearch(
   };
 }
 
+/* Instructor search: only their own tracks, the students on them, their curricula and the live sessions they can see. Nothing here has a search endpoint, so it's all loaded once (when `enabled`) and filtered here. */
+export function useInstructorSearch(
+  rawQuery: string,
+  { enabled = true, debounce = 250 }: { enabled?: boolean; debounce?: number } = {},
+): SearchState {
+  const query = useDebounced(rawQuery.trim(), debounce);
+  const active = query.length >= minQueryLength;
+  const [range] = React.useState(sessionWindow);
+
+  const assignments = useQuery({ ...instructorQueries.myTracks(), enabled });
+  const students = useQueries({
+    queries: (assignments.data ?? []).map(({ trackId, cohortId }) => ({
+      ...instructorQueries.students({ trackId, cohortId }),
+      enabled,
+    })),
+  });
+  const curriculums = useQuery({ ...curriculumListQuery("instructor"), enabled });
+  const sessions = useQuery({ ...liveSessionQueries.list(range), enabled });
+  const modules = useQueries({
+    queries: (curriculums.data ?? []).map((curriculum) => ({
+      ...curriculumApis.instructor.queries.modules(curriculum.id),
+      enabled,
+    })),
+  });
+
+  const now = useCurrentMinute() ?? 0;
+  const trackNames = new Map(
+    assignments.data?.map((assignment) => [assignment.trackId, assignment.track.name]),
+  );
+
+  const results: Record<SearchGroup, SearchResult[]> = {
+    people: active
+      ? studentResults(students.flatMap((list) => list.data ?? []), query)
+      : [],
+    cohorts: [],
+    tracks: active ? instructorTrackResults(assignments.data ?? [], query) : [],
+    curriculum: active
+      ? ranked(
+          (curriculums.data ?? []).flatMap((curriculum, index) =>
+            curriculumResults(
+              curriculum,
+              modules[index]?.data,
+              trackNames.get(curriculum.trackId),
+              query,
+              "instructor",
+            ),
+          ),
+        )
+      : [],
+    sessions: active
+      ? sessionResults(sessions.data ?? [], query, now, "instructor")
+      : [],
+    assignments: [],
+    academies: [],
+    requests: [],
+  };
+
+  const waiting = active && enabled;
+  return {
+    query: active ? query : "",
+    results,
+    loading: {
+      people:
+        waiting &&
+        (assignments.isPending || students.some((list) => list.isPending)),
+      cohorts: false,
+      tracks: waiting && assignments.isPending,
+      curriculum:
+        waiting &&
+        (curriculums.isPending || modules.some((module) => module.isPending)),
+      sessions: waiting && sessions.isPending,
+      assignments: false,
+      academies: false,
+      requests: false,
+    },
+    failed: {
+      people: assignments.isError || students.some((list) => list.isError),
+      cohorts: false,
+      tracks: assignments.isError,
+      curriculum: curriculums.isError || modules.some((module) => module.isError),
+      sessions: sessions.isError,
+      assignments: false,
+      academies: false,
+      requests: false,
+    },
+    /* Every student is loaded, so there's never more than shown. */
+    peopleTotal: 0,
+    retry: () => {
+      for (const failed of [assignments, curriculums, sessions, ...students, ...modules]) {
+        if (failed.isError) void failed.refetch();
+      }
+    },
+  };
+}
+
+/* Student search: the curriculum and assignments on every track they're on, from the content My Learning loads, and the live sessions they can see. */
+export function useStudentSearch(
+  rawQuery: string,
+  { enabled = true, debounce = 250 }: { enabled?: boolean; debounce?: number } = {},
+): SearchState {
+  const query = useDebounced(rawQuery.trim(), debounce);
+  const active = query.length >= minQueryLength;
+  const [range] = React.useState(sessionWindow);
+
+  const progress = useQuery({ ...studentQueries.progress(), enabled });
+  const contents = useQueries({
+    queries: (progress.data ?? []).map((enrollment) => ({
+      ...lessonQueries.content(enrollment.enrollmentId),
+      enabled,
+    })),
+  });
+  const sessions = useQuery({ ...liveSessionQueries.list(range), enabled });
+
+  const now = useCurrentMinute() ?? 0;
+  const topics = contents.flatMap((content) => flattenTopics(content.data));
+  const contentPending =
+    progress.isPending || contents.some((content) => content.isPending);
+  const contentFailed =
+    progress.isError || contents.some((content) => content.isError);
+
+  const waiting = active && enabled;
+  return {
+    query: active ? query : "",
+    results: {
+      people: [],
+      cohorts: [],
+      tracks: [],
+      curriculum: active ? studentCurriculumResults(topics, query) : [],
+      assignments: active ? studentAssignmentResults(topics, query) : [],
+      sessions: active
+        ? sessionResults(sessions.data ?? [], query, now, "student")
+        : [],
+      academies: [],
+      requests: [],
+    },
+    loading: {
+      people: false,
+      cohorts: false,
+      tracks: false,
+      curriculum: waiting && contentPending,
+      assignments: waiting && contentPending,
+      sessions: waiting && sessions.isPending,
+      academies: false,
+      requests: false,
+    },
+    failed: {
+      people: false,
+      cohorts: false,
+      tracks: false,
+      curriculum: contentFailed,
+      assignments: contentFailed,
+      sessions: sessions.isError,
+      academies: false,
+      requests: false,
+    },
+    peopleTotal: 0,
+    retry: () => {
+      for (const failed of [progress, sessions, ...contents]) {
+        if (failed.isError) void failed.refetch();
+      }
+    },
+  };
+}
+
+/* Platform admin search: every academy and every application. Neither has a search endpoint, so both are loaded once (when `enabled`) and filtered here, from the same lists the pages load. */
+export function usePlatformSearch(
+  rawQuery: string,
+  { enabled = true, debounce = 250 }: { enabled?: boolean; debounce?: number } = {},
+): SearchState {
+  const query = useDebounced(rawQuery.trim(), debounce);
+  const active = query.length >= minQueryLength;
+
+  const academies = useQuery({ ...platformQueries.academies(), enabled });
+  const applications = useQuery({ ...platformQueries.applications(), enabled });
+
+  const waiting = active && enabled;
+  return {
+    query: active ? query : "",
+    results: {
+      people: [],
+      cohorts: [],
+      tracks: [],
+      curriculum: [],
+      assignments: [],
+      sessions: [],
+      academies: active ? academyResults(academies.data ?? [], query) : [],
+      requests: active ? applicationResults(applications.data ?? [], query) : [],
+    },
+    loading: {
+      people: false,
+      cohorts: false,
+      tracks: false,
+      curriculum: false,
+      assignments: false,
+      sessions: false,
+      academies: waiting && academies.isPending,
+      requests: waiting && applications.isPending,
+    },
+    failed: {
+      people: false,
+      cohorts: false,
+      tracks: false,
+      curriculum: false,
+      assignments: false,
+      sessions: false,
+      academies: academies.isError,
+      requests: applications.isError,
+    },
+    peopleTotal: 0,
+    retry: () => {
+      for (const failed of [academies, applications]) {
+        if (failed.isError) void failed.refetch();
+      }
+    },
+  };
+}
+
+/* Mentor search: their own students and the live sessions they can see. Neither has a search endpoint, so both lists load once (when `enabled`) and are filtered here. */
+export function useMentorSearch(
+  rawQuery: string,
+  { enabled = true, debounce = 250 }: { enabled?: boolean; debounce?: number } = {},
+): SearchState {
+  const query = useDebounced(rawQuery.trim(), debounce);
+  const active = query.length >= minQueryLength;
+  const [range] = React.useState(sessionWindow);
+
+  const mentees = useQuery({ ...myMenteesQuery(), enabled });
+  const sessions = useQuery({ ...liveSessionQueries.list(range), enabled });
+  const now = useCurrentMinute() ?? 0;
+
+  const waiting = active && enabled;
+  return {
+    query: active ? query : "",
+    results: {
+      people: active ? menteeResults(mentees.data ?? [], query) : [],
+      cohorts: [],
+      tracks: [],
+      curriculum: [],
+      assignments: [],
+      sessions: active
+        ? sessionResults(sessions.data ?? [], query, now, "mentor")
+        : [],
+      academies: [],
+      requests: [],
+    },
+    loading: {
+      people: waiting && mentees.isPending,
+      cohorts: false,
+      tracks: false,
+      curriculum: false,
+      assignments: false,
+      sessions: waiting && sessions.isPending,
+      academies: false,
+      requests: false,
+    },
+    failed: {
+      people: mentees.isError,
+      cohorts: false,
+      tracks: false,
+      curriculum: false,
+      assignments: false,
+      sessions: sessions.isError,
+      academies: false,
+      requests: false,
+    },
+    peopleTotal: 0,
+    retry: () => {
+      for (const failed of [mentees, sessions]) {
+        if (failed.isError) void failed.refetch();
+      }
+    },
+  };
+}
+
+const scopeSearches = {
+  admin: useAdminSearch,
+  instructor: useInstructorSearch,
+  mentor: useMentorSearch,
+  student: useStudentSearch,
+  "platform-admin": usePlatformSearch,
+} satisfies Record<SearchScope, typeof useAdminSearch>;
+
+/* The search for one area. `scope` must stay the same for the component's life, which it does: each area renders its own. */
+export function useScopedSearch(
+  scope: SearchScope,
+  rawQuery: string,
+  options?: { enabled?: boolean; debounce?: number },
+) {
+  return scopeSearches[scope](rawQuery, options);
+}
+
 // ---- Recent searches ---------------------------------------------------------------
 
-const recentKey = "rise.admin.recent-searches";
+/* Kept apart per area, so an instructor's searches never show up for an admin on a shared device. */
+const recentKey = (scope: SearchScope) => `rise.${scope}.recent-searches`;
 const recentLimit = 5;
 
 function parseRecent(raw: string): string[] {
@@ -507,33 +1124,38 @@ function subscribeRecent(onChange: () => void) {
   };
 }
 
-function recentSnapshot() {
+function recentSnapshot(scope: SearchScope) {
   try {
-    return localStorage.getItem(recentKey) ?? "[]";
+    return localStorage.getItem(recentKey(scope)) ?? "[]";
   } catch {
     return "[]";
   }
 }
 
-const readRecent = () => parseRecent(recentSnapshot());
-
 /** The last few searches on this device, newest first. */
-export function useRecentSearches() {
+export function useRecentSearches(scope: SearchScope = "admin") {
   const saved = React.useSyncExternalStore(
     subscribeRecent,
-    recentSnapshot,
+    () => recentSnapshot(scope),
     () => "[]",
   );
   const recent = React.useMemo(() => parseRecent(saved), [saved]);
+  const readRecent = React.useCallback(
+    () => parseRecent(recentSnapshot(scope)),
+    [scope],
+  );
 
-  const save = React.useCallback((next: string[]) => {
-    try {
-      localStorage.setItem(recentKey, JSON.stringify(next));
-    } catch {
-      // Private mode or a full store; the list just isn't kept.
-    }
-    window.dispatchEvent(new Event(recentChanged));
-  }, []);
+  const save = React.useCallback(
+    (next: string[]) => {
+      try {
+        localStorage.setItem(recentKey(scope), JSON.stringify(next));
+      } catch {
+        // Private mode or a full store; the list just isn't kept.
+      }
+      window.dispatchEvent(new Event(recentChanged));
+    },
+    [scope],
+  );
 
   return {
     recent,
@@ -546,18 +1168,22 @@ export function useRecentSearches() {
         );
         save([trimmed, ...rest].slice(0, recentLimit));
       },
-      [save],
+      [readRecent, save],
     ),
     remove: React.useCallback(
       (query: string) => save(readRecent().filter((item) => item !== query)),
-      [save],
+      [readRecent, save],
     ),
     clear: React.useCallback(() => save([]), [save]),
   };
 }
 
-export function searchHref(query: string, group?: SearchGroup) {
+export function searchHref(
+  query: string,
+  group?: SearchGroup,
+  scope: SearchScope = "admin",
+) {
   const params = new URLSearchParams({ q: query.trim() });
   if (group) params.set("tab", group);
-  return `/admin/search?${params}`;
+  return `/${scope}/search?${params}`;
 }

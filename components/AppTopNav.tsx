@@ -8,15 +8,13 @@ import { Menu } from "lucide-react";
 import { ArrowRight01, Calendar, Notification02, Search } from "@/assets/icons";
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
 import { ProfileMenu } from "@/components/ProfileMenu";
+import { TopNavSearch } from "@/components/search/SearchBox";
 import { useSidebarNav } from "@/components/SidebarNavContext";
 import { useAdminNotifications } from "@/lib/admin-notifications";
+import { searchScopeOf } from "@/lib/search";
 
 /** A plain label, or a label that links to its page. */
 export type Crumb = string | { label: string; href: string };
-
-/* Areas whose profile is their settings page, so the profile menu's Profile
-   item opens it and there's no separate Settings item. */
-const profileOnSettings = new Set(["/mentor"]);
 
 export function AppTopNav({
   basePath,
@@ -31,7 +29,7 @@ export function AppTopNav({
   /** The first crumb is a section name, so it never links. */
   breadcrumb: Crumb[];
   filters?: React.ReactNode;
-  /** Replaces the default search box, e.g. with one that searches. */
+  /** Replaces the area's own search, e.g. with one that filters the page. */
   search?: React.ReactNode;
   /* Links to `${basePath}/calendar`, so turn it off for an area without one. */
   showCalendar?: boolean;
@@ -42,6 +40,7 @@ export function AppTopNav({
   const pathname = usePathname();
   const calendarHref = `${basePath}/calendar`;
   const onCalendar = pathname.startsWith(calendarHref);
+  const searchScope = searchScopeOf(basePath);
 
   return (
     <header className="flex h-16 items-center justify-between gap-3 border-b border-border-default bg-surface-background px-4 py-3 sm:px-6">
@@ -83,7 +82,9 @@ export function AppTopNav({
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         {filters && <div className="hidden md:block">{filters}</div>}
 
-        {search ?? (
+        {search ?? (searchScope ? (
+          <TopNavSearch scope={searchScope} />
+        ) : (
           <div className="hidden h-10 items-center gap-2 rounded-lg border border-neutral-200 p-[10px] text-neutral-300 md:flex md:w-50 lg:w-50">
             <Search />
             <input
@@ -92,7 +93,7 @@ export function AppTopNav({
               className="w-full bg-transparent text-sm text-neutral-800 placeholder:text-neutral-300 focus:outline-none"
             />
           </div>
-        )}
+        ))}
 
         {showCalendar && (
           <Link
@@ -115,15 +116,7 @@ export function AppTopNav({
           <BellButton unreadCount={0} />
         )}
 
-        {profileOnSettings.has(basePath) ? (
-          <ProfileMenu
-            basePath={basePath}
-            profileHref={`${basePath}/settings`}
-            showSettings={false}
-          />
-        ) : (
-          <ProfileMenu basePath={basePath} />
-        )}
+        <ProfileMenu basePath={basePath} />
       </div>
     </header>
   );

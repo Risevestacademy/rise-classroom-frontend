@@ -12,7 +12,7 @@ export function FaqAccordion({ items }: { items: Faq[] }) {
   const id = useId();
 
   return (
-    <ul data-reveal-group className="flex flex-col gap-3 lg:w-[759px]">
+    <ul data-reveal-group className="flex flex-col gap-3 lg:w-[584px]">
       {items.map((faq, index) => {
         const isOpen = open === index;
         const buttonId = `${id}-question-${index}`;
@@ -22,7 +22,7 @@ export function FaqAccordion({ items }: { items: Faq[] }) {
           <li
             key={faq.question}
             data-reveal-item
-            className="rounded-[12px] bg-neutral-50"
+            className="rounded-[12px] bg-brand-50 transition-colors duration-300 hover:bg-brand-100/60"
           >
             <h3>
               <button
@@ -31,7 +31,7 @@ export function FaqAccordion({ items }: { items: Faq[] }) {
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => setOpen(isOpen ? null : index)}
-                className="flex w-full items-start justify-between gap-6 p-6 text-left font-tomato text-[16px] leading-6 font-medium text-text-primary"
+                className="flex w-full items-start justify-between gap-3 p-6 text-left font-landing text-[16px] leading-[28px] font-medium text-text-primary"
               >
                 {faq.question}
                 <PlusMinusIcon open={isOpen} />
@@ -52,9 +52,7 @@ export function FaqAccordion({ items }: { items: Faq[] }) {
               <div className="overflow-hidden">
                 <p
                   className={cn(
-                    "-mt-px px-6 pb-6 font-work text-[16px] leading-6",
-                    // The design shows the first answer in the secondary colour.
-                    index === 0 ? "text-text-secondary" : "text-text-primary"
+                    "-mt-[5px] px-6 pb-6 font-landing text-[16px] leading-6 text-text-secondary"
                   )}
                 >
                   {faq.answer}

@@ -114,6 +114,35 @@ describe("student assignments list", () => {
     expect(screen.getByText("1 assignment to do")).toBeInTheDocument();
   });
 
+  it("lists a task from the student's mentor, linked to its own page", async () => {
+    await renderPage(undefined, {
+      ...routes(),
+      /* "To do" asks for each of its statuses in turn. */
+      "GET /student/weekly-tasks": (_body: unknown, url: URL) =>
+        page(
+          url.searchParams.get("status") === "PENDING"
+            ? [
+                {
+                  id: "w1",
+                  title: "Build a REST API",
+                  dueDate: future,
+                  status: "PENDING",
+                  isLate: false,
+                  instructor: { id: "m1", name: "Tunde Bello" },
+                },
+              ]
+            : [],
+        ),
+    });
+
+    const row = await rowFor("Build a REST API");
+    expect(within(row).getByText("From Tunde Bello")).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: "Build a REST API" })).toHaveAttribute(
+      "href",
+      "/student/assignments/tasks/w1",
+    );
+  });
+
   it("reads assignments from the content, without a request per lesson", async () => {
     const api = await renderPage(undefined, routes({ assignments: [assignment("a1", "Grid study")] }));
 

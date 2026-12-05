@@ -33,6 +33,8 @@ export type CheckIn = {
   status: CheckInStatus;
   daysLeft?: number;
   answers: CheckInAnswers;
+  /** The stored week, once the student has saved it. */
+  metric?: Pick<WeeklyMetric, "id" | "status" | "mentorFeedback">;
 };
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -104,6 +106,11 @@ export function studentCheckIns(
           ? daysLeftIn(new Date(week + WEEK_MS - 1).toISOString(), now)
           : undefined,
         answers: answersFor(metric),
+        metric: metric && {
+          id: metric.id,
+          status: metric.status,
+          mentorFeedback: metric.mentorFeedback,
+        },
       };
     });
 }

@@ -149,8 +149,8 @@ export function CalendarScreen({
     setFormOpen(true);
   };
 
-  // Mentors can't invite tracks.
-  const tracks = area === "admin";
+  /* Mentors can't invite tracks; instructors only their own. */
+  const tracks = area === "admin" || area === "instructor";
 
   const saveEvent = async (draft: EventDraft, scope?: SeriesScope) => {
     const editing =
@@ -264,7 +264,7 @@ export function CalendarScreen({
         )}
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center">
+          <div data-tour="calendar-month" className="flex items-center">
             <button
               type="button"
               aria-label="Previous month"
@@ -289,6 +289,7 @@ export function CalendarScreen({
             </button>
             <button
               type="button"
+              data-tour="calendar-filter"
               onClick={() => setFilterOpen(true)}
               className="ml-6 flex h-10 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 text-base text-text-primary hover:bg-neutral-100"
             >
@@ -315,7 +316,7 @@ export function CalendarScreen({
           )}
         </div>
 
-        <div className="mt-[46px] overflow-x-auto">
+        <div data-tour="calendar-grid" className="mt-[46px] overflow-x-auto">
           <div className="grid min-w-[760px] grid-cols-7">
             {weekdays.map((day, index) => (
               <div
@@ -490,6 +491,7 @@ export function CalendarScreen({
           initial={form.initial}
           onSubmit={saveEvent}
           hasEvents={hasEvents}
+          cohortId={taskCohortId}
           onLiveSessionCreated={(title) =>
             setToast({
               title: "Live session scheduled",

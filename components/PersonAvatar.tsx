@@ -60,12 +60,15 @@ export function PersonAvatar({
   src,
   size,
   colorKey,
+  fit = "cover",
   className,
 }: {
   name: string;
   src?: string | null;
   size: PersonAvatarSize;
   colorKey?: string;
+  /** Logos use "contain" so they aren't cropped. */
+  fit?: "cover" | "contain";
   className?: string;
 }) {
   return (
@@ -78,7 +81,11 @@ export function PersonAvatar({
       )}
     >
       {src && (
-        <Avatar.Image src={src} alt="" className="size-full object-cover" />
+        <Avatar.Image
+          src={src}
+          alt=""
+          className={cn("size-full", fit === "contain" ? "object-contain" : "object-cover")}
+        />
       )}
       <Avatar.Fallback>{initialsFor(name, size)}</Avatar.Fallback>
     </Avatar.Root>

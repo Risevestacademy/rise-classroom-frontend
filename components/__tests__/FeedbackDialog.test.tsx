@@ -6,7 +6,7 @@ import { FeedbackDialog } from "@/components/FeedbackDialog";
 import type { FeedbackKind } from "@/lib/feedback";
 import { renderWithClient } from "@/test/utils";
 
-/* The API has no feedback endpoint yet, so the tests check what the form hands over. */
+/* lib/__tests__/feedback.test.ts covers the request itself; these check what the form hands over. */
 const { submitFeedback } = vi.hoisted(() => ({ submitFeedback: vi.fn() }));
 vi.mock("@/lib/feedback", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/feedback")>()),

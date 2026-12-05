@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 
 import { ArrowLeft01, Search01 } from "@/assets/icons";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { adminQueries } from "@/lib/admin";
 import { roleLabel } from "@/lib/live-room";
+import { useLoadMore } from "@/lib/use-load-more";
 import { cn } from "@/lib/utils";
 
 type Person = { id: string; name: string; email: string };
@@ -29,11 +30,14 @@ export function InvitePeople({
   const [search, setSearch] = React.useState("");
   const [picked, setPicked] = React.useState<Person[]>([]);
   const [sending, setSending] = React.useState(false);
-  const query = useQuery({
-    ...adminQueries.users({ search: search.trim() || undefined, status: "ACTIVE", limit: 20 }),
-    placeholderData: (previous) => previous,
+  const query = useInfiniteQuery({
+    ...adminQueries.userPages({ search: search.trim() || undefined, status: "ACTIVE", limit: 20 }),
+    placeholderData: keepPreviousData,
   });
-  const people = (query.data?.items ?? []).filter((user) => !inRoom.has(user.id));
+  const loadMore = useLoadMore(query);
+  const people = (query.data?.pages.flatMap((page) => page.items) ?? []).filter(
+    (user) => !inRoom.has(user.id),
+  );
   const pickedIds = new Set(picked.map((person) => person.id));
 
   const toggle = (person: Person) =>
@@ -79,7 +83,7 @@ export function InvitePeople({
         {query.isError && (
           <li className="py-6 text-center text-sm text-room-danger">We couldn&rsquo;t load people. Try again.</li>
         )}
-        {query.isSuccess && people.length === 0 && (
+        {query.isSuccess && people.length === 0 && !query.hasNextPage && (
           <li className="py-6 text-center text-sm text-white/60">
             {search.trim() ? "No one matches that search" : "Everyone is already here"}
           </li>
@@ -119,6 +123,11 @@ export function InvitePeople({
             </li>
           );
         })}
+        {query.hasNextPage && (
+          <li ref={loadMore} className="py-3 text-center text-xs text-white/60">
+            {query.isFetchingNextPage ? "Loading more…" : null}
+          </li>
+        )}
       </ul>
 
       <div className="flex flex-col gap-2">
