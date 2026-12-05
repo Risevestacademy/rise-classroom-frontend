@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { MoreVertical } from "lucide-react";
+import { MoreVertical, Plus, Search, UsersRound } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { PeopleSelectionBar } from "@/components/PeopleSelectionBar";
@@ -22,6 +23,10 @@ interface StudentsTableProps {
   variant?: "directory" | "track";
   onSelectionChange?: (selectedIds: string[]) => void;
   emptyMessage?: string;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  emptyKind?: "search" | "users";
+  onClearFilters?: () => void;
   isLoading?: boolean;
   errorMessage?: string;
 }
@@ -45,6 +50,10 @@ export function StudentsTable({
   students,
   onSelectionChange,
   emptyMessage = "No students to display.",
+  emptyTitle,
+  emptyDescription,
+  emptyKind = "search",
+  onClearFilters,
   isLoading = false,
   errorMessage,
 }: StudentsTableProps) {
@@ -169,9 +178,44 @@ export function StudentsTable({
               </div>
             ) : students.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-                <p className="text-sm text-neutral-600">
-                  {emptyMessage}
+                {emptyKind === "users" ? (
+                  <UsersRound
+                    className="h-[72px] w-[72px] text-brand-primary"
+                    strokeWidth={1.25}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Search
+                    className="h-[72px] w-[72px] text-brand-primary"
+                    strokeWidth={1.25}
+                    aria-hidden="true"
+                  />
+                )}
+                <p className="mt-5 text-2xl font-semibold text-neutral-900">
+                  {emptyTitle ?? emptyMessage}
                 </p>
+                {emptyDescription && (
+                  <p className="mt-1 max-w-[390px] text-sm leading-6 text-neutral-500">
+                    {emptyDescription}
+                  </p>
+                )}
+                {emptyKind === "users" ? (
+                  <a
+                    href="mailto:support@riseclassroom.com?subject=Student%20access"
+                    className="mt-6 inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-primary px-5 text-sm font-medium text-white shadow-xs hover:bg-neutral-800"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Contact admin
+                  </a>
+                ) : onClearFilters ? (
+                  <button
+                    type="button"
+                    onClick={onClearFilters}
+                    className="mt-6 h-10 rounded-lg bg-brand-primary px-5 text-sm font-medium text-white shadow-xs hover:bg-neutral-800 cursor-pointer"
+                  >
+                    Clear search
+                  </button>
+                ) : null}
               </div>
             ) : (
               students.map((student) => {
@@ -203,9 +247,12 @@ export function StudentsTable({
                       </div>
 
                       <div className="min-w-0">
-                        <p className="truncate text-[14px] font-semibold text-neutral-900">
+                        <Link
+                          href={`/instructor/students/${student.id}`}
+                          className="block truncate text-[14px] font-semibold text-neutral-900 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
+                        >
                           {student.name}
-                        </p>
+                        </Link>
 
                         <p className="truncate text-[14px] text-neutral-500">
                           {student.email}
