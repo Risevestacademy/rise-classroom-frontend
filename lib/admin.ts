@@ -26,6 +26,7 @@ export type LearningProgress = {
 export type StudentMembership = {
   cohort?: NamedRef & { year?: string };
   enrollment?: {
+    id?: string;
     status: string;
     track?: NamedRef;
     progress?: LearningProgress;

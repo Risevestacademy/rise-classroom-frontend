@@ -238,7 +238,7 @@ export function StudentProfile({
             <AttendanceTab firstName={firstName} />
           )}
           {student && tab === "assignments" && (
-            <AssignmentsTab firstName={firstName} />
+            <AssignmentsTab student={student} firstName={firstName} />
           )}
           {student && tab === "mentorship" && (
             <MentorshipTab
