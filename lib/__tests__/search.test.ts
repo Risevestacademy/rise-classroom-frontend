@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { CurriculumModule } from "@/features/curriculum/types";
 import type { AdminUser } from "@/lib/admin";
 import type { LiveSession } from "@/lib/live-sessions";
+import type { MyMentee } from "@/lib/mentors";
 import {
+  menteeResults,
+  searchScopeOf,
   curriculumResults,
   highlightParts,
   personResults,
@@ -184,5 +187,44 @@ describe("sessionResults", () => {
 describe("searchHref", () => {
   it("builds the search page link", () => {
     expect(searchHref(" ada obi ", "people")).toBe("/admin/search?q=ada+obi&tab=people");
+  });
+});
+
+describe("menteeResults", () => {
+  const mentee = (id: string, name: string, cohort: string): MyMentee => ({
+    id: `mentorship-${id}`,
+    assignedAt: "2026-11-01T00:00:00.000Z",
+    student: {
+      id: `profile-${id}`,
+      cohort: { id: cohort, name: cohort },
+      user: { id, name, email: `${id}@example.com` },
+    },
+  });
+  const mentees = [mentee("s1", "Halima Obi", "Cohort 4"), mentee("s2", "Tunde Bello", "Cohort 5")];
+
+  it("finds a mentor's students by name and links to their profile", () => {
+    expect(menteeResults(mentees, "halima")).toEqual([
+      expect.objectContaining({
+        id: "s1",
+        title: "Halima Obi",
+        subtitle: "Student · Cohort 4 · s1@example.com",
+        href: "/mentor/students/s1",
+      }),
+    ]);
+  });
+
+  it("finds students by cohort", () => {
+    expect(menteeResults(mentees, "cohort 5").map((result) => result.id)).toEqual(["s2"]);
+  });
+});
+
+describe("searchScopeOf", () => {
+  it("gives the mentor area its own search", () => {
+    expect(searchScopeOf("/mentor")).toBe("mentor");
+    expect(searchScopeOf("/platform-admin")).toBe("platform-admin");
+  });
+
+  it("is null for an area without search", () => {
+    expect(searchScopeOf("/somewhere")).toBeNull();
   });
 });
