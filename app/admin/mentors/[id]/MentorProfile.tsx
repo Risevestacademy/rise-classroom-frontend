@@ -25,6 +25,7 @@ import {
 import {
   AssignStudentsDialog,
   ReassignStudentDialog,
+  UnassignStudentDialog,
 } from "@/components/MentorAssignmentDialogs";
 import {
   StudentsProgressCard,
@@ -55,6 +56,7 @@ import {
 } from "@/lib/admin";
 import {
   assignMentor,
+  deactivateMentorship,
   menteeProgressTarget,
   mentorQueries,
   toAssignedStudent,
@@ -418,6 +420,9 @@ function StudentsTab({ mentor }: { mentor: Mentor }) {
   const [reassigning, setReassigning] = React.useState<AssignedStudent | null>(
     null,
   );
+  const [unassigning, setUnassigning] = React.useState<AssignedStudent | null>(
+    null,
+  );
 
   return (
     <>
@@ -432,12 +437,22 @@ function StudentsTab({ mentor }: { mentor: Mentor }) {
         exportFileName={`${mentor.name} students`}
         actions={(student) =>
           isMentor ? (
-            <Menu.Item
-              onClick={() => setReassigning(student)}
-              className={actionsMenuItemClass}
-            >
-              Reassign student
-            </Menu.Item>
+            <>
+              <Menu.Item
+                onClick={() => setReassigning(student)}
+                className={actionsMenuItemClass}
+              >
+                Reassign student
+              </Menu.Item>
+              {student.mentorshipId && (
+                <Menu.Item
+                  onClick={() => setUnassigning(student)}
+                  className={actionsMenuItemClass}
+                >
+                  Unassign student
+                </Menu.Item>
+              )}
+            </>
           ) : (
             <Menu.LinkItem
               render={<Link href={`/admin/students/${student.id}`} />}
@@ -458,6 +473,21 @@ function StudentsTab({ mentor }: { mentor: Mentor }) {
           // Assigning a new mentor replaces the current one.
           onReassign={async (mentorId) => {
             await assignMentor({ mentorId, studentUserId: reassigning.id });
+            await queryClient.invalidateQueries({
+              queryKey: ["admin", "users"],
+            });
+          }}
+        />
+      )}
+
+      {unassigning?.mentorshipId && (
+        <UnassignStudentDialog
+          student={unassigning}
+          mentorName={mentor.name}
+          open
+          onOpenChange={(open) => !open && setUnassigning(null)}
+          onUnassign={async () => {
+            await deactivateMentorship(unassigning.mentorshipId!);
             await queryClient.invalidateQueries({
               queryKey: ["admin", "users"],
             });

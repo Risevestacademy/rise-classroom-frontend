@@ -9,6 +9,8 @@ export type AssignedStudent = {
   status: "active" | "pending" | "inactive";
   /** `null` until it loads, or when it can't be worked out. */
   progress: number | null;
+  /** The mentorship that pairs them with this mentor. */
+  mentorshipId?: string;
 };
 
 /** Below this overall progress a student is flagged as needing attention. */
