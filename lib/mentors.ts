@@ -104,6 +104,7 @@ export function toAssignedStudent(
     image: mentee.user.image,
     status: mentee.user.status === "SUSPENDED" ? "inactive" : "active",
     progress,
+    mentorshipId: mentee.mentorshipId,
   };
 }
 
@@ -193,6 +194,10 @@ export const maxMentees = 4;
  * Gives a student this mentor, replacing any mentor they had, so it both
  * assigns and reassigns. A mentor can have at most 4 active mentees.
  */
+/** Ends a mentorship; the student no longer has this mentor. */
+export const deactivateMentorship = (mentorshipId: string) =>
+  api.patch<Envelope<MentorshipRecord>>(`/mentors/${mentorshipId}/deactivate`, {});
+
 export function assignMentor(input: { mentorId: string; studentUserId: string }) {
   return api.post<Envelope<MentorshipRecord>>("/mentors/assign", input);
 }
