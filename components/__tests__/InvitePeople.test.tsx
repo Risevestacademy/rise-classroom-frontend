@@ -53,7 +53,7 @@ describe("InvitePeople", () => {
         totalPages: 2,
       });
     const api = mockApi({
-      "GET /admin/users": (_body, url) =>
+      "GET /admin/users": (_body: unknown, url: URL) =>
         url.searchParams.get("page") === "2" ? page(2, "u-4", "Ife Eze") : page(1, "u-3", "Chi Nwa"),
     });
     renderWithClient(<InvitePeople inRoom={new Set()} onInvite={async () => {}} onBack={() => {}} />);
