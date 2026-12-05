@@ -3,7 +3,7 @@ import Image from "next/image";
 import { GridRow } from "@/components/landing/GridRow";
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { CheckIcon } from "@/components/landing/LandingIcons";
-import { CUSTOM_FROM_STUDENTS, CUSTOM_PRICE, PLAN_LIMITS, PLAN_LOOK, PLAN_TEAM, PLUS_PRICE } from "@/components/landing/plan-limits";
+import { CUSTOM_FROM_STUDENTS, PLAN_LIMITS, PLAN_LOOK, PLAN_TEAM, PLUS_PRICE } from "@/components/landing/plan-limits";
 import { RollText } from "@/components/landing/RollText";
 import { cn } from "@/lib/utils";
 import { CtaLabel } from "@/components/landing/CtaLabel";
@@ -76,9 +76,7 @@ const PLANS: Plan[] = [
     name: "Custom",
     audience: `Companies, universities, ${CUSTOM_FROM_STUDENTS}+ students`,
     ...PLAN_LOOK.custom,
-    price: `From ${CUSTOM_PRICE.usd}`,
-    per: "/mo",
-    local: `From ${CUSTOM_PRICE.local} per month`,
+    price: "Let's talk",
     cta: { label: "Talk to our team", href: mail("Rise Classroom for organizations") },
     includes: "Everything in Plus, and",
     features: [

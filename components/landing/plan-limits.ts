@@ -30,9 +30,6 @@ export const MAX_SESSION_HOURS = 2;
  */
 export const PLUS_PRICE = { usd: "$49", local: "₦60,000" };
 
-/** What Custom starts from, set the same way. */
-export const CUSTOM_PRICE = { usd: "$499", local: "₦620,000" };
-
 /**
  * Each plan's card look: its pre-rendered gradient (scripts/landing-gradients.mjs),
  * the base colour shown while it loads, and whether text on it is light.

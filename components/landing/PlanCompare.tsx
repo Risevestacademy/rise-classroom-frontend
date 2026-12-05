@@ -7,7 +7,7 @@ import { CtaLabel } from "@/components/landing/CtaLabel";
 import { GridRow } from "@/components/landing/GridRow";
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { CheckIcon } from "@/components/landing/LandingIcons";
-import { CUSTOM_FROM_STUDENTS, CUSTOM_PRICE, MAX_SESSION_HOURS, PLAN_LIMITS, PLAN_LOOK, PLAN_TEAM, PLUS_PRICE } from "@/components/landing/plan-limits";
+import { CUSTOM_FROM_STUDENTS, MAX_SESSION_HOURS, PLAN_LIMITS, PLAN_LOOK, PLAN_TEAM, PLUS_PRICE } from "@/components/landing/plan-limits";
 import { cn } from "@/lib/utils";
 
 const CONTACT_EMAIL = "contact@riseclassroom.com";
@@ -24,7 +24,7 @@ const PLANS: Record<PlanId, { name: string; price: string; per?: string; cta: { 
     // TODO: point at the Plus sign-up once it exists.
     cta: { label: "Explore Rise Plus", href: mail("Rise Classroom Plus") },
   },
-  custom: { name: "Custom", price: `From ${CUSTOM_PRICE.usd}`, per: "/mo", cta: { label: "Talk to our team", href: mail("Rise Classroom for organizations") } },
+  custom: { name: "Custom", price: "Let's talk", cta: { label: "Talk to our team", href: mail("Rise Classroom for organizations") } },
 };
 const PLAN_IDS = Object.keys(PLANS) as PlanId[];
 
