@@ -39,6 +39,7 @@ export function SubmitConfirmDialog({
   work,
   late,
   pending,
+  resubmittable = false,
   onConfirm,
 }: {
   action?: WorkAction;
@@ -51,6 +52,8 @@ export function SubmitConfirmDialog({
   late: boolean;
   /* The work is being sent. */
   pending: boolean;
+  /* The work can still be replaced after it's submitted, until it's reviewed. */
+  resubmittable?: boolean;
   onConfirm: () => void;
 }) {
   const { icon: Icon, label, noun } = workOf[type];
@@ -78,6 +81,11 @@ export function SubmitConfirmDialog({
             <>
               Your instructor won&apos;t see your {noun} until you submit it. You
               can keep changing it until then.
+            </>
+          ) : resubmittable ? (
+            <>
+              You can still change your {noun} until it&apos;s reviewed.
+              {late && " The due date has passed, so it will be marked late."}
             </>
           ) : (
             <>
