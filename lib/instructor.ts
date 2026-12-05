@@ -13,11 +13,7 @@ import type { OnboardingStatus, UserStatus } from "@/lib/auth";
 // shared with admins.
 
 export type WeeklyTaskStatus =
-  | "PENDING"
-  | "IN_PROGRESS"
-  | "SUBMITTED"
-  | "REVIEWED"
-  | "OVERDUE";
+  "PENDING" | "IN_PROGRESS" | "SUBMITTED" | "REVIEWED" | "OVERDUE";
 
 /** An instructor's assignment to one track within one cohort. */
 export type InstructorTrack = {
@@ -175,6 +171,86 @@ export type PaginatedNotifications = Paginated<NotificationRecord> & {
   unreadCount?: number;
 };
 
+export type ReportType = "ASSESSMENT" | "ATTENDANCE" | "COMBINED";
+export type ReportFormat = "PDF" | "CSV" | "XLSX";
+export type ReportStatus = "PROCESSING" | "READY" | "FAILED";
+
+export type AssessmentAnalyticsFilters = {
+  cohortId: string;
+  trackId: string;
+  assignmentId?: string;
+  fromDate?: string;
+  toDate?: string;
+};
+
+export type AttendanceAnalyticsFilters = {
+  cohortId: string;
+  trackId: string;
+  fromDate?: string;
+  toDate?: string;
+};
+
+export type AssessmentReportFilters = AssessmentAnalyticsFilters;
+export type AttendanceReportFilters = AttendanceAnalyticsFilters;
+export type ReportHistoryFilters = ReportFilters;
+export type ReportGenerationPayload = GenerateReportPayload;
+
+export type GenerateReportPayload = {
+  type: ReportType;
+  format: ReportFormat;
+  cohortId: string;
+  trackId: string;
+  assignmentId?: string;
+  fromDate?: string;
+  toDate?: string;
+};
+
+export type ReportFilters = {
+  page?: number;
+  limit?: number;
+  type?: ReportType;
+  status?: ReportStatus;
+  cohortId?: string;
+  trackId?: string;
+};
+
+export type ReportRecord = {
+  id: string;
+  type: ReportType;
+  format: ReportFormat;
+  status: ReportStatus;
+  cohortId?: string;
+  trackId?: string;
+  assignmentId?: string | null;
+  name?: string;
+  title?: string;
+  fromDate?: string | null;
+  toDate?: string | null;
+  previewUrl?: string | null;
+  downloadUrl?: string | null;
+  fileUrl?: string | null;
+  shareToken?: string | null;
+  error?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  completedAt?: string | null;
+  [key: string]: unknown;
+};
+
+export type ReportDownload = {
+  signedUrl?: string;
+  downloadUrl?: string;
+  url?: string;
+  [key: string]: unknown;
+};
+
+export type ReportShare = {
+  shareToken: string;
+  shareUrl?: string;
+  url?: string;
+  [key: string]: unknown;
+};
+
 async function listMyTracks() {
   const { data } =
     await api.get<Envelope<InstructorTrack[]>>("/instructor/tracks");
@@ -260,6 +336,89 @@ export async function deleteNotificationById(id: string) {
   );
 }
 
+export async function getAssessmentAnalytics(
+  filters: AssessmentAnalyticsFilters,
+) {
+  const { data } = await api.get<Envelope<Record<string, unknown>>>(
+    "/reports/assessment",
+    { query: filters },
+  );
+  return data;
+}
+
+export async function getAttendanceAnalytics(
+  filters: AttendanceAnalyticsFilters,
+) {
+  const { data } = await api.get<Envelope<Record<string, unknown>>>(
+    "/reports/attendance",
+    { query: filters },
+  );
+  return data;
+}
+
+export async function generateReport(payload: GenerateReportPayload) {
+  const { data } = await api.post<Envelope<ReportRecord>>(
+    "/reports/generate",
+    payload,
+  );
+  return data;
+}
+
+export async function listReports(filters: ReportFilters = {}) {
+  const { data } = await api.get<Envelope<Paginated<ReportRecord>>>(
+    "/reports",
+    { query: filters },
+  );
+  return data;
+}
+
+export async function getReportById(reportId: string) {
+  const { data } = await api.get<Envelope<ReportRecord>>(
+    `/reports/${reportId}`,
+  );
+  return data;
+}
+
+export async function regenerateReport(reportId: string) {
+  const { data } = await api.post<Envelope<ReportRecord>>(
+    `/reports/${reportId}/regenerate`,
+  );
+  return data;
+}
+
+export async function deleteReport(reportId: string) {
+  return api.delete<{ success: boolean; message: string }>(
+    `/reports/${reportId}`,
+  );
+}
+
+export async function getReportDownload(reportId: string) {
+  const { data } = await api.get<Envelope<ReportDownload>>(
+    `/reports/${reportId}/download`,
+  );
+  return data;
+}
+
+export async function sendReport(reportId: string) {
+  const { data } = await api.post<Envelope<ReportShare>>(
+    `/reports/${reportId}/send`,
+  );
+  return data;
+}
+
+export async function getSharedReport(shareToken: string) {
+  const { data } = await api.get<Envelope<ReportRecord>>(
+    `/reports/shared/${shareToken}`,
+  );
+  return data;
+}
+
+export const fetchAssessmentAnalytics = getAssessmentAnalytics;
+export const fetchAttendanceAnalytics = getAttendanceAnalytics;
+export const createReport = generateReport;
+export const getReport = getReportById;
+export const downloadReport = getReportDownload;
+
 export const instructorKeys = {
   myTracks: () => ["instructor", "tracks"] as const,
   students: (params: { cohortId?: string; trackId?: string }) =>
@@ -274,6 +433,16 @@ export const instructorKeys = {
     ["instructor", "notifications", filters] as const,
   notificationDetail: (id: string) =>
     ["instructor", "notifications", "detail", id] as const,
+  assessmentAnalytics: (filters: AssessmentAnalyticsFilters) =>
+    ["instructor", "reports", "assessment", filters] as const,
+  attendanceAnalytics: (filters: AttendanceAnalyticsFilters) =>
+    ["instructor", "reports", "attendance", filters] as const,
+  reports: (filters: ReportFilters = {}) =>
+    ["instructor", "reports", "history", filters] as const,
+  reportDetail: (reportId: string) =>
+    ["instructor", "reports", "detail", reportId] as const,
+  reportDownload: (reportId: string) =>
+    ["instructor", "reports", "download", reportId] as const,
 };
 
 export const instructorQueries = {
@@ -322,6 +491,47 @@ export const instructorQueries = {
       queryKey: instructorKeys.notificationDetail(id),
       queryFn: () => getNotificationById(id),
       enabled: Boolean(id),
+    }),
+
+  assessmentAnalytics: (filters: AssessmentAnalyticsFilters) =>
+    queryOptions({
+      queryKey: instructorKeys.assessmentAnalytics(filters),
+      queryFn: () => getAssessmentAnalytics(filters),
+      enabled: Boolean(filters.cohortId && filters.trackId),
+    }),
+
+  attendanceAnalytics: (filters: AttendanceAnalyticsFilters) =>
+    queryOptions({
+      queryKey: instructorKeys.attendanceAnalytics(filters),
+      queryFn: () => getAttendanceAnalytics(filters),
+      enabled: Boolean(filters.cohortId && filters.trackId),
+    }),
+
+  reports: (filters: ReportFilters = {}) =>
+    queryOptions({
+      queryKey: instructorKeys.reports(filters),
+      queryFn: () => listReports(filters),
+      refetchInterval: (query) =>
+        query.state.data?.items.some((report) => report.status === "PROCESSING")
+          ? 5_000
+          : false,
+    }),
+
+  reportDetail: (reportId: string) =>
+    queryOptions({
+      queryKey: instructorKeys.reportDetail(reportId),
+      queryFn: () => getReportById(reportId),
+      enabled: Boolean(reportId),
+      refetchInterval: (query) =>
+        query.state.data?.status === "PROCESSING" ? 5_000 : false,
+    }),
+
+  reportDownload: (reportId: string) =>
+    queryOptions({
+      queryKey: instructorKeys.reportDownload(reportId),
+      queryFn: () => getReportDownload(reportId),
+      enabled: Boolean(reportId),
+      retry: false,
     }),
 };
 
