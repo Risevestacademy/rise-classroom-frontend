@@ -120,7 +120,7 @@ describe("upcomingDeadlines", () => {
     expect(deadlines.map((item) => [item.key, item.kind, item.state, item.href])).toEqual([
       ["assignment-a1", "Assignment", "dueToday", "/student/assignments/a1"],
       ["assignment-a2", "Assignment", "inProgress", "/student/assignments/a2"],
-      ["task-w1", "Weekly task", "notStarted", null],
+      ["task-w1", "Weekly task", "notStarted", "/student/assignments/tasks/w1"],
       ["assignment-a4", "Assignment", "notStarted", "/student/assignments/a4"],
     ]);
   });

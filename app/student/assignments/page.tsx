@@ -29,7 +29,7 @@ import {
   type SubmissionType,
 } from "@/features/curriculum/types";
 import type { WeeklyTask, WeeklyTaskStatus } from "@/lib/instructor";
-import { studentQueries } from "@/lib/student";
+import { studentQueries, taskHref } from "@/lib/student";
 import {
   flattenTopics,
   lessonQueries,
@@ -58,7 +58,6 @@ type Row = {
   isLate: boolean;
   /** The score as shown, e.g. "8/10". */
   grade: string | null;
-  /* Set for curriculum assignments, which have a page; weekly tasks don't yet. */
   href: string | null;
   submissionStatus: SubmissionStatus | null;
 };
@@ -200,7 +199,11 @@ function taskRow(task: WeeklyTask): Row {
   return {
     key: `task-${task.id}`,
     title: task.title,
-    context: task.topic?.title ?? null,
+    /* Tasks come from an instructor or the student's mentor. */
+    context:
+      [task.instructor?.name && `From ${task.instructor.name}`, task.topic?.title]
+        .filter(Boolean)
+        .join(" · ") || "Weekly task",
     /* The weekly task API only accepts a link as a submission. */
     submitAs: "LINK",
     dueAt: task.dueDate,
@@ -208,7 +211,7 @@ function taskRow(task: WeeklyTask): Row {
     reviewedAt: task.reviewedAt ?? null,
     isLate: task.isLate,
     grade: null,
-    href: null,
+    href: taskHref(task.id),
     submissionStatus: null,
   };
 }
