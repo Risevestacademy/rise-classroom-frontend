@@ -57,6 +57,22 @@ export const tomatoGrotesk = localFont({
     { path: '../public/fonts/static/TomatoGrotesk-Medium.woff2', weight: '500', style: 'normal' },
     { path: '../public/fonts/static/TomatoGrotesk-SemiBold.woff2', weight: '600', style: 'normal' },
     { path: '../public/fonts/static/TomatoGrotesk-Bold.woff2', weight: '700', style: 'normal' },
+    { path: '../public/fonts/static/TomatoGrotesk-ExtraBold.woff2', weight: '800', style: 'normal' },
     { path: '../public/fonts/static/TomatoGrotesk-BoldSlanted.woff2', weight: '700', style: 'italic' },
+  ],
+});
+
+// Lato 2.0 for the landing page: the design uses Medium (500), Medium Italic
+// and SemiBold (600), which the Google Fonts cut of Lato doesn't have.
+// Subset to Latin plus the naira sign (scripts: fonttools subset).
+export const lato2 = localFont({
+  variable: '--font-lato2-family',
+  display: 'swap',
+  src: [
+    { path: '../public/fonts/lato2/Lato2-Regular.woff2', weight: '400', style: 'normal' },
+    { path: '../public/fonts/lato2/Lato2-Medium.woff2', weight: '500', style: 'normal' },
+    { path: '../public/fonts/lato2/Lato2-MediumItalic.woff2', weight: '500', style: 'italic' },
+    { path: '../public/fonts/lato2/Lato2-SemiBold.woff2', weight: '600', style: 'normal' },
+    { path: '../public/fonts/lato2/Lato2-Bold.woff2', weight: '700', style: 'normal' },
   ],
 });

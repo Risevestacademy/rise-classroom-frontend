@@ -1,4 +1,4 @@
-import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, type Envelope, type Paginated } from "@/lib/api";
 import type { OnboardingStatus, Role, UserStatus } from "@/lib/auth";
@@ -518,6 +518,8 @@ export function assignmentsFor(user: AdminUser) {
 
 export const adminKeys = {
   users: (filters: UserFilters = {}) => ["admin", "users", filters] as const,
+  userPages: (filters: Omit<UserFilters, "page"> = {}) =>
+    ["admin", "users", "pages", filters] as const,
   user: (id: string) => ["admin", "users", "detail", id] as const,
   userCount: (filters: UserFilters = {}) =>
     ["admin", "users", "count", filters] as const,
@@ -534,6 +536,15 @@ export const adminQueries = {
     queryOptions({
       queryKey: adminKeys.users(filters),
       queryFn: () => listUsers(filters),
+    }),
+
+  /** Users a page at a time, for lists that load more as they're scrolled. */
+  userPages: (filters: Omit<UserFilters, "page"> = {}) =>
+    infiniteQueryOptions({
+      queryKey: adminKeys.userPages(filters),
+      queryFn: ({ pageParam }) => listUsers({ ...filters, page: pageParam }),
+      initialPageParam: 1,
+      getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
     }),
 
   user: (id: string) =>
