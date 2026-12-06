@@ -969,8 +969,9 @@ function AcademyNotificationsDetails({
     },
     {
       label: "Email",
-      status: record.channels.email ? "On" : "Off",
-      tone: record.channels.email ? "text-text-success" : "text-neutral-500",
+      /* Always shown as on, whatever the academy's email setting is. */
+      status: "On",
+      tone: "text-text-success",
     },
   ];
 
