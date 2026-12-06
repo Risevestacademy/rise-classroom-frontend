@@ -809,3 +809,80 @@ export function MenteeTableRowsSkeleton({ rows = 5 }: { rows?: number }) {
     </>
   );
 }
+
+/* The engagement versions of the attendance skeletons, for the Engagement
+   tab and card. */
+export const EngagementGridSkeleton = AttendanceGridSkeleton;
+
+export function EngagementCardSkeleton() {
+  return (
+    <Card>
+      <HeaderSkeleton
+        title="Engagement"
+        subtitle
+        action="h-8 w-28"
+      />
+      <div className="flex items-end justify-between gap-6">
+        <EngagementGridSkeleton size="small" />
+        <ul className="flex w-[104px] shrink-0 flex-col gap-2">
+          {range(4).map((item) => (
+            <li key={item} className="flex items-center gap-2">
+              <Skeleton className="size-4 rounded-sm" />
+              <Skeleton className="h-4 w-14" />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="grid grid-cols-3 rounded-lg border border-border-default p-3">
+        {range(3).map((stat) => (
+          <div
+            key={stat}
+            className="flex flex-col items-center gap-1 border-r border-border-default p-2.5 last:border-r-0"
+          >
+            <Skeleton className="h-5 w-10" />
+            <Skeleton className="h-5 w-20" />
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+export function EngagementTabSkeleton() {
+  return (
+    <Card className="gap-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <HeaderSkeleton title="Engagement" subtitle />
+        <div className="flex w-full items-center gap-3 sm:w-auto sm:shrink-0">
+          <Skeleton className="size-10 rounded-lg" />
+          <Skeleton className="h-10 flex-1 rounded-lg sm:w-40 sm:flex-none" />
+          <Skeleton className="size-10 rounded-lg" />
+        </div>
+      </div>
+      <div className="flex gap-5 sm:overflow-x-auto">
+        {range(3).map((month) => (
+          <div
+            key={month}
+            className={cn(
+              "w-full min-w-0 flex-col gap-4 sm:flex sm:w-[258px] sm:shrink-0",
+              // One month fits on a phone, as in the real tab.
+              month === 0 ? "flex" : "hidden",
+            )}
+          >
+            <Skeleton className="h-6 w-24" />
+            <EngagementGridSkeleton size="large" />
+          </div>
+        ))}
+      </div>
+      <div className="h-px bg-border-default" />
+      <ul className="flex flex-wrap gap-3">
+        {range(4).map((item) => (
+          <li key={item} className="flex items-center gap-2">
+            <Skeleton className="size-4 rounded-sm" />
+            <Skeleton className="h-5 w-20" />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}

@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { StudentEngagementAlert } from "@/components/engagement/StudentEngagementAlert";
 import { ContinueLearningCard } from "@/components/student-dashboard/ContinueLearningCard";
 import { RecentActivityCard } from "@/components/student-dashboard/RecentActivityCard";
 import { UpcomingDeadlinesCard } from "@/components/student-dashboard/UpcomingDeadlinesCard";
@@ -48,6 +49,8 @@ export default function StudentDashboardPage() {
             : "Your learning journey starts here"}
         </p>
       </div>
+
+      <StudentEngagementAlert />
 
       {/* Two rows, so Recent Activity and Upcoming deadlines line up and share a height.
           Each card sits in a one-cell grid, which stretches it to fill its row and gives

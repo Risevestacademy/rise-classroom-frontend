@@ -10,6 +10,8 @@ import { CohortTabs } from "@/components/cohorts/CohortTabs";
 import { MenteeTasksTab } from "@/components/mentor/MenteeTasksTab";
 import { UpcomingSessionsCard } from "@/components/MentorOverviewCards";
 import { PersonAvatar } from "@/components/PersonAvatar";
+import { EngagementOverviewCard } from "@/components/student-profile/EngagementOverviewCard";
+import { EngagementTab } from "@/components/student-profile/EngagementTab";
 import { StudentCheckIns } from "@/components/student-profile/ControlTowerTab";
 import { MentorshipSessions } from "@/components/student-profile/MentorshipTab";
 import {
@@ -20,6 +22,7 @@ import {
   MessageButton,
 } from "@/components/student-profile/shared";
 import {
+  EngagementTabSkeleton,
   ControlTowerTabSkeleton,
   ProfileSummarySkeleton,
   StudentOverviewSkeleton,
@@ -27,6 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { controlTowerQueries } from "@/lib/control-tower";
+import type { EngagementSource } from "@/lib/engagement";
 import { myMenteesQuery, type MyMentee } from "@/lib/mentors";
 import { profileQueries, type Membership } from "@/lib/profile";
 import { answeredCount, checkInQuestions, studentCheckIns } from "@/lib/student-check-ins";
@@ -36,6 +40,7 @@ import { useTabParam } from "@/lib/use-tab-param";
 const tabs = [
   { value: "overview", label: "Overview" },
   { value: "control-tower", label: "Control Tower" },
+  { value: "engagement", label: "Engagement" },
   { value: "mentorship", label: "Mentorship" },
   { value: "tasks", label: "Weekly tasks" },
 ] as const;
@@ -113,7 +118,13 @@ export function MenteeProfile({ userId }: { userId: string }) {
               description={error.message}
             />
           ) : loading || !mentee ? (
-            tab === "control-tower" ? <ControlTowerTabSkeleton /> : <StudentOverviewSkeleton />
+            tab === "control-tower" ? (
+              <ControlTowerTabSkeleton />
+            ) : tab === "engagement" ? (
+              <EngagementTabSkeleton />
+            ) : (
+              <StudentOverviewSkeleton />
+            )
           ) : (
             <>
               {tab === "overview" && (
@@ -131,6 +142,12 @@ export function MenteeProfile({ userId }: { userId: string }) {
                   firstName={firstName}
                   cohort={mentee.student.cohort.name}
                   reviewable
+                />
+              )}
+              {tab === "engagement" && (
+                <EngagementTab
+                  firstName={firstName}
+                  source={engagementSourceFor(mentee, membership)}
                 />
               )}
               {tab === "mentorship" && <MentorshipSessions sessions={sessions} />}
@@ -154,6 +171,16 @@ export function MenteeProfile({ userId }: { userId: string }) {
       </main>
     </>
   );
+}
+
+/* A mentee's engagement in their cohort, on the mentor's own track. */
+function engagementSourceFor(mentee: MyMentee, membership?: Membership): EngagementSource {
+  return {
+    kind: "student",
+    studentId: mentee.student.user.id,
+    cohortId: mentee.student.cohort.id,
+    trackId: membership?.track?.id,
+  };
 }
 
 function cohortDates(membership: Membership | undefined) {
@@ -237,14 +264,17 @@ function OverviewTab({
         />
       </div>
 
-      <UpcomingSessionsCard
-        sessions={sessions.upcoming}
-        loading={sessions.loading}
-        emptyMessage={
-          sessions.failed ? "Couldn't load your sessions." : "No upcoming sessions."
-        }
-        onViewAll={() => router.push("/mentor/live-sessions")}
-      />
+      <div className="flex min-w-0 flex-col gap-4">
+        <EngagementOverviewCard source={engagementSourceFor(mentee, membership)} />
+        <UpcomingSessionsCard
+          sessions={sessions.upcoming}
+          loading={sessions.loading}
+          emptyMessage={
+            sessions.failed ? "Couldn't load your sessions." : "No upcoming sessions."
+          }
+          onViewAll={() => router.push("/mentor/live-sessions")}
+        />
+      </div>
     </div>
   );
 }
