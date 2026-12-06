@@ -58,7 +58,18 @@ import {
   type MyProfile,
   type ProfileRole,
 } from "@/lib/profile";
+import { CardSelect } from "@/components/student-profile/shared";
+import {
+  addMonths,
+  currentMonth,
+  engagementQueries,
+  engagementRate,
+  formatRate,
+  monthLabel,
+  monthParam,
+} from "@/lib/engagement";
 import { sessionQuery } from "@/lib/session-query";
+import { cn } from "@/lib/utils";
 import { usePushNotifications } from "@/lib/use-push-notifications";
 
 /* ------------------------------------------------------------- teaching */
@@ -88,7 +99,7 @@ function teachingSummary(assignments: InstructorTrack[]) {
 /* -------------------------------------------------------------- overview */
 
 const overviewDescriptions: Record<ProfileRole, string> = {
-  student: "Your account, mentor group and attendance",
+  student: "Your account, mentor group and engagement",
   instructor: "Your account and the tracks you teach",
   mentor: "Your account, bio and the students you mentor",
 };
@@ -149,7 +160,7 @@ export function ProfileOverviewScreen() {
           ) : (
             <InstructorSummary profile={profile.data} />
           )}
-          {role === "student" && <AttendanceCard />}
+          {role === "student" && <EngagementCard />}
           {role === "mentor" && profile.data && (
             <AboutCard description={profile.data.description} editHref={paths.edit} />
           )}
@@ -421,17 +432,98 @@ function DetailRow({
  * the card says so instead of showing a made-up percentage. When it lands,
  * show `attended / total` here with the progress bar from the design.
  */
-function AttendanceCard() {
+/* How many months back the month picker reaches. */
+const engagementMonthChoices = 6;
+
+/* A month of the student's engagement, this month to start with: the live
+   classes they attended and the assignments they handed in. */
+function EngagementCard() {
+  const months = React.useMemo(() => {
+    const now = currentMonth();
+    return Array.from({ length: engagementMonthChoices }, (_, index) => {
+      const month = addMonths(now, -index);
+      return {
+        value: monthParam(month),
+        label: monthLabel(month, "short"),
+        longLabel: monthLabel(month, "long"),
+      };
+    });
+  }, []);
+  const [selected, setSelected] = React.useState(months[0].value);
+  /* Each month loads on its own, so switching shows the skeleton until the
+     chosen month arrives. */
+  const engagement = useQuery(engagementQueries.me({ month: selected }));
+  const summary = engagement.data?.summary;
+  const rate = summary ? engagementRate(summary) : null;
+  const isCurrent = selected === months[0].value;
+  const month =
+    months.find((option) => option.value === selected)?.longLabel ?? selected;
+  const settled = summary ? summary.assignmentsSubmitted + summary.assignmentsMissed : 0;
+  /* Classes always get a mention, so a month with none held so far doesn't
+     read as if they'd been left out. */
+  const breakdown = summary && (summary.totalSessions > 0 || settled > 0)
+    ? [
+        summary.totalSessions > 0
+          ? `${summary.sessionsPresent} of ${summary.totalSessions} live ${
+              summary.totalSessions === 1 ? "class" : "classes"
+            } attended`
+          : `No live classes held${isCurrent ? " yet" : ""}`,
+        settled > 0 &&
+          `${summary.assignmentsSubmitted} of ${settled} ${
+            settled === 1 ? "assignment" : "assignments"
+          } submitted`,
+      ].filter(Boolean)
+    : [];
+
   return (
     <SectionCard className="p-4 sm:p-5">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-neutral-800">Attendance</p>
-        <span className="text-sm font-semibold text-neutral-400">—</span>
+        <p className="text-sm font-medium text-neutral-800">Engagement</p>
+        <div className="flex items-center gap-3">
+          <CardSelect
+            label="Month"
+            value={selected}
+            options={months}
+            onChange={setSelected}
+          />
+          {engagement.isPending ? (
+            <Skeleton className="h-5 w-10" />
+          ) : (
+            <span
+              className={cn(
+                "min-w-10 text-right text-sm font-semibold",
+                rate == null ? "text-neutral-400" : "text-neutral-800",
+              )}
+            >
+              {rate == null ? "—" : formatRate(rate)}
+            </span>
+          )}
+        </div>
       </div>
-      <div className="mt-3 h-2 rounded-full bg-neutral-100" />
-      <p className="mt-2 text-xs text-neutral-500">
-        Your attendance will show here once your live classes are tracked.
-      </p>
+      {engagement.isPending ? (
+        <div aria-busy="true" aria-label="Loading your engagement">
+          <Skeleton className="mt-3 h-2 w-full rounded-full" />
+          <Skeleton className="mt-2 h-4 w-3/4" />
+        </div>
+      ) : (
+        <>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-neutral-100">
+            {rate != null && (
+              <div
+                className="h-full rounded-full bg-brand-500"
+                style={{ width: `${Math.round(rate)}%` }}
+              />
+            )}
+          </div>
+          <p className="mt-2 text-xs text-neutral-500">
+            {engagement.isError
+              ? "Couldn’t load your engagement."
+              : breakdown.length === 0
+                ? `No live classes or assignments in ${month}${isCurrent ? " yet" : ""}.`
+                : `${breakdown.join(", and ")} in ${month}.`}
+          </p>
+        </>
+      )}
     </SectionCard>
   );
 }
