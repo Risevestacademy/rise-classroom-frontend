@@ -84,7 +84,7 @@ Please read [`GitWorkflow.md`](./GitWorkflow.md) for the branching strategy, com
 
 ## Deployment
 
-The application is deployed at [rise-classroom-frontend.netlify.app](https://rise-classroom-frontend.netlify.app).
+The application is deployed at [riseclassroom.com](https://riseclassroom.com).
 
 During development, changes to the source files are reflected automatically in your browser.
 
