@@ -10,6 +10,8 @@ const params = vi.hoisted(() => ({ lessonId: "l1", moduleId: "t1" }));
 
 vi.mock("next/navigation", () => ({
   useParams: () => params,
+  /* Leafy's tour on the page moves on to the next page with it. */
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
 function lock(unlocked: boolean, completed = false) {
