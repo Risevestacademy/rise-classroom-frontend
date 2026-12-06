@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import * as React from "react";
-import { Plus } from "lucide-react";
+import { Plus, ChevronDown } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -12,36 +11,35 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { InstructorNavbar } from "@/components/instructor-dashboard/InstructorNavbar";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { SuccessToast } from "@/components/ui/toast";
+import { curriculumApis } from "@/features/curriculum/api";
+import {
+  generateReport,
+  instructorKeys,
+  instructorQueries,
+} from "@/lib/instructor";
+import {
+  analyticsNumber,
+  analyticsRows,
+  analyticsRowNumber,
+  analyticsValue,
+  reportDateTime,
+} from "@/lib/report-analytics";
 
-const scores = [
-  { range: "0-59%", students: 3 },
-  { range: "60-69%", students: 33 },
-  { range: "70-79%", students: 43 },
-  { range: "80-89%", students: 15 },
-  { range: "90-100%", students: 10 },
-];
-
-const trackOptions = [
-  "Product Design",
-  "Frontend Development",
-  "Data Analytics",
-];
-
-const assessmentOptions = [
-  "User Research",
-  "Product Thinking",
-  "Design Systems",
-];
-
-const periodOptions = [
-  "Sept 1 - Sept 30 2026",
-  "Aug 1 - Aug 31 2026",
-  "Jul 1 - Jul 31 2026",
-];
+type GenerationToast = {
+  title: string;
+  message: string;
+  tone: "success" | "error";
+};
 
 function SelectField({
   label,
@@ -49,11 +47,13 @@ function SelectField({
   options,
   value,
   onChange,
+  placeholder,
   required = false,
 }: {
   label: string;
   optionalLabel?: string;
-  options: string[];
+  placeholder?: string;
+  options: { value: string; label: string }[];
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
@@ -69,19 +69,27 @@ function SelectField({
           </span>
         )}
       </span>
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-11 rounded-lg border border-neutral-200/90 bg-white px-3.5 text-sm font-normal text-neutral-800 shadow-2xs outline-none transition-colors focus:border-neutral-400"
-      >
-        <option value="">Select {label.toLowerCase()}</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
+      <div className="relative">
+        <select
+          aria-label={label}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-11 w-full appearance-none rounded-lg border border-neutral-200/90 bg-white pr-10 pl-3.5 text-sm font-normal text-neutral-800 shadow-2xs outline-none transition-colors focus:border-neutral-400"
+        >
+          <option value="">
+            {placeholder ?? `Select ${label.toLowerCase()}`}
           </option>
-        ))}
-      </select>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-neutral-500"
+        />
+      </div>
     </label>
   );
 }
@@ -118,39 +126,168 @@ function DateField({
   );
 }
 
+function dateInputValue(value?: string | null) {
+  return value?.slice(0, 10) ?? "";
+}
+
+function localDateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function AssessmentReportPage() {
+  const queryClient = useQueryClient();
+  const tracksQuery = useQuery(instructorQueries.myTracks());
+  const tracks = tracksQuery.data ?? [];
   const [track, setTrack] = React.useState("");
   const [assessment, setAssessment] = React.useState("");
   const [from, setFrom] = React.useState("");
   const [to, setTo] = React.useState("");
-  const [period, setPeriod] = React.useState("Sept 1 - Sept 30 2026");
   const [applied, setApplied] = React.useState(false);
+  const [generationToast, setGenerationToast] =
+    React.useState<GenerationToast | null>(null);
+  const dismissGenerationToast = React.useCallback(
+    () => setGenerationToast(null),
+    [],
+  );
+  const selectedTrack = tracks.find((item) => item.id === track) ?? tracks[0];
+  const today = localDateInputValue(new Date());
+  const trackStartDate = dateInputValue(selectedTrack?.cohort?.startDate);
+  const trackEndDate = dateInputValue(selectedTrack?.cohort?.endDate);
+  const defaultToDate =
+    trackEndDate && trackEndDate < today ? trackEndDate : today;
+  const fromDate = from || trackStartDate;
+  const toDate = to || defaultToDate;
+  const curriculaQuery = useQuery({
+    ...curriculumApis.instructor.queries.list(
+      { statuses: [], trackIds: selectedTrack ? [selectedTrack.trackId] : [] },
+      selectedTrack?.cohortId,
+    ),
+    enabled: Boolean(selectedTrack),
+  });
+  const assignmentQueries = useQueries({
+    queries: (curriculaQuery.data ?? []).map((curriculum) =>
+      curriculumApis.instructor.queries.assignments(curriculum.id),
+    ),
+  });
+  const assignments = assignmentQueries.flatMap((query) => query.data ?? []);
+  const analyticsFilters = selectedTrack
+    ? {
+        cohortId: selectedTrack.cohortId,
+        trackId: selectedTrack.trackId,
+        ...(assessment ? { assignmentId: assessment } : {}),
+        ...(fromDate ? { fromDate: reportDateTime(fromDate) } : {}),
+        ...(toDate ? { toDate: reportDateTime(toDate, true) } : {}),
+      }
+    : { cohortId: "", trackId: "" };
+  const analyticsQuery = useQuery({
+    ...instructorQueries.assessmentAnalytics(analyticsFilters),
+    enabled: applied && Boolean(selectedTrack),
+  });
+  const generateMutation = useMutation({
+    mutationFn: generateReport,
+    onSuccess: (report) => {
+      setGenerationToast({
+        title:
+          report.status === "FAILED"
+            ? "Report generation failed"
+            : "Report generation started",
+        message:
+          report.status === "FAILED"
+            ? (report.error ?? "Could not generate assessment report.")
+            : "Your assessment report is processing.",
+        tone: report.status === "FAILED" ? "error" : "success",
+      });
+      void queryClient.invalidateQueries({
+        queryKey: instructorKeys.reports(),
+      });
+    },
+    onError: (error) =>
+      setGenerationToast({
+        title: "Could not start report generation",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not generate assessment report.",
+        tone: "error",
+      }),
+  });
 
-  const canApply = Boolean(track && assessment);
+  const canApply = Boolean(
+    selectedTrack && (!fromDate || !toDate || fromDate <= toDate),
+  );
 
   const handleApply = () => {
     if (!canApply) return;
-    if (from || to) {
-      const formatDate = (date: string) =>
-        date
-          ? new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })
-          : "";
-      setPeriod(
-        `${formatDate(from) || "Start"} - ${formatDate(to) || "Today"}`,
-      );
-    }
     setApplied(true);
   };
 
-  const changeFilter =
-    (setter: (value: string) => void) => (value: string) => {
-      setter(value);
-      setApplied(false);
-    };
+  const handleGenerate = () => {
+    if (!selectedTrack || !canApply || generateMutation.isPending) return;
+    generateMutation.mutate({
+      type: "ASSESSMENT",
+      format: "PDF",
+      cohortId: selectedTrack.cohortId,
+      trackId: selectedTrack.trackId,
+      ...(assessment ? { assignmentId: assessment } : {}),
+      ...(fromDate ? { fromDate: reportDateTime(fromDate) } : {}),
+      ...(toDate ? { toDate: reportDateTime(toDate, true) } : {}),
+    });
+  };
+
+  const changeFilter = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    if (setter === setTrack) setAssessment("");
+    setApplied(false);
+  };
+
+  const scoreDistribution = analyticsRows(
+    analyticsQuery.data,
+    "scoreDistribution",
+    "distribution",
+    "scoreRanges",
+  ).flatMap((row) => {
+    const range = analyticsValue(row, "range", "label", "scoreRange", "name");
+    const students = analyticsRowNumber(
+      row,
+      "students",
+      "count",
+      "total",
+      "value",
+    );
+    return typeof range === "string" && students !== null
+      ? [{ range, students }]
+      : [];
+  });
+  const averageScore = analyticsNumber(
+    analyticsQuery.data,
+    "averageScore",
+    "averageScorePercentage",
+    "avgScore",
+    "meanScore",
+  );
+  const passRate = analyticsNumber(
+    analyticsQuery.data,
+    "passRate",
+    "passRatePercentage",
+  );
+  const submissions = analyticsNumber(
+    analyticsQuery.data,
+    "totalSubmissions",
+    "submissionCount",
+    "submissions",
+    "total",
+  );
+  const trackOptions = tracks.map((item) => ({
+    value: item.id,
+    label: `${item.track.name} · ${item.cohort?.name ?? "Cohort"}`,
+  }));
+  const assessmentOptions = assignments.map(({ assignment }) => ({
+    value: assignment.id,
+    label: assignment.title,
+  }));
 
   return (
     <>
@@ -170,17 +307,25 @@ export default function AssessmentReportPage() {
                 Assessment analysis
               </h1>
               <p className="mt-1 text-xs text-neutral-500">
-                Product Design · Cohort 2026 · Jan 13 - Dec 13, 2026
+                {selectedTrack
+                  ? `${selectedTrack.track.name} · ${selectedTrack.cohort?.name ?? "Assigned cohort"}`
+                  : tracksQuery.isLoading
+                    ? "Loading assigned tracks…"
+                    : "No assigned track"}
               </p>
             </div>
             {applied && (
-              <Link
-                href="/instructor/reports/generate"
-                className="h-10 rounded-lg bg-[#111528] px-4 text-xs font-medium text-white shadow-xs hover:bg-[#1a203c]"
+              <button
+                type="button"
+                disabled={generateMutation.isPending || !canApply}
+                onClick={handleGenerate}
+                className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#111528] px-4 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#1a203c] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <Plus className="size-4" />
-                Generate report
-              </Link>
+                <Plus className="size-4 shrink-0" />
+                <span>
+                  {generateMutation.isPending ? "Starting…" : "Generate report"}
+                </span>
+              </button>
             )}
           </div>
 
@@ -191,12 +336,13 @@ export default function AssessmentReportPage() {
                   label="Track"
                   required
                   options={trackOptions}
-                  value={track}
+                  value={track || tracks[0]?.id || ""}
                   onChange={changeFilter(setTrack)}
                 />
                 <SelectField
                   label="Assessment"
-                  required
+                  optionalLabel="(Optional)"
+                  placeholder="All assessments"
                   options={assessmentOptions}
                   value={assessment}
                   onChange={changeFilter(setAssessment)}
@@ -205,13 +351,13 @@ export default function AssessmentReportPage() {
                   <DateField
                     label="From date"
                     optionalLabel="(Optional)"
-                    value={from}
+                    value={fromDate}
                     onChange={changeFilter(setFrom)}
                   />
                   <DateField
                     label="To date"
                     optionalLabel="(Optional)"
-                    value={to}
+                    value={toDate}
                     onChange={changeFilter(setTo)}
                   />
                 </div>
@@ -226,32 +372,48 @@ export default function AssessmentReportPage() {
                   Apply filters
                 </Button>
               </div>
+              {tracksQuery.isError || curriculaQuery.isError ? (
+                <p role="alert" className="text-sm text-red-600">
+                  {tracksQuery.error instanceof Error
+                    ? tracksQuery.error.message
+                    : curriculaQuery.error instanceof Error
+                      ? curriculaQuery.error.message
+                      : "Could not load assessment filters."}
+                </p>
+              ) : null}
             </section>
           ) : (
             <>
               {/* Applied Filter Bar */}
               <section className="rounded-xl border border-neutral-200/70 bg-white p-5 shadow-2xs">
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="grid gap-4 md:grid-cols-2">
                   <SelectField
                     label="Track"
                     required
                     options={trackOptions}
-                    value={track}
+                    value={track || tracks[0]?.id || ""}
                     onChange={changeFilter(setTrack)}
                   />
                   <SelectField
                     label="Assessment"
-                    required
+                    optionalLabel="(Optional)"
                     options={assessmentOptions}
                     value={assessment}
                     onChange={changeFilter(setAssessment)}
                   />
-                  <SelectField
-                    label="Period"
+                </div>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <DateField
+                    label="From date"
                     optionalLabel="(Optional)"
-                    options={periodOptions}
-                    value={period}
-                    onChange={changeFilter(setPeriod)}
+                    value={fromDate}
+                    onChange={changeFilter(setFrom)}
+                  />
+                  <DateField
+                    label="To date"
+                    optionalLabel="(Optional)"
+                    value={toDate}
+                    onChange={changeFilter(setTo)}
                   />
                 </div>
                 <div className="mt-4 flex justify-end">
@@ -267,12 +429,40 @@ export default function AssessmentReportPage() {
                 </div>
               </section>
 
+              {tracksQuery.isError ||
+              curriculaQuery.isError ||
+              analyticsQuery.isError ? (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-red-50 p-4 text-sm text-red-700"
+                >
+                  {tracksQuery.error instanceof Error
+                    ? tracksQuery.error.message
+                    : curriculaQuery.error instanceof Error
+                      ? curriculaQuery.error.message
+                      : analyticsQuery.error instanceof Error
+                        ? analyticsQuery.error.message
+                        : "Could not load assessment analytics."}
+                </p>
+              ) : null}
+              {analyticsQuery.isLoading && (
+                <p className="rounded-xl border border-neutral-200/70 bg-white p-5 text-sm text-neutral-500">
+                  Loading assessment analytics…
+                </p>
+              )}
+
               {/* Summary Metric Cards */}
               <div className="grid gap-4 sm:grid-cols-3">
                 {[
-                  ["78%", "Average score"],
-                  ["84%", "Pass rate"],
-                  ["46/50", "Submissions"],
+                  [
+                    averageScore === null ? "—" : `${averageScore}%`,
+                    "Average score",
+                  ],
+                  [passRate === null ? "—" : `${passRate}%`, "Pass rate"],
+                  [
+                    submissions === null ? "—" : String(submissions),
+                    "Submissions",
+                  ],
                 ].map(([value, label]) => (
                   <div
                     key={label}
@@ -296,59 +486,54 @@ export default function AssessmentReportPage() {
                 </p>
 
                 <div className="mt-6 h-[320px] min-h-[320px] w-full min-w-0">
-                  <ResponsiveContainer
-                    width="100%"
-                    height="100%"
-                    minWidth={0}
-                    minHeight={320}
-                  >
-                    <BarChart
-                      data={scores}
-                      margin={{ top: 8, right: 16, left: 8, bottom: 8 }}
+                  {scoreDistribution.length ? (
+                    <ResponsiveContainer
+                      width="100%"
+                      height="100%"
+                      minWidth={0}
+                      minHeight={320}
                     >
-                      <CartesianGrid
-                        stroke="#e5e7eb"
-                        strokeDasharray="0"
-                        vertical={true}
-                        horizontal={true}
-                      />
-                      <XAxis
-                        dataKey="range"
-                        tick={{ fontSize: 11, fill: "#6b7280" }}
-                        axisLine={{ stroke: "#e5e7eb" }}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        domain={[0, 60]}
-                        ticks={[0, 15, 30, 45, 60]}
-                        allowDecimals={false}
-                        tick={{ fontSize: 11, fill: "#6b7280" }}
-                        axisLine={{ stroke: "#e5e7eb" }}
-                        tickLine={false}
-                        label={{
-                          value: "Number of students",
-                          angle: -90,
-                          position: "insideLeft",
-                          offset: 2,
-                          style: {
-                            fontSize: 11,
-                            fill: "#6b7280",
-                            textAnchor: "middle",
-                          },
-                        }}
-                      />
-                      <Tooltip
-                        cursor={{ fill: "rgba(99, 102, 241, 0.06)" }}
-                      />
-                      <Bar
-                        dataKey="students"
-                        name="Students"
-                        fill="#545dc9"
-                        radius={[2, 2, 0, 0]}
-                        maxBarSize={140}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
+                      <BarChart
+                        data={scoreDistribution}
+                        margin={{ top: 8, right: 16, left: 8, bottom: 8 }}
+                      >
+                        <CartesianGrid
+                          stroke="#e5e7eb"
+                          strokeDasharray="0"
+                          vertical={true}
+                          horizontal={true}
+                        />
+                        <XAxis
+                          dataKey="range"
+                          tick={{ fontSize: 11, fill: "#6b7280" }}
+                          axisLine={{ stroke: "#e5e7eb" }}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          tick={{ fontSize: 11, fill: "#6b7280" }}
+                          axisLine={{ stroke: "#e5e7eb" }}
+                          tickLine={false}
+                        />
+                        <Tooltip
+                          cursor={{ fill: "rgba(99, 102, 241, 0.06)" }}
+                        />
+                        <Bar
+                          dataKey="students"
+                          name="Students"
+                          fill="#545dc9"
+                          radius={[2, 2, 0, 0]}
+                          maxBarSize={140}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-sm text-neutral-500">
+                      {analyticsQuery.data
+                        ? "No score distribution is available for these filters."
+                        : "Apply filters to load assessment analytics."}
+                    </div>
+                  )}
                 </div>
 
                 <p className="mt-2 text-center text-xs text-neutral-500">
@@ -359,6 +544,13 @@ export default function AssessmentReportPage() {
           )}
         </div>
       </main>
+      {generationToast && (
+        <SuccessToast
+          key={`${generationToast.tone}-${generationToast.title}-${generationToast.message}`}
+          {...generationToast}
+          onDismiss={dismissGenerationToast}
+        />
+      )}
     </>
   );
 }

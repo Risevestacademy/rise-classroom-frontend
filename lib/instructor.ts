@@ -206,7 +206,7 @@ export type GenerateReportPayload = {
 };
 
 export type ReportFilters = {
-  page?: number;
+  page?: number;  
   limit?: number;
   type?: ReportType;
   status?: ReportStatus;
@@ -221,6 +221,8 @@ export type ReportRecord = {
   status: ReportStatus;
   cohortId?: string;
   trackId?: string;
+  cohort?: { id?: string; name?: string } | null;
+  track?: { id?: string; name?: string } | null;
   assignmentId?: string | null;
   name?: string;
   title?: string;
@@ -231,6 +233,7 @@ export type ReportRecord = {
   fileUrl?: string | null;
   shareToken?: string | null;
   error?: string | null;
+  errorMessage?: string | null;
   createdAt?: string;
   updatedAt?: string;
   completedAt?: string | null;
