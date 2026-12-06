@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useIsFetching, useQuery } from "@tanstack/react-query";
 
 import { useOptionalCompanion } from "@/components/mascot/Companion";
 import { InteractiveMascot } from "@/components/mascot/InteractiveMascot";
@@ -204,6 +204,12 @@ function writeSeen(userId: string): void {
   }
 }
 
+/* How long the page must have finished loading before the tour opens. */
+const settleDelay = 600;
+
+/* The longest the tour waits for the page's data before opening anyway. */
+const maxDataWait = 10_000;
+
 /* Opens this page's part of Leafy's full tour while that tour is on this page.
    The tour starts from the button in Leafy's corner, and by itself once: on
    the dashboard, right after a new student meets Leafy. It counts as seen as
@@ -225,12 +231,26 @@ export function useLeafyTour(tour: LeafyTourName) {
     startLeafyTour();
   }, [tour, userId, planted, quiet]);
 
+  /* Waits for the page's data, so Leafy points at real content rather than
+     skeletons, or at a spot that isn't there yet. The page's cards load their
+     own data, so this waits until nothing is loading at all. */
+  const loading = useIsFetching() > 0;
+  const [waitedTooLong, setWaitedTooLong] = React.useState(false);
+
   React.useEffect(() => {
     if (!planted || run !== tour) return;
-    /* Lets the meeting dialog close and the page settle first. */
-    const timer = setTimeout(() => setOpen(true), 600);
+    /* A request that never ends doesn't hold the tour back for good. */
+    const timer = setTimeout(() => setWaitedTooLong(true), maxDataWait);
     return () => clearTimeout(timer);
   }, [tour, run, planted]);
+
+  React.useEffect(() => {
+    if (!planted || run !== tour || (loading && !waitedTooLong)) return;
+    /* Lets the meeting dialog close and the page settle first. Anything that
+       starts loading in the meantime cancels this and waits again. */
+    const timer = setTimeout(() => setOpen(true), settleDelay);
+    return () => clearTimeout(timer);
+  }, [tour, run, planted, loading, waitedTooLong]);
 
   const next = nextLeafyTourPage(tour);
 

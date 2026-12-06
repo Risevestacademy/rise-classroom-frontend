@@ -98,6 +98,34 @@ describe("Leafy's full tour", () => {
     },
   );
 
+  it("waits for the page's data to load before it opens", async () => {
+    runAt("assignments");
+    let finishLoading = () => {};
+    const client = new QueryClient();
+    client.setQueryData(sessionQuery().queryKey, { user } as SessionResponse);
+    /* The page's data, still on its way. */
+    void client.fetchQuery({
+      queryKey: ["page-data"],
+      queryFn: () => new Promise<string>((resolve) => (finishLoading = () => resolve("loaded"))),
+    });
+    render(
+      <QueryClientProvider client={client}>
+        {leafyTours.assignments.map((step) => (
+          <div key={step.target} data-tour={step.target} />
+        ))}
+        <LeafyTour tour="assignments" />
+      </QueryClientProvider>,
+    );
+
+    await settle();
+    expect(tour()).not.toBeInTheDocument();
+
+    act(() => finishLoading());
+    expect(
+      await screen.findByRole("dialog", { name: leafyTours.assignments[0]!.title }),
+    ).toBeInTheDocument();
+  });
+
   it("ends on the calendar with Done", async () => {
     runAt("calendar");
     const steps = leafyTours.calendar;
