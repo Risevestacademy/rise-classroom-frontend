@@ -1,13 +1,20 @@
 "use client";
 
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useIsFetching, useQuery } from "@tanstack/react-query";
 
 import { useOptionalCompanion } from "@/components/mascot/Companion";
 import { InteractiveMascot } from "@/components/mascot/InteractiveMascot";
 import { TEAL_PALETTE, type MascotMood } from "@/components/mascot/Mascot";
 import { Spotlight } from "@/components/tour/Spotlight";
 import { track } from "@/lib/analytics/track";
+import {
+  nextLeafyTourPage,
+  setLeafyTourRun,
+  startLeafyTour,
+  useLeafyTourRun,
+} from "@/lib/leafy-tour-run";
 import { sessionQuery } from "@/lib/session-query";
 
 /* Each step points at the element marked `data-tour="<target>"`. A target that
@@ -173,71 +180,120 @@ export const leafyTours = {
 
 export type LeafyTourName = keyof typeof leafyTours;
 
-const seenKey = (tour: LeafyTourName, userId: string) =>
-  `${tour}-tour-seen:${userId}`;
+/* Whether the full tour has played for this student on this browser. The
+   dashboard's own key is from before the full tour, when only that page's
+   tour played by itself: a student who saw it isn't shown the tour again. */
+const seenKeys = (userId: string) => [
+  `leafy-tour-seen:${userId}`,
+  `dashboard-tour-seen:${userId}`,
+];
 
-function readSeen(tour: LeafyTourName, userId: string): boolean {
+function readSeen(userId: string): boolean {
   try {
-    return localStorage.getItem(seenKey(tour, userId)) === "1";
+    return seenKeys(userId).some((key) => localStorage.getItem(key) === "1");
   } catch {
     return false;
   }
 }
 
-function writeSeen(tour: LeafyTourName, userId: string): void {
+function writeSeen(userId: string): void {
   try {
-    localStorage.setItem(seenKey(tour, userId), "1");
+    localStorage.setItem(seenKeys(userId)[0]!, "1");
   } catch {
     /* Without storage the tour simply offers itself again next visit. */
   }
 }
 
-/* Opens the tour by itself the first time a student with Leafy planted comes
-   to the page. For a new student on the dashboard that's right after meeting
-   Leafy. Students who asked Leafy to stay quiet don't get it. */
+/* How long the page must have finished loading before the tour opens. */
+const settleDelay = 600;
+
+/* The longest the tour waits for the page's data before opening anyway. */
+const maxDataWait = 10_000;
+
+/* Opens this page's part of Leafy's full tour while that tour is on this page.
+   The tour starts from the button in Leafy's corner, and by itself once: on
+   the dashboard, right after a new student meets Leafy. It counts as seen as
+   soon as it starts, so leaving halfway doesn't bring it back. Students who
+   asked Leafy to stay quiet don't get it by itself. */
 export function useLeafyTour(tour: LeafyTourName) {
   /* Off outside the student area, where there is no Leafy. */
   const companion = useOptionalCompanion();
   const planted = companion?.planted ?? false;
   const quiet = companion?.quiet ?? true;
   const userId = useQuery(sessionQuery()).data?.user.id;
+  const run = useLeafyTourRun();
+  const router = useRouter();
   const [open, setOpen] = React.useState(false);
 
   React.useEffect(() => {
-    if (!userId || !planted || quiet || readSeen(tour, userId)) return;
-    /* Lets the meeting dialog close and the page settle first. */
-    const timer = setTimeout(() => setOpen(true), 600);
-    return () => clearTimeout(timer);
+    if (tour !== "dashboard" || !userId || !planted || quiet || readSeen(userId)) return;
+    writeSeen(userId);
+    startLeafyTour();
   }, [tour, userId, planted, quiet]);
+
+  /* Waits for the page's data, so Leafy points at real content rather than
+     skeletons, or at a spot that isn't there yet. The page's cards load their
+     own data, so this waits until nothing is loading at all. */
+  const loading = useIsFetching() > 0;
+  const [waitedTooLong, setWaitedTooLong] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!planted || run !== tour) return;
+    /* A request that never ends doesn't hold the tour back for good. */
+    const timer = setTimeout(() => setWaitedTooLong(true), maxDataWait);
+    return () => clearTimeout(timer);
+  }, [tour, run, planted]);
+
+  React.useEffect(() => {
+    if (!planted || run !== tour || (loading && !waitedTooLong)) return;
+    /* Lets the meeting dialog close and the page settle first. Anything that
+       starts loading in the meantime cancels this and waits again. */
+    const timer = setTimeout(() => setOpen(true), settleDelay);
+    return () => clearTimeout(timer);
+  }, [tour, run, planted, loading, waitedTooLong]);
+
+  const next = nextLeafyTourPage(tour);
 
   const close = React.useCallback(
     (finished: boolean) => {
       setOpen(false);
-      if (userId) writeSeen(tour, userId);
       track(`${tour}_tour_${finished ? "finished" : "skipped"}`);
+      if (finished && next) {
+        setLeafyTourRun(next.tour);
+        router.push(next.href);
+      } else {
+        setLeafyTourRun(null);
+      }
     },
-    [tour, userId],
+    [tour, next, router],
   );
 
-  return { open, close };
+  return { open, close, nextLabel: next?.label };
 }
 
-/* Leafy walking a student through one page. Drop it anywhere on the page: it
-   opens and closes itself. */
+/* Leafy walking a student through one page, as part of the full tour. Drop it
+   anywhere on the page: it opens and closes itself. */
 export function LeafyTour({ tour }: { tour: LeafyTourName }) {
-  const { open, close } = useLeafyTour(tour);
+  const { open, close, nextLabel } = useLeafyTour(tour);
   /* Mounted only while open, so every run starts from the first step. */
   return open ? (
-    <LeafyTourSteps steps={leafyTours[tour]} onClose={close} />
+    <LeafyTourSteps
+      steps={leafyTours[tour]}
+      onClose={close}
+      finishLabel={nextLabel ? `Next: ${nextLabel}` : "Done"}
+    />
   ) : null;
 }
 
 function LeafyTourSteps({
   steps,
   onClose,
+  finishLabel,
 }: {
   steps: LeafyTourStep[];
   onClose: (finished: boolean) => void;
+  /* The last step's button: "Done", or where the tour goes next. */
+  finishLabel: string;
 }): React.JSX.Element {
   const growth = useOptionalCompanion()?.growth ?? 0;
   const [index, setIndex] = React.useState(0);
@@ -275,7 +331,7 @@ function LeafyTourSteps({
       onClose={end}
       onNext={next}
       onBack={index > 0 ? back : undefined}
-      nextLabel={last ? "Done" : "Next"}
+      nextLabel={last ? finishLabel : "Next"}
     />
   );
 }
