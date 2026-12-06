@@ -58,7 +58,14 @@ import {
   type MyProfile,
   type ProfileRole,
 } from "@/lib/profile";
+import {
+  eventsFor,
+  notificationSettingsQueries,
+  type NotificationRecipient,
+  type NotificationSettingsRecord,
+} from "@/lib/notification-settings";
 import { sessionQuery } from "@/lib/session-query";
+import { cn } from "@/lib/utils";
 import { usePushNotifications } from "@/lib/use-push-notifications";
 
 /* ------------------------------------------------------------- teaching */
@@ -808,7 +815,113 @@ export function NotificationSettingsScreen() {
         This only affects this device. Everything still shows on your Notifications
         page, and other devices you use keep their own setting.
       </p>
+
+      <AcademyNotificationsCard />
     </ProfileColumn>
+  );
+}
+
+const recipientFor: Record<ProfileRole, NotificationRecipient> = {
+  student: "students",
+  instructor: "instructors",
+  mentor: "mentors",
+};
+
+/* What the academy has chosen to notify this role about, and on which
+   channels. Read-only: only a superadmin can change it. */
+function AcademyNotificationsCard() {
+  const { role } = useProfileSettings();
+  const settings = useQuery(notificationSettingsQueries.academy());
+
+  return (
+    <SectionCard className="px-4 py-4 sm:px-5">
+      <p className="text-sm font-medium text-neutral-800">
+        What your academy sends you
+      </p>
+      <p className="mt-0.5 text-xs text-neutral-500">
+        Your admin chooses these for everyone in your academy
+      </p>
+
+      {settings.isPending ? (
+        <div className="mt-4 flex flex-col gap-2">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-4 w-48" />
+        </div>
+      ) : settings.isError ? (
+        <p role="alert" className="mt-4 text-xs text-text-error">
+          Couldn’t load your academy’s notification settings.
+        </p>
+      ) : (
+        <AcademyNotificationsDetails
+          record={settings.data}
+          recipient={recipientFor[role]}
+        />
+      )}
+    </SectionCard>
+  );
+}
+
+function AcademyNotificationsDetails({
+  record,
+  recipient,
+}: {
+  record: NotificationSettingsRecord;
+  recipient: NotificationRecipient;
+}) {
+  const events = eventsFor(record, recipient);
+  const channels = [
+    {
+      label: "In the app",
+      status: record.channels.inApp ? "On" : "Off",
+      tone: record.channels.inApp ? "text-text-success" : "text-neutral-500",
+    },
+    {
+      label: "Email",
+      status: record.channels.email ? "On" : "Off",
+      tone: record.channels.email ? "text-text-success" : "text-neutral-500",
+    },
+  ];
+
+  return (
+    <div className="mt-4 flex flex-col gap-4">
+      <ul className="flex flex-col divide-y divide-neutral-200 rounded-lg border border-neutral-200">
+        {channels.map((channel) => (
+          <li
+            key={channel.label}
+            className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+          >
+            <span className="text-neutral-800">{channel.label}</span>
+            <span className={cn("text-xs font-medium", channel.tone)}>
+              {channel.status}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <div>
+        <p className="text-xs font-medium text-neutral-800">You’re notified about</p>
+        {events.length === 0 ? (
+          <p className="mt-1 text-xs text-neutral-500">
+            Nothing right now. Your academy hasn’t turned on any notifications for you.
+          </p>
+        ) : (
+          <ul className="mt-2 flex flex-col gap-2">
+            {events.map((event) => (
+              <li key={event.key} className="flex flex-col">
+                <span className="text-sm text-neutral-800">{event.label}</span>
+                <span className="text-xs text-neutral-500">{event.description}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <p className="flex items-start gap-1.5 text-xs text-neutral-500">
+        <Info className="mt-px h-3.5 w-3.5 shrink-0" />
+        To change what you’re notified about, contact your admin.
+      </p>
+    </div>
   );
 }
 
