@@ -12,7 +12,8 @@ import { InstructorNavbar } from "@/components/instructor-dashboard/InstructorNa
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { AddNoteDialog } from "@/components/student-profile/AddNoteDialog";
 import { ActivityTab } from "@/components/student-profile/ActivityTab";
-import { AttendanceTab } from "@/components/student-profile/AttendanceTab";
+import { EngagementOverviewCard } from "@/components/student-profile/EngagementOverviewCard";
+import { EngagementTab } from "@/components/student-profile/EngagementTab";
 import { NotesTab } from "@/components/student-profile/NotesTab";
 import {
   ActivityTimeline,
@@ -42,20 +43,21 @@ import {
   type InstructorTrack,
 } from "@/lib/instructor";
 import { nameWithDisplayName } from "@/lib/admin";
+import type { EngagementSource } from "@/lib/engagement";
 
 const tabs = [
   { value: "overview", label: "Overview" },
   { value: "progress", label: "Progress" },
   { value: "activity", label: "Activity" },
-  { value: "attendance", label: "Attendance" },
+  { value: "engagement", label: "Engagement" },
   { value: "assignments", label: "Assignments" },
   { value: "notes", label: "Notes" },
 ] as const;
 
 type Tab = (typeof tabs)[number]["value"];
 
-// The API has aggregate enrollment progress but no per-module details or
-// activity, attendance, or assignment records. Keep sample UI for those gaps.
+/* The API has no recent activity feed for a student yet, so the Overview
+   keeps sample activity until it does. */
 const uiDummyStudent = DUMMY_STUDENTS[0];
 
 type StudentEntry = {
@@ -261,8 +263,11 @@ export default function StudentsProfilePage() {
             />
           ) : tab === "activity" ? (
             <ActivityTab firstName={profileStudent.user.name.split(/\s+/)[0]} />
-          ) : tab === "attendance" ? (
-            <AttendanceTab firstName={profileStudent.user.name.split(/\s+/)[0]} />
+          ) : tab === "engagement" ? (
+            <EngagementTab
+              firstName={profileStudent.user.name.split(/\s+/)[0]}
+              source={engagementSourceFor(profileStudent)}
+            />
           ) : tab === "assignments" ? (
             <StudentAssignmentsTab
               assignments={assignments}
@@ -397,12 +402,22 @@ function Overview({
         <DeadlinesCard />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        <AttendanceOverviewCard />
+        <EngagementOverviewCard source={engagementSourceFor(student)} />
         <ActivityOverviewCard />
         <NotesOverviewCard />
       </div>
     </div>
   );
+}
+
+/* The student's engagement in the enrollment this profile shows. */
+function engagementSourceFor(student: InstructorStudentProfile): EngagementSource {
+  return {
+    kind: "student",
+    studentId: student.user.id,
+    cohortId: student.enrollment.cohort.id,
+    trackId: student.enrollment.track.id,
+  };
 }
 
 function formatJoinedDate(value?: string | null) {
@@ -839,59 +854,6 @@ function DeadlinesCard() {
         ))}
       </ul>
     </Card>
-  );
-}
-
-function AttendanceOverviewCard() {
-  return (
-    <Card className="gap-4">
-      <CardHeader
-        title="Live sessions attendance"
-        subtitle="Attendance across scheduled live classes"
-      />
-      <div className="grid grid-cols-3 gap-3 rounded-lg bg-surface-subtle p-3 text-center">
-        <OverviewMetric label="Attendance rate" value={uiDummyStudent.attendanceRate} />
-        <OverviewMetric
-          label="Attended"
-          value={uiDummyStudent.attendanceList.filter(
-            (session) => session.status === "Attended",
-          ).length}
-        />
-        <OverviewMetric
-          label="Absent"
-          value={uiDummyStudent.attendanceList.filter(
-            (session) => session.status === "Missed",
-          ).length}
-        />
-      </div>
-      <ul className="flex flex-col gap-3">
-        {uiDummyStudent.attendanceList.slice(0, 2).map((session) => (
-          <li key={session.title} className="flex items-center justify-between gap-3">
-            <span className="truncate font-work text-sm text-text-primary">
-              {session.title}
-            </span>
-            <span className="shrink-0 text-xs text-text-secondary">
-              {session.status}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-function OverviewMetric({
-  label,
-  value,
-}: {
-  label: string;
-  value: string | number;
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="font-work text-xs text-text-secondary">{label}</span>
-      <span className="font-semibold text-text-primary">{value}</span>
-    </div>
   );
 }
 
