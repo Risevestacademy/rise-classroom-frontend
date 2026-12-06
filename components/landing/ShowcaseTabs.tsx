@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 const SCREENS = [
   { label: "Analytics", src: "/landing/analytics-mockup.webp", alt: "The Rise Classroom analytics dashboard" },
   { label: "Learning", src: "/landing/v2/showcase-learning.webp", alt: "A curriculum's modules in Rise Classroom" },
-  { label: "Calender", src: "/landing/calendar-mockup.webp", alt: "The Rise Classroom calendar" },
+  { label: "calendar", src: "/landing/calendar-mockup.webp", alt: "The Rise Classroom calendar" },
 ] as const;
 
 /** How long each screen stays up while playing. */
