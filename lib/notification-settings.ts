@@ -148,6 +148,26 @@ async function getNotificationSettings() {
   return data;
 }
 
+/* The same settings, read-only, for anyone in the academy. */
+async function getAcademyNotificationSettings() {
+  const { data } = await api.get<Envelope<NotificationSettingsRecord>>(
+    "/notifications/settings",
+  );
+  return data;
+}
+
+/* The events the academy has switched on for a role, in the order the
+   admin's settings list them. */
+export function eventsFor(
+  record: NotificationSettingsRecord,
+  recipient: NotificationRecipient,
+): NotificationToggle[] {
+  return notificationEvents.filter((event) => {
+    const config = record.events[event.key];
+    return config?.enabled && config.recipients.includes(apiRecipients[recipient]);
+  });
+}
+
 export async function updateNotificationSettings(patch: NotificationSettingsPatch) {
   const { data } = await api.patch<Envelope<NotificationSettingsRecord>>(
     "/admin/notification-settings",
@@ -161,5 +181,11 @@ export const notificationSettingsQueries = {
     queryOptions({
       queryKey: ["admin", "notification-settings"] as const,
       queryFn: getNotificationSettings,
+    }),
+
+  academy: () =>
+    queryOptions({
+      queryKey: ["notification-settings", "academy"] as const,
+      queryFn: getAcademyNotificationSettings,
     }),
 };

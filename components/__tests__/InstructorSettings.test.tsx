@@ -146,7 +146,23 @@ describe("instructor edit profile page", () => {
 });
 
 describe("notification settings page", () => {
+  const event = (enabled: boolean, recipients: string[]) => ({ enabled, recipients });
+  const academySettings = {
+    channels: { inApp: true, email: true },
+    channelAvailability: { inApp: true, email: false },
+    events: {
+      newAssignments: event(true, ["STUDENT"]),
+      upcomingClass: event(true, ["STUDENT", "INSTRUCTOR"]),
+      assignmentSubmission: event(true, ["INSTRUCTOR"]),
+      gradePublished: event(false, ["INSTRUCTOR"]),
+      announcement: event(true, ["STUDENT", "MENTOR"]),
+      mentorshipCheckin: event(true, ["MENTOR"]),
+    },
+    recipientDefaults: { students: true, instructors: true, mentors: true, admins: true },
+  };
+
   function setPush(overrides: Partial<PushNotifications>) {
+    mockApi({ "GET /notifications/settings": envelope(academySettings) });
     push.current = {
       state: "off",
       choice: null,
@@ -200,6 +216,20 @@ describe("notification settings page", () => {
     asInstructor(<NotificationSettingsScreen />);
 
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  });
+
+  it("shows what the academy notifies instructors about, read-only", async () => {
+    setPush({ state: "on" });
+    asInstructor(<NotificationSettingsScreen />);
+
+    expect(await screen.findByText("Upcoming class")).toBeInTheDocument();
+    expect(screen.getByText("Assignment submission")).toBeInTheDocument();
+    /* Off, or not sent to instructors */
+    expect(screen.queryByText("Grade published")).not.toBeInTheDocument();
+    expect(screen.queryByText("New assignments")).not.toBeInTheDocument();
+    expect(screen.getByText("Email").nextElementSibling).toHaveTextContent("On");
+    expect(screen.getByText("In the app").nextElementSibling).toHaveTextContent("On");
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
   });
 
   it("says when a change fails", () => {
