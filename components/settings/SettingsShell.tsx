@@ -100,7 +100,7 @@ function SettingsNav({
   return (
     <nav
       aria-label={label}
-      className="-mx-4 flex gap-1 self-start overflow-x-auto px-4 lg:sticky lg:top-6 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
+      className="-mx-4 flex gap-1 self-start overflow-x-auto px-4 lg:sticky lg:top-22 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
     >
       {items.map((item) => {
         const Icon = item.icon;

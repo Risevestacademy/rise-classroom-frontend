@@ -104,7 +104,7 @@ export function StudentSidebar() {
         )}
       >
         {/* Logo header */}
-        <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-neutral-200 px-4 py-5">
+        <div className="flex h-16 shrink-0 items-center justify-between gap-2.5 border-b border-neutral-200 px-4">
           <Link
             href="/student/dashboard"
             className="flex items-center overflow-hidden"
