@@ -1,26 +1,21 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, Lightbulb } from "lucide-react";
+import { Bell } from "lucide-react";
 
 import {
-  AlertCircle,
   CustomerService01,
-  Happy,
   HelpCircle,
   Logout01,
   Settings01,
   User,
 } from "@/assets/icons";
-import { FeedbackDialog } from "@/components/FeedbackDialog";
+import { feedbackForms, useFeedbackForms } from "@/components/FeedbackDialog";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { usePushMenuItem } from "@/components/PushNotifications";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SuccessToast } from "@/components/ui/toast";
-import type { FeedbackKind } from "@/lib/feedback";
 import { sessionQuery } from "@/lib/session-query";
 import { useSignOut } from "@/lib/use-sign-out";
 import { cn } from "@/lib/utils";
@@ -40,15 +35,13 @@ const itemClass =
 const popupClass =
   "origin-[var(--transform-origin)] rounded-3xl border border-neutral-100 bg-white p-3 shadow-[0_8px_24px_rgba(16,24,40,0.08)] outline-none transition-[transform,opacity] duration-150 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0";
 
-const feedbackItems: {
-  kind: FeedbackKind;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { kind: "problem", label: "Report a problem", icon: AlertCircle },
-  { kind: "improvement", label: "Suggest an improvement", icon: Lightbulb },
-  { kind: "experience", label: "Share your experience", icon: Happy },
-];
+/* Each area's help center. The platform admin runs the product, so has none. */
+const helpPaths: Record<string, string> = {
+  "/admin": "/admin/help",
+  "/student": "/student/profile/help",
+  "/mentor": "/mentor/settings/help",
+  "/instructor": "/instructor/settings/help",
+};
 
 /*
  * The signed-in user in the top nav. Clicking opens the account menu, which
@@ -68,9 +61,8 @@ export function ProfileMenu({
   const { data: session, isPending } = useQuery(sessionQuery());
   const signOut = useSignOut();
   const pushItem = usePushMenuItem();
-  /* The dialog lives outside the menu, which unmounts when it closes. */
-  const [feedbackKind, setFeedbackKind] = useState<FeedbackKind | null>(null);
-  const [showThanks, setShowThanks] = useState(false);
+  const feedback = useFeedbackForms();
+  const helpPath = helpPaths[basePath];
   const user = session?.user;
   const name = user?.displayName ?? user?.name ?? "Account";
   const avatar = (
@@ -147,14 +139,15 @@ export function ProfileMenu({
                     className="z-50"
                   >
                     <Menu.Popup className={cn("w-64", popupClass)}>
-                      {/* No help page exists yet. */}
-                      <MenuLink href="#" icon={CustomerService01}>
-                        Help center
-                      </MenuLink>
-                      {feedbackItems.map(({ kind, label, icon: Icon }) => (
+                      {helpPath && (
+                        <MenuLink href={helpPath} icon={CustomerService01}>
+                          Help center
+                        </MenuLink>
+                      )}
+                      {feedbackForms.map(({ kind, label, icon: Icon }) => (
                         <Menu.Item
                           key={kind}
-                          onClick={() => setFeedbackKind(kind)}
+                          onClick={() => feedback.open(kind)}
                           className={itemClass}
                         >
                           <Icon className="h-5 w-5 shrink-0" />
@@ -200,24 +193,7 @@ export function ProfileMenu({
         </Menu.Portal>
       </Menu.Root>
 
-      <FeedbackDialog
-        kind={feedbackKind}
-        onOpenChange={(open) => {
-          if (!open) setFeedbackKind(null);
-        }}
-        onSubmitted={() => {
-          setFeedbackKind(null);
-          setShowThanks(true);
-        }}
-      />
-
-      {showThanks && (
-        <SuccessToast
-          title="Thanks for your feedback"
-          message="We read every message and use it to improve Rise Classroom."
-          onDismiss={() => setShowThanks(false)}
-        />
-      )}
+      {feedback.element}
     </>
   );
 }

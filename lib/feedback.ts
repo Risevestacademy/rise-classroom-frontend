@@ -169,9 +169,18 @@ export async function listFeedback({ type, page, limit }: FeedbackListParams = {
   return data;
 }
 
+/* What the signed-in user has sent, newest first. */
+async function listMyFeedback({ type, page, limit }: FeedbackListParams = {}) {
+  const { data } = await api.get<Envelope<FeedbackPage>>("/feedback", {
+    query: { type, page, limit },
+  });
+  return data;
+}
+
 export const feedbackKeys = {
   all: ["feedback"] as const,
   list: (params: FeedbackListParams) => ["feedback", "list", params] as const,
+  mine: (params: FeedbackListParams) => ["feedback", "mine", params] as const,
 };
 
 export const feedbackQueries = {
@@ -179,6 +188,12 @@ export const feedbackQueries = {
     queryOptions({
       queryKey: feedbackKeys.list(params),
       queryFn: () => listFeedback(params),
+    }),
+
+  mine: (params: FeedbackListParams = {}) =>
+    queryOptions({
+      queryKey: feedbackKeys.mine(params),
+      queryFn: () => listMyFeedback(params),
     }),
 
   /* A figure only needs the list's total, so one record is enough. */
