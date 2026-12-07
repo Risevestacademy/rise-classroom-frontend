@@ -190,13 +190,18 @@ async function openReview(detail: Record<string, unknown>) {
 }
 
 describe("reviewing a submission", () => {
-  it("opens over the sheet with the student's work", async () => {
-    await openReview({});
+  it("swaps the list for the student's work inside the sheet", async () => {
+    const { user } = await openReview({});
 
-    const dialog = await screen.findByRole("dialog", { name: "View submission" });
-    expect(within(dialog).getByText("Grid study · Module 1 - Visual design")).toBeInTheDocument();
-    expect(await within(dialog).findByText("https://figma.com/file/grid")).toBeInTheDocument();
-    expect(within(dialog).getByText("bayo@example.com")).toBeInTheDocument();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(await screen.findByRole("heading", { name: "View submission" })).toBeInTheDocument();
+    expect(screen.getByText("Grid study · Module 1 - Visual design")).toBeInTheDocument();
+    expect(await screen.findByText("https://figma.com/file/grid")).toBeInTheDocument();
+    expect(screen.getByText("bayo@example.com")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Back to submissions" }));
+    expect(screen.queryByRole("heading", { name: "View submission" })).not.toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
   });
 
   it("publishes a score out of 100 with written feedback", async () => {
