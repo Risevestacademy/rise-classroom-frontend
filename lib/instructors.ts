@@ -4,6 +4,15 @@ import type { AdminUser } from "@/lib/admin";
 import { api, type Envelope } from "@/lib/api";
 import type { AssignedStudent } from "@/app/admin/mentors/[id]/profile-data";
 
+/** What an enrolment's progress is worked out from. */
+export function taughtProgressTarget(enrolment: InstructorStudent) {
+  return {
+    profileId: enrolment.studentProfileId,
+    cohortId: enrolment.cohort.id,
+    trackId: enrolment.track.id,
+  };
+}
+
 /** One enrolment on a cohort and track the instructor teaches. */
 export type InstructorStudent = {
   studentProfileId: string;
@@ -42,17 +51,21 @@ export function instructorStudentsQuery(instructorId: string) {
 
 /**
  * The instructor's students, listed once each though the API sends one entry
- * per enrolment. There's no progress yet.
+ * per enrolment, with their progress by profile id when it's known.
  */
-export function toTaughtStudents(enrolments: InstructorStudent[]) {
+export function toTaughtStudents(
+  enrolments: InstructorStudent[],
+  progress?: Map<string, number | null>,
+) {
   const byId = new Map<string, AssignedStudent>();
-  for (const { user } of enrolments) {
+  for (const enrolment of enrolments) {
+    const { user } = enrolment;
     byId.set(user.id, {
       id: user.id,
       name: user.name,
       email: user.email,
       status: user.status === "SUSPENDED" ? "inactive" : "active",
-      progress: null,
+      progress: progress?.get(enrolment.studentProfileId) ?? null,
     });
   }
   return [...byId.values()];

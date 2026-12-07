@@ -18,6 +18,7 @@ import {
   type AttendanceReport,
 } from "@/lib/admin-engagement";
 import type { CohortDetail } from "@/lib/cohorts";
+import { useCohortProgress } from "@/lib/curriculum-progress";
 import { addMonths, currentMonth, formatRate, monthLabel } from "@/lib/engagement";
 import { cn } from "@/lib/utils";
 
@@ -79,11 +80,10 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
   const atRisk = count((student) => student.status === "atRisk");
   const inactive = count((student) => student.inactive === true);
 
-  // PENDING-BACKEND: there's no curriculum progress or completion yet, so
-  // those stay at 0.
+  const progress = useCohortProgress(cohort.id);
   const overview = {
     trackNames: cohort.trackNames,
-    overallProgress: 0,
+    overallProgress: progress.overall,
     progressChange: "--",
     healthScore: known ? averageScore(students) : null,
     health: [
@@ -95,7 +95,7 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
       id: track.id,
       track: track.track,
       label: track.name,
-      value: 0,
+      value: progress.track(track.id) ?? 0,
     })),
     engagement: attendanceByMonth(health.reports),
   };
@@ -122,7 +122,11 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
           icon={<ProgressIcon />}
           iconClass="bg-[#fdeafc] text-[#960b93]"
           label="Overall progress"
-          value={`${overview.overallProgress}%`}
+          value={
+            typeof overview.overallProgress === "number"
+              ? `${overview.overallProgress}%`
+              : "--"
+          }
           note={
             <span className="text-text-success">{overview.progressChange}</span>
           }
