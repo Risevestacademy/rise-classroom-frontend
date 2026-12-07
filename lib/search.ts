@@ -20,6 +20,14 @@ import {
   type InstructorTrack,
 } from "@/lib/instructor";
 import { liveSessionQueries, type LiveSession } from "@/lib/live-sessions";
+import { myMenteesQuery, type MyMentee } from "@/lib/mentors";
+import {
+  isAwaitingSetup,
+  platformQueries,
+  type Academy,
+  type ApplicationStatus,
+  type OrganizationApplication,
+} from "@/lib/platform";
 import { studentQueries } from "@/lib/student";
 import { assignmentHref } from "@/lib/student-assignments";
 import {
@@ -42,11 +50,30 @@ export const searchGroups = [
   { value: "sessions", label: "Live sessions" },
 ] as const;
 
-/* Students also search their assignments on their own, since that's where their work is. */
-export type SearchGroup = (typeof searchGroups)[number]["value"] | "assignments";
+/* Students also search their assignments on their own, since that's where their work is.
+   The platform admin searches academies and their applications. */
+export type SearchGroup =
+  | (typeof searchGroups)[number]["value"]
+  | "assignments"
+  | "academies"
+  | "requests";
 
 /* Whose search it is. Each area searches only what its role can open, and links into its own pages. */
-export type SearchScope = "admin" | "instructor" | "student";
+export type SearchScope = "admin" | "instructor" | "mentor" | "student" | "platform-admin";
+
+const searchScopeNames: readonly string[] = [
+  "admin",
+  "instructor",
+  "mentor",
+  "student",
+  "platform-admin",
+];
+
+/* The scope for an area's root path, e.g. "/mentor", or null where the area has no search. */
+export function searchScopeOf(basePath: string) {
+  const name = basePath.replace(/^\//, "");
+  return searchScopeNames.includes(name) ? (name as SearchScope) : null;
+}
 
 type ScopeConfig = {
   groups: readonly { value: SearchGroup; label: string }[];
@@ -89,6 +116,19 @@ export const searchScopes: Record<SearchScope, ScopeConfig> = {
     peopleNote: "Students are matched by name or email.",
     placeholder: "Search students, tracks, curriculum…",
   },
+  mentor: {
+    groups: [
+      { value: "people", label: "My students" },
+      { value: "sessions", label: "Live sessions" },
+    ],
+    label: "Search your students and live sessions",
+    intro: "Find your students and live sessions.",
+    startTitle: "Search your mentoring",
+    searchable:
+      "You can search your students' names, emails and cohorts, and live session titles.",
+    peopleNote: "Students are matched by name, email or cohort.",
+    placeholder: "Search students, sessions…",
+  },
   student: {
     groups: [
       { value: "curriculum", label: "Curriculum" },
@@ -103,6 +143,19 @@ export const searchScopes: Record<SearchScope, ScopeConfig> = {
     peopleNote: "",
     placeholder: "Search lessons, assignments, sessions…",
   },
+  "platform-admin": {
+    groups: [
+      { value: "academies", label: "Academies" },
+      { value: "requests", label: "Onboarding requests" },
+    ],
+    label: "Search academies and onboarding requests",
+    intro: "Find academies and onboarding requests.",
+    startTitle: "Search the platform",
+    searchable:
+      "You can search academy names, their admins' names and emails, and the applicants on onboarding requests.",
+    peopleNote: "",
+    placeholder: "Search academies, requests…",
+  },
 };
 
 export type SearchResultKind =
@@ -116,7 +169,9 @@ export type SearchResultKind =
   | "lesson"
   | "assignment"
   | "resource"
-  | "session";
+  | "session"
+  | "academy"
+  | "application";
 
 export type SearchResult = {
   id: string;
@@ -236,6 +291,8 @@ export const kindLabels: Record<SearchResultKind, string> = {
   assignment: "Assignment",
   resource: "Resource",
   session: "Live session",
+  academy: "Academy",
+  application: "Onboarding request",
 };
 
 /** Admins have no profile page, so only students, instructors and mentors show. */
@@ -326,6 +383,21 @@ export function studentResults(students: InstructorStudent[], query: string) {
             ? "Invited"
             : undefined,
       score: scoreMatch(query, user.name, [user.email]),
+    })),
+  );
+}
+
+/* A mentor's students, from their active mentorships. */
+export function menteeResults(mentees: MyMentee[], query: string) {
+  return ranked(
+    mentees.map(({ student: { user, cohort } }) => ({
+      id: user.id,
+      kind: "student" as const,
+      title: user.name,
+      subtitle: `Student · ${cohort.name} · ${user.email}`,
+      href: `/mentor/students/${user.id}`,
+      image: user.image,
+      score: scoreMatch(query, user.name, [user.email, cohort.name]),
     })),
   );
 }
@@ -560,6 +632,61 @@ export function studentAssignmentResults(topics: CurriculumTopic[], query: strin
   );
 }
 
+/* Academies, matched by name or by their super admin. Each opens on the academies page. */
+export function academyResults(academies: Academy[], query: string) {
+  return ranked(
+    academies.map((academy) => {
+      const users = academy.counts.users;
+      return {
+        id: academy.id,
+        kind: "academy" as const,
+        title: academy.name,
+        subtitle: [academy.admin?.email, `${users} ${users === 1 ? "user" : "users"}`]
+          .filter(Boolean)
+          .join(" · "),
+        href: `/platform-admin/academies?${new URLSearchParams({ academy: academy.id })}`,
+        status:
+          academy.status === "SUSPENDED"
+            ? "Suspended"
+            : isAwaitingSetup(academy)
+              ? "Awaiting set-up"
+              : undefined,
+        score: scoreMatch(query, academy.name, [
+          academy.slug,
+          academy.admin?.name ?? "",
+          academy.admin?.email ?? "",
+        ]),
+      };
+    }),
+  );
+}
+
+/* The same words the onboarding requests page uses for each state. */
+const applicationStatusLabels: Record<ApplicationStatus, string> = {
+  NEW: "New",
+  INFO_REQUESTED: "Pending",
+  APPROVED: "Approved",
+  DECLINED: "Declined",
+};
+
+/* Applications to join, matched by academy name or by the applicant. Each opens on the onboarding requests page. */
+export function applicationResults(applications: OrganizationApplication[], query: string) {
+  return ranked(
+    applications.map((application) => ({
+      id: application.id,
+      kind: "application" as const,
+      title: application.academyName,
+      subtitle: `${application.fullName} · ${application.email}`,
+      href: `/platform-admin/onboarding-requests?${new URLSearchParams({ request: application.id })}`,
+      status: applicationStatusLabels[application.status],
+      score: scoreMatch(query, application.academyName, [
+        application.fullName,
+        application.email,
+      ]),
+    })),
+  );
+}
+
 // ---- Loading ---------------------------------------------------------------------
 
 function sessionWindow(today = new Date()) {
@@ -641,6 +768,8 @@ export function useAdminSearch(
       : [],
     sessions: active ? sessionResults(sessions.data ?? [], query, now) : [],
     assignments: [],
+    academies: [],
+    requests: [],
   };
 
   const waiting = active && enabled;
@@ -656,6 +785,8 @@ export function useAdminSearch(
         (curriculums.isPending || modules.some((module) => module.isPending)),
       sessions: waiting && sessions.isPending,
       assignments: false,
+      academies: false,
+      requests: false,
     },
     failed: {
       people: people.isError,
@@ -664,6 +795,8 @@ export function useAdminSearch(
       curriculum: curriculums.isError || modules.some((module) => module.isError),
       sessions: sessions.isError,
       assignments: false,
+      academies: false,
+      requests: false,
     },
     peopleTotal: people.data?.total ?? 0,
     retry: () => {
@@ -727,6 +860,8 @@ export function useInstructorSearch(
       ? sessionResults(sessions.data ?? [], query, now, "instructor")
       : [],
     assignments: [],
+    academies: [],
+    requests: [],
   };
 
   const waiting = active && enabled;
@@ -744,6 +879,8 @@ export function useInstructorSearch(
         (curriculums.isPending || modules.some((module) => module.isPending)),
       sessions: waiting && sessions.isPending,
       assignments: false,
+      academies: false,
+      requests: false,
     },
     failed: {
       people: assignments.isError || students.some((list) => list.isError),
@@ -752,6 +889,8 @@ export function useInstructorSearch(
       curriculum: curriculums.isError || modules.some((module) => module.isError),
       sessions: sessions.isError,
       assignments: false,
+      academies: false,
+      requests: false,
     },
     /* Every student is loaded, so there's never more than shown. */
     peopleTotal: 0,
@@ -800,6 +939,8 @@ export function useStudentSearch(
       sessions: active
         ? sessionResults(sessions.data ?? [], query, now, "student")
         : [],
+      academies: [],
+      requests: [],
     },
     loading: {
       people: false,
@@ -808,6 +949,8 @@ export function useStudentSearch(
       curriculum: waiting && contentPending,
       assignments: waiting && contentPending,
       sessions: waiting && sessions.isPending,
+      academies: false,
+      requests: false,
     },
     failed: {
       people: false,
@@ -816,6 +959,8 @@ export function useStudentSearch(
       curriculum: contentFailed,
       assignments: contentFailed,
       sessions: sessions.isError,
+      academies: false,
+      requests: false,
     },
     peopleTotal: 0,
     retry: () => {
@@ -826,10 +971,122 @@ export function useStudentSearch(
   };
 }
 
+/* Platform admin search: every academy and every application. Neither has a search endpoint, so both are loaded once (when `enabled`) and filtered here, from the same lists the pages load. */
+export function usePlatformSearch(
+  rawQuery: string,
+  { enabled = true, debounce = 250 }: { enabled?: boolean; debounce?: number } = {},
+): SearchState {
+  const query = useDebounced(rawQuery.trim(), debounce);
+  const active = query.length >= minQueryLength;
+
+  const academies = useQuery({ ...platformQueries.academies(), enabled });
+  const applications = useQuery({ ...platformQueries.applications(), enabled });
+
+  const waiting = active && enabled;
+  return {
+    query: active ? query : "",
+    results: {
+      people: [],
+      cohorts: [],
+      tracks: [],
+      curriculum: [],
+      assignments: [],
+      sessions: [],
+      academies: active ? academyResults(academies.data ?? [], query) : [],
+      requests: active ? applicationResults(applications.data ?? [], query) : [],
+    },
+    loading: {
+      people: false,
+      cohorts: false,
+      tracks: false,
+      curriculum: false,
+      assignments: false,
+      sessions: false,
+      academies: waiting && academies.isPending,
+      requests: waiting && applications.isPending,
+    },
+    failed: {
+      people: false,
+      cohorts: false,
+      tracks: false,
+      curriculum: false,
+      assignments: false,
+      sessions: false,
+      academies: academies.isError,
+      requests: applications.isError,
+    },
+    peopleTotal: 0,
+    retry: () => {
+      for (const failed of [academies, applications]) {
+        if (failed.isError) void failed.refetch();
+      }
+    },
+  };
+}
+
+/* Mentor search: their own students and the live sessions they can see. Neither has a search endpoint, so both lists load once (when `enabled`) and are filtered here. */
+export function useMentorSearch(
+  rawQuery: string,
+  { enabled = true, debounce = 250 }: { enabled?: boolean; debounce?: number } = {},
+): SearchState {
+  const query = useDebounced(rawQuery.trim(), debounce);
+  const active = query.length >= minQueryLength;
+  const [range] = React.useState(sessionWindow);
+
+  const mentees = useQuery({ ...myMenteesQuery(), enabled });
+  const sessions = useQuery({ ...liveSessionQueries.list(range), enabled });
+  const now = useCurrentMinute() ?? 0;
+
+  const waiting = active && enabled;
+  return {
+    query: active ? query : "",
+    results: {
+      people: active ? menteeResults(mentees.data ?? [], query) : [],
+      cohorts: [],
+      tracks: [],
+      curriculum: [],
+      assignments: [],
+      sessions: active
+        ? sessionResults(sessions.data ?? [], query, now, "mentor")
+        : [],
+      academies: [],
+      requests: [],
+    },
+    loading: {
+      people: waiting && mentees.isPending,
+      cohorts: false,
+      tracks: false,
+      curriculum: false,
+      assignments: false,
+      sessions: waiting && sessions.isPending,
+      academies: false,
+      requests: false,
+    },
+    failed: {
+      people: mentees.isError,
+      cohorts: false,
+      tracks: false,
+      curriculum: false,
+      assignments: false,
+      sessions: sessions.isError,
+      academies: false,
+      requests: false,
+    },
+    peopleTotal: 0,
+    retry: () => {
+      for (const failed of [mentees, sessions]) {
+        if (failed.isError) void failed.refetch();
+      }
+    },
+  };
+}
+
 const scopeSearches = {
   admin: useAdminSearch,
   instructor: useInstructorSearch,
+  mentor: useMentorSearch,
   student: useStudentSearch,
+  "platform-admin": usePlatformSearch,
 } satisfies Record<SearchScope, typeof useAdminSearch>;
 
 /* The search for one area. `scope` must stay the same for the component's life, which it does: each area renders its own. */

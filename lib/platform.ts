@@ -214,6 +214,25 @@ export async function updateAcademyStatus(
   return data.status;
 }
 
+export type ResentInvite = {
+  userId: string;
+  email: string;
+  role: "SUPERADMIN" | "INSTRUCTOR" | "MENTOR" | "STUDENT";
+  organizationId: string;
+  /* False when the invite was renewed but the email couldn't be sent. */
+  emailSent: boolean;
+};
+
+/* Emails an invited user their set-up link again. The API refuses someone
+   who has already set up or is suspended, and more than one resend a
+   minute. */
+export async function resendInvite(userId: string): Promise<ResentInvite> {
+  const { data } = await api.post<Envelope<ResentInvite>>(
+    `/platform/users/${userId}/resend-invite`,
+  );
+  return data;
+}
+
 /* The academy's super admin, once they've finished setting up. */
 export function setupAdmin(academy: Academy): AcademyAdmin | undefined {
   return academy.admin?.onboardingStatus === "COMPLETED"

@@ -2,14 +2,35 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { PersonAvatar } from "@/components/PersonAvatar";
+import { PersonAvatar, type PersonAvatarSize } from "@/components/PersonAvatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sessionQuery } from "@/lib/session-query";
 
-/**
- * The signed-in user's organisation at the foot of a sidebar. The session has
- * no logo yet, so the avatar shows the organisation's initials.
- */
+/** The academy's logo, or its initials until a superadmin uploads one. */
+export function AcademyLogo({
+  name,
+  logo,
+  colorKey,
+  size,
+}: {
+  name: string;
+  logo?: string | null;
+  colorKey?: string;
+  size: PersonAvatarSize;
+}) {
+  return (
+    <PersonAvatar
+      name={name}
+      src={logo}
+      colorKey={colorKey}
+      size={size}
+      fit="contain"
+      className={logo ? "border border-border-default bg-white" : undefined}
+    />
+  );
+}
+
+/** The signed-in user's organisation at the foot of a sidebar. */
 export function SidebarOrganization() {
   const { data: session, isPending } = useQuery(sessionQuery());
   const name = session?.user.organizationName;
@@ -25,8 +46,9 @@ export function SidebarOrganization() {
         </>
       ) : (
         <>
-          <PersonAvatar
+          <AcademyLogo
             name={name!}
+            logo={session?.user.organizationLogo}
             colorKey={session?.user.organizationId ?? undefined}
             size={40}
           />

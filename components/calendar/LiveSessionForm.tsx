@@ -26,6 +26,8 @@ import {
 } from "@/components/calendar/EventFields";
 import { blankDraft } from "@/components/calendar/EventFormDialog";
 import { Button } from "@/components/ui/button";
+import { curriculumApis } from "@/features/curriculum/api";
+import type { CurriculumModule } from "@/features/curriculum/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { SelectInput } from "@/components/ui/select";
 import { SuccessToast } from "@/components/ui/toast";
@@ -50,6 +52,7 @@ import {
   removeInvitee,
   updateLiveSession,
   zonedTimeToIso,
+  type ContentLink,
   type LiveSession,
   type CreateLiveSessionInput,
   type LiveSessionType,
@@ -59,6 +62,7 @@ import { mentorQueries, myMenteesQuery } from "@/lib/mentors";
 import { useStoredCohortId } from "@/lib/selected-cohort";
 import { pickCohort } from "@/lib/selected-cohort-pick";
 import { sessionQuery } from "@/lib/session-query";
+import { studentProfileQueries } from "@/lib/student-profile";
 
 /** What the event form hands over when someone switches to a live session. */
 export type LiveSessionBasics = Pick<
@@ -130,7 +134,31 @@ type Draft = LiveSessionBasics & {
   /** The chosen mentee's mentorship. */
   mentorshipId: string;
   hostId: string;
+  /** `TOPIC:<id>` or `LESSON:<id>` a track meeting covers; "" for none. */
+  contentLink: string;
 };
+
+const NO_CONTENT = "none";
+
+/** A track meeting's topic and lesson choices, from the published modules. */
+function contentLinkOptions(modules: CurriculumModule[]) {
+  const published = modules.filter((module) => module.status === "PUBLISHED");
+  return [
+    { value: NO_CONTENT, label: "Not linked" },
+    ...published.flatMap((module, index) => [
+      { value: `TOPIC:${module.id}`, label: `Module ${index + 1}: ${module.title}` },
+      ...module.lessons.map((lesson) => ({
+        value: `LESSON:${lesson.id}`,
+        label: `Module ${index + 1} · ${lesson.title}`,
+      })),
+    ]),
+  ];
+}
+
+function toContentLink(value: string): ContentLink | undefined {
+  const [type, id] = value.split(":");
+  return (type === "TOPIC" || type === "LESSON") && id ? { type, id } : undefined;
+}
 
 /**
  * Schedules a live session through the API, from the calendar's create
@@ -172,6 +200,7 @@ export function LiveSessionForm({
     mentorId: "",
     mentorshipId: "",
     hostId: ME,
+    contentLink: "",
   });
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -302,6 +331,23 @@ export function LiveSessionForm({
         ? [instructorTrackOptions[0].value]
         : [];
 
+  // Admins can link a one-track meeting to the cohort's published curriculum.
+  const linkable =
+    !isInstructor &&
+    !asMentor &&
+    draft.type === "TRACK_MEETING" &&
+    Boolean(cohortId) &&
+    trackIds.length === 1;
+  const linkCurriculum = useQuery({
+    ...studentProfileQueries.curriculumId(cohortId, trackIds[0] ?? ""),
+    enabled: linkable,
+  });
+  const linkModules = useQuery({
+    ...curriculumApis.admin.queries.modules(linkCurriculum.data ?? ""),
+    enabled: linkable && Boolean(linkCurriculum.data),
+  });
+  const contentLink = linkable ? toContentLink(draft.contentLink) : undefined;
+
   const start = fromDateKey(draft.date);
   const end = fromDateKey(draft.endDate);
   const startsAt = zonedTimeToIso(
@@ -371,6 +417,7 @@ export function LiveSessionForm({
             mentorshipId: mentee.mentorshipId,
             studentProfileId: mentee.studentProfileId,
           }),
+        ...(contentLink && { contentLink }),
       };
       const inviteeIds = needs.includes("invitees")
         ? draft.guests.map((guest) => guest.id)
@@ -563,6 +610,7 @@ export function LiveSessionForm({
                   cohortId: nextCohortId,
                   trackIds: [],
                   hostId: ME,
+                  contentLink: "",
                 }))
               }
               loading={cohortLoading}
@@ -578,7 +626,12 @@ export function LiveSessionForm({
               label="Track"
               value={trackIds[0] ?? ""}
               onChange={(trackId) =>
-                setDraft((d) => ({ ...d, trackIds: [trackId], hostId: ME }))
+                setDraft((d) => ({
+                  ...d,
+                  trackIds: [trackId],
+                  hostId: ME,
+                  contentLink: "",
+                }))
               }
               disabled={isInstructor && !cohortId}
               placeholder={
@@ -598,6 +651,26 @@ export function LiveSessionForm({
                       label: track.name,
                     }))
               }
+            />
+          )}
+
+          {linkable && (
+            <Picker
+              id="live-content"
+              label="Lesson or topic"
+              optional
+              value={draft.contentLink}
+              onChange={(value) => set("contentLink", value)}
+              loading={
+                linkCurriculum.isPending ||
+                (Boolean(linkCurriculum.data) && linkModules.isPending)
+              }
+              empty={
+                linkCurriculum.isSuccess && !linkCurriculum.data
+                  ? "This track has no curriculum yet"
+                  : undefined
+              }
+              options={contentLinkOptions(linkModules.data ?? [])}
             />
           )}
 
@@ -715,6 +788,7 @@ function Picker({
   disabled,
   placeholder,
   empty,
+  optional,
 }: {
   id: string;
   label: string;
@@ -725,11 +799,17 @@ function Picker({
   disabled?: boolean;
   placeholder?: string;
   empty?: string;
+  optional?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className={labelClass}>
-        {label} <span className="text-text-error">*</span>
+        {label}{" "}
+        {optional ? (
+          <span className="font-normal text-text-secondary">(Optional)</span>
+        ) : (
+          <span className="text-text-error">*</span>
+        )}
       </label>
       <SelectInput
         id={id}
@@ -909,6 +989,29 @@ function EditLiveSessionForm({
   });
   const [guests, setGuests] = React.useState<EventGuest[] | null>(null);
   const shownGuests = guests ?? invitees.data ?? [];
+
+  // Admins can change which topic or lesson a one-track meeting covers.
+  const area = useCalendarArea();
+  const linkable =
+    area === "admin" &&
+    session.type === "TRACK_MEETING" &&
+    Boolean(session.cohortId) &&
+    session.trackIds?.length === 1;
+  const linked = session.linkedContent
+    ? `${session.linkedContent.type}:${session.linkedContent.id}`
+    : NO_CONTENT;
+  const [contentValue, setContentValue] = React.useState(linked);
+  const linkCurriculum = useQuery({
+    ...studentProfileQueries.curriculumId(
+      session.cohortId ?? "",
+      session.trackIds?.[0] ?? "",
+    ),
+    enabled: linkable,
+  });
+  const linkModules = useQuery({
+    ...curriculumApis.admin.queries.modules(linkCurriculum.data ?? ""),
+    enabled: linkable && Boolean(linkCurriculum.data),
+  });
   const set = <K extends keyof typeof draft>(
     key: K,
     value: (typeof draft)[K],
@@ -940,6 +1043,10 @@ function EditLiveSessionForm({
         scheduledStartAt: startsAt,
         scheduledEndAt: endsAt,
         timezone: zone,
+        ...(linkable &&
+          contentValue !== linked && {
+            contentLink: toContentLink(contentValue) ?? null,
+          }),
       });
       if (!invitesGuests || guests === null) return;
       const before = new Set((invitees.data ?? []).map((guest) => guest.id));
@@ -1055,6 +1162,25 @@ function EditLiveSessionForm({
                 <GuestsField value={shownGuests} onChange={setGuests} />
               )}
             </div>
+          )}
+          {linkable && (
+            <Picker
+              id="edit-live-content"
+              label="Lesson or topic"
+              optional
+              value={contentValue}
+              onChange={setContentValue}
+              loading={
+                linkCurriculum.isPending ||
+                (Boolean(linkCurriculum.data) && linkModules.isPending)
+              }
+              empty={
+                linkCurriculum.isSuccess && !linkCurriculum.data
+                  ? "This track has no curriculum yet"
+                  : undefined
+              }
+              options={contentLinkOptions(linkModules.data ?? [])}
+            />
           )}
           <Fixed label="Host" value={session.hostName || "Not set"} />
 

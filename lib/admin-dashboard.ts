@@ -87,19 +87,8 @@ export type UpcomingActivity = {
   when: string;
 };
 
-/**
- * PENDING-BACKEND: the API has no engagement, health, at-risk or activity
- * feed data. These figures are placeholders so the
- * dashboard matches the design until it does.
- */
+/** PENDING-BACKEND: the API has no activity feed, so this is sample data. */
 export const dashboardMock = {
-  engagement: 86,
-  atRisk: { total: 14, newThisWeek: 5 },
-  programHealth: 84,
-  trackHealth: { design: 91, frontend: 82, backend: 74, mobile: 88 } satisfies Record<
-    TrackKey,
-    number
-  >,
   recentActivity: [
     {
       id: "a1",

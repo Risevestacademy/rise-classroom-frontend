@@ -11,6 +11,7 @@ import {
   UserMultiple,
 } from "@/assets/icons";
 import { AppTopNav } from "@/components/AppTopNav";
+import { AtRiskStudentsCard } from "@/components/engagement/AtRiskStudentsCard";
 import { MetricCard } from "@/components/MetricCard";
 import {
   StudentsProgressCard,
@@ -23,6 +24,7 @@ import {
   CardHeader,
 } from "@/components/student-profile/shared";
 import { Skeleton } from "@/components/ui/skeleton";
+import { atRiskStudents, engagementQueries } from "@/lib/engagement";
 import {
   liveSessionQueries,
   nextOfEachSeries,
@@ -59,6 +61,10 @@ export default function MentorDashboardPage() {
   const mentees = useQuery(myMenteesQuery());
   const students = (mentees.data ?? []).map(toMyAssignedStudent);
   const studentsValue = mentees.isPending ? "--" : students.length;
+  /* This month's engagement for every mentee, for who's at risk. */
+  const engagement = useQuery(engagementQueries.mentees());
+  const atRisk = atRiskStudents(engagement.data?.mentees ?? []);
+  const atRiskValue = engagement.isSuccess ? atRisk.length : "--";
 
   const router = useRouter();
   const now = useCurrentMinute();
@@ -112,7 +118,7 @@ export default function MentorDashboardPage() {
             />
             <MetricCard
               title="Students needing attention"
-              value="--"
+              value={atRiskValue}
               icon={AlertCircle}
               iconClassName="bg-surface-error-badge text-icon-error"
               className="min-h-[120px]"
@@ -147,6 +153,12 @@ export default function MentorDashboardPage() {
               }
             />
             <div className="flex min-w-0 flex-col gap-4">
+              <AtRiskStudentsCard
+                students={atRisk}
+                loading={engagement.isPending}
+                error={engagement.error}
+                studentHref={(userId) => `/mentor/students/${userId}`}
+              />
               <UpcomingSessionsCard
                 sessions={sessions}
                 loading={sessionsLoading}

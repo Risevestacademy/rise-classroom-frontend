@@ -19,6 +19,7 @@ import {
   platformQueries,
   type OrganizationApplication,
 } from "@/lib/platform";
+import { useSelectedParam } from "@/lib/use-selected-param";
 
 /* The designs show "--" for a figure with nothing to count yet. */
 const figure = (count: number) => count || "--";
@@ -30,6 +31,7 @@ export function OnboardingRequests() {
   const academiesQuery = useQuery(platformQueries.academies());
   const applications = applicationsQuery.data ?? [];
   const stat = (count: number) => (applicationsQuery.isError ? "—" : figure(count));
+  const selection = useSelectedParam("request");
 
   return (
     <RequestsView
@@ -50,6 +52,7 @@ export function OnboardingRequests() {
         isPending={applicationsQuery.isPending}
         isError={applicationsQuery.isError}
         onRetry={() => applicationsQuery.refetch()}
+        selection={selection}
       />
     </RequestsView>
   );
@@ -133,13 +136,16 @@ function RequestsBody({
   isPending,
   isError,
   onRetry,
+  selection,
 }: {
   applications: OrganizationApplication[];
   isPending: boolean;
   isError: boolean;
   onRetry: () => void;
+  /* The application whose details are open, from `?request=`. */
+  selection: ReturnType<typeof useSelectedParam>;
 }) {
-  const [viewingId, setViewingId] = React.useState<string | null>(null);
+  const [viewingId, setViewingId] = selection;
   const [deciding, setDeciding] = React.useState<Deciding | null>(null);
   /* The dialog keeps its application while it closes. */
   const [lastDecided, setLastDecided] = React.useState<OrganizationApplication | null>(null);

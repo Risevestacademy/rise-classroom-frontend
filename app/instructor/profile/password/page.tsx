@@ -8,15 +8,11 @@ import { SettingsPageTitle } from "@/components/settings/SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordVisibilityToggle } from "@/components/ui/password-visibility-toggle";
-import { evaluatePassword } from "@/lib/password-strength";
+import { SuccessToast } from "@/components/ui/toast";
+import { useChangePasswordForm } from "@/lib/change-password";
 
 export default function InstructorPasswordPage() {
-  const [current, setCurrent] = React.useState("");
-  const [next, setNext] = React.useState("");
-  const [confirm, setConfirm] = React.useState("");
-  const { allRequirementsMet } = evaluatePassword(next);
-  const mismatch = confirm.length > 0 && confirm !== next;
-  const valid = current.length > 0 && allRequirementsMet && confirm === next;
+  const form = useChangePasswordForm();
 
   return (
     <>
@@ -29,7 +25,7 @@ export default function InstructorPasswordPage() {
 
       <form
         className="mt-6 max-w-[609px] rounded-2xl border border-neutral-200 bg-white p-4 sm:p-6"
-        onSubmit={(event) => event.preventDefault()}
+        onSubmit={form.submit}
       >
         <h3 className="text-base text-text-primary">Change password</h3>
 
@@ -38,39 +34,58 @@ export default function InstructorPasswordPage() {
               <PasswordField
                 id="current-password"
                 label="Current password"
-                value={current}
-                onChange={setCurrent}
-              />
+                value={form.fields.current}
+                onChange={form.setField("current")}
+              >
+                {form.currentError && (
+                  <p className="text-xs text-text-error">{form.currentError}</p>
+                )}
+              </PasswordField>
               <PasswordField
                 id="new-password"
                 label="New password"
-                value={next}
-                onChange={setNext}
+                value={form.fields.next}
+                onChange={form.setField("next")}
               >
-                <PasswordStrengthMeter password={next} />
+                <PasswordStrengthMeter password={form.fields.next} />
               </PasswordField>
               <PasswordField
                 id="confirm-password"
                 label="Confirm new password"
-                value={confirm}
-                onChange={setConfirm}
+                value={form.fields.confirm}
+                onChange={form.setField("confirm")}
               >
-                {mismatch && (
+                {form.mismatch && (
                   <p className="text-xs text-text-error">Passwords don&apos;t match.</p>
                 )}
               </PasswordField>
             </div>
 
+            {form.formError && (
+              <p role="alert" className="mt-5 text-sm text-text-error">
+                {form.formError}
+              </p>
+            )}
+
             <div className="mt-6 flex justify-end gap-3">
               <Button render={<Link href="/instructor/profile" />} variant="secondary" type="button">
                 Cancel
               </Button>
-              <Button type="submit" disabled={!valid}>
-                Update password
+              <Button type="submit" disabled={!form.canSubmit}>
+                {form.isSaving ? "Updating…" : "Update password"}
               </Button>
             </div>
         </div>
       </form>
+
+      {form.saved && (
+        <SuccessToast
+          tone="success"
+          title="Password updated"
+          message="Use your new password the next time you sign in."
+          onDismiss={form.dismissSaved}
+        />
+      )}
     </>
   );
 }

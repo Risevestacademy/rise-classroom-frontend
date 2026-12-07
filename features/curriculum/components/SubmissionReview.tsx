@@ -3,7 +3,8 @@
 import * as React from "react";
 import { Field } from "@base-ui/react/field";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Info } from "lucide-react";
+import { cn } from "cn";
+import { ArrowLeft, Info } from "lucide-react";
 
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { SubmittedWork } from "@/components/assignments/SubmittedWork";
@@ -48,67 +49,122 @@ const gradeDrafts = new Map<string, { score: string; feedback: string }>();
 
 const imageFile = /\.(png|jpe?g|gif|webp)$/i;
 
-/* One student's submission over the assignment sheet: their work, the brief, and grading. */
-export function SubmissionReviewDialog({
-  assignment,
-  moduleLabel,
-  submissionId,
-  onClose,
-}: {
+type ReviewProps = {
   assignment: ModuleAssignment;
   /** e.g. "Module 1 - Introduction to Design". */
   moduleLabel?: string;
   submissionId: string;
-  onClose: () => void;
-}) {
-  const { api } = useCurriculumScope();
-  const submissionQuery = useQuery(api.queries.submission(submissionId));
-  const submission = submissionQuery.data;
+};
 
+/* One student's submission in its own dialog: their work, the brief, and grading. */
+export function SubmissionReviewDialog({
+  onClose,
+  ...props
+}: ReviewProps & { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] w-[1040px] p-0 sm:p-0">
-        <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 pr-16 sm:px-6 sm:pt-6 sm:pr-20">
+        <ReviewBody {...props} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* The same review shown in place of the submissions list, inside the assignment sheet. */
+export function SubmissionReviewPanel({
+  onBack,
+  ...props
+}: ReviewProps & { onBack: () => void }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: "start" });
+  }, []);
+
+  return (
+    <div ref={ref} className="-mx-4 scroll-mt-10 sm:-mx-6">
+      <div className="px-4 pb-4 sm:px-6">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={onBack}
+          className="border-neutral-200 text-neutral-800"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to submissions
+        </Button>
+      </div>
+      <ReviewBody {...props} inline />
+    </div>
+  );
+}
+
+function ReviewBody({
+  assignment,
+  moduleLabel,
+  submissionId,
+  inline = false,
+}: ReviewProps & { inline?: boolean }) {
+  const { api } = useCurriculumScope();
+  const submissionQuery = useQuery(api.queries.submission(submissionId));
+  const submission = submissionQuery.data;
+  const subtitle = [assignment.title, moduleLabel].filter(Boolean).join(" · ");
+
+  return (
+    <>
+      <div
+        className={cn(
+          "flex flex-wrap items-start justify-between gap-3 px-4 sm:px-6",
+          !inline && "pt-4 pr-16 sm:pt-6 sm:pr-20",
+        )}
+      >
+        {inline ? (
+          <div>
+            <h2 className="text-xl font-bold text-neutral-800">
+              View submission
+            </h2>
+            <p className="mt-1 text-sm text-neutral-500">{subtitle}</p>
+          </div>
+        ) : (
           <div>
             <DialogTitle>View submission</DialogTitle>
             <DialogDescription className="mt-1 text-neutral-500">
-              {[assignment.title, moduleLabel].filter(Boolean).join(" · ")}
+              {subtitle}
             </DialogDescription>
           </div>
-          {assignment.afterLesson && (
-            <Badge variant="light" status="info">
-              Attached to lesson {assignment.afterLesson}
-            </Badge>
-          )}
-        </div>
-
-        {submissionQuery.isPending ? (
-          <ReviewSkeleton />
-        ) : submissionQuery.isError ? (
-          <div
-            role="alert"
-            className="flex flex-col items-center gap-3 px-6 py-10 text-center text-sm text-text-error"
-          >
-            <p>
-              Couldn&apos;t load this submission.{" "}
-              {submissionQuery.error.message}
-            </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => submissionQuery.refetch()}
-              className="border-neutral-200 text-neutral-800"
-            >
-              Try again
-            </Button>
-          </div>
-        ) : (
-          submission && (
-            <ReviewContent assignment={assignment} submission={submission} />
-          )
         )}
-      </DialogContent>
-    </Dialog>
+        {assignment.afterLesson && (
+          <Badge variant="light" status="info">
+            Attached to lesson {assignment.afterLesson}
+          </Badge>
+        )}
+      </div>
+
+      {submissionQuery.isPending ? (
+        <ReviewSkeleton />
+      ) : submissionQuery.isError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-3 px-6 py-10 text-center text-sm text-text-error"
+        >
+          <p>
+            Couldn&apos;t load this submission.{" "}
+            {submissionQuery.error.message}
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => submissionQuery.refetch()}
+            className="border-neutral-200 text-neutral-800"
+          >
+            Try again
+          </Button>
+        </div>
+      ) : (
+        submission && (
+          <ReviewContent assignment={assignment} submission={submission} />
+        )
+      )}
+    </>
   );
 }
 

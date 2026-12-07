@@ -48,7 +48,17 @@ export type ApiLiveSession = {
   mentorshipId?: string | null;
   /** Set on the sessions of a repeating series. */
   seriesId?: string | null;
+  /** Track meetings can be about a published topic or lesson. */
+  linkedTopic?: { id: string; title: string } | null;
+  linkedLesson?: {
+    id: string;
+    title: string;
+    topic?: { id: string; title: string };
+  } | null;
 };
+
+/** The curriculum a track meeting covers, when it's linked to some. */
+export type ContentLink = { type: "TOPIC" | "LESSON"; id: string };
 
 /** `GET /live-sessions/:id/entry`: whether, and how, the signed-in user may join. */
 export type SessionEntry = {
@@ -139,6 +149,8 @@ export type LiveSession = {
   cohortId?: string | null;
   /** Track meetings: every invited track. */
   trackIds?: string[];
+  /** The lesson or topic it's about, when it's linked to one. */
+  linkedContent?: (ContentLink & { title: string }) | null;
 };
 
 /** Rise runs on Lagos time; a session can name another zone. */
@@ -237,6 +249,11 @@ export function toLiveSession(
     mentorshipId: session.mentorshipId ?? null,
     cohortId: session.cohort?.id ?? null,
     trackIds: session.trackIds ?? (session.track ? [session.track.id] : []),
+    linkedContent: session.linkedLesson
+      ? { type: "LESSON", id: session.linkedLesson.id, title: session.linkedLesson.title }
+      : session.linkedTopic
+        ? { type: "TOPIC", id: session.linkedTopic.id, title: session.linkedTopic.title }
+        : null,
   };
 }
 
@@ -359,6 +376,18 @@ type ApiAttendance = {
 };
 
 /** A session's recording, from `GET /live-sessions/:id/recording`. */
+export type TranscriptSegment = {
+  id: string;
+  speakerName: string | null;
+  startMs: number;
+  text: string;
+};
+
+export type SessionTranscript = {
+  status: "NOT_STARTED" | "PROCESSING" | "READY" | "FAILED";
+  segments: TranscriptSegment[];
+};
+
 export type SessionRecording = {
   id: string;
   status: "NOT_STARTED" | "RECORDING" | "PROCESSING" | "READY" | "FAILED";
@@ -374,6 +403,7 @@ export const liveSessionKeys = {
   recording: (id: string) => ["live-sessions", id, "recording"] as const,
   recordingUrl: (id: string) =>
     ["live-sessions", id, "recording", "url"] as const,
+  transcript: (id: string) => ["live-sessions", id, "transcript"] as const,
   chat: (id: string) => ["live-sessions", id, "chat"] as const,
   session: (id: string) => ["live-sessions", id] as const,
   invitees: (id: string) => ["live-sessions", id, "invitees"] as const,
@@ -477,6 +507,25 @@ export const liveSessionQueries = {
       // A fresh link would restart the video, so keep this one while watching.
       staleTime: 50 * 60_000,
       refetchOnWindowFocus: false,
+      retry: false,
+    }),
+
+  /** `null` when there's no transcript for the session. */
+  transcript: (id: string) =>
+    queryOptions({
+      queryKey: liveSessionKeys.transcript(id),
+      queryFn: async () => {
+        try {
+          return (
+            await api.get<Envelope<SessionTranscript>>(
+              `/live-sessions/${id}/transcript`,
+            )
+          ).data;
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 404) return null;
+          throw error;
+        }
+      },
       retry: false,
     }),
 
@@ -590,6 +639,8 @@ export type CreateLiveSessionInput = {
   mentorshipId?: string;
   studentProfileId?: string;
   inviteeIds?: string[];
+  /** Track meetings only: published curriculum it covers. */
+  contentLink?: ContentLink;
 };
 
 /** `POST /live-sessions/series`: a session that repeats, as an iCalendar RRULE. */
@@ -618,6 +669,8 @@ export type UpdateLiveSessionInput = {
   scheduledStartAt?: string;
   scheduledEndAt?: string;
   timezone?: string;
+  /** Leave out to keep it, `null` to clear it. */
+  contentLink?: ContentLink | null;
 };
 
 export const updateLiveSession = async (

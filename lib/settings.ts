@@ -130,10 +130,14 @@ export const settingsHomeHref =
   settingsNavItems.find((item) => !item.comingSoon)?.href ??
   settingsRoutes.general;
 
-export function searchSettings(query: string): SettingsSearchEntry[] {
+/* `entries` lets another settings area search its own pages. */
+export function searchSettings(
+  query: string,
+  entries: SettingsSearchEntry[] = settingsSearchEntries,
+): SettingsSearchEntry[] {
   const term = query.trim().toLowerCase();
   if (!term) return [];
-  return settingsSearchEntries.filter((entry) =>
+  return entries.filter((entry) =>
     `${entry.label} ${entry.section}`.toLowerCase().includes(term),
   );
 }

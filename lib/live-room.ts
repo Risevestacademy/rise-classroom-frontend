@@ -171,6 +171,10 @@ export const muteParticipant = (sessionId: string, identity: string) =>
 export const removeParticipant = (sessionId: string, identity: string) =>
   api.delete(`/live-sessions/${sessionId}/participants/${encodeURIComponent(identity)}`);
 
+/** Lets someone the host removed join again; they rejoin with a new token. */
+export const readmitParticipant = (sessionId: string, identity: string) =>
+  api.post(`/live-sessions/${sessionId}/participants/${encodeURIComponent(identity)}/readmit`);
+
 /** Hosts and moderators keep their microphones and cameras. */
 export const muteEveryone = (sessionId: string) => api.post(`/live-sessions/${sessionId}/mute-all`);
 

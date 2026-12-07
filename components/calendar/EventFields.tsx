@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
 
 import { Add01, ArrowDown01 } from "@/assets/icons";
@@ -22,6 +22,7 @@ import {
   type EventGuest,
   type RepeatRule,
 } from "@/lib/calendar";
+import { useLoadMore } from "@/lib/use-load-more";
 import { cn } from "@/lib/utils";
 
 // The fields the calendar's event form and live session form share.
@@ -402,10 +403,12 @@ export function GuestsField({
   const area = useCalendarArea();
   const asMentor = area === "mentor";
   const asInstructor = area === "instructor";
-  const usersQuery = useQuery({
-    ...adminQueries.users({ search: search.trim() || undefined, limit: 20 }),
+  const usersQuery = useInfiniteQuery({
+    ...adminQueries.userPages({ search: search.trim() || undefined, limit: 20 }),
     enabled: open && !asMentor && !asInstructor,
+    placeholderData: keepPreviousData,
   });
+  const loadMore = useLoadMore(usersQuery);
   const menteesQuery = useQuery({ ...myMenteesQuery(), enabled: open && asMentor });
   const studentsQuery = useInstructorStudents(open && asInstructor);
   const peopleQuery = asMentor ? menteesQuery : asInstructor ? studentsQuery : usersQuery;
@@ -422,7 +425,7 @@ export function GuestsField({
         .filter(matches)
     : asInstructor
       ? studentsQuery.data.filter(matches)
-      : (usersQuery.data?.items ?? []).map((user) => ({
+      : (usersQuery.data?.pages.flatMap((page) => page.items) ?? []).map((user) => ({
           id: user.id,
           name: `${user.firstName} ${user.lastName}`.trim() || user.email,
           email: user.email,
@@ -504,6 +507,11 @@ export function GuestsField({
                   </li>
                 );
               })}
+              {peopleQuery === usersQuery && usersQuery.hasNextPage && (
+                <li ref={loadMore} className="px-2 py-2 text-center text-xs text-text-muted">
+                  {usersQuery.isFetchingNextPage ? "Loading more…" : null}
+                </li>
+              )}
             </ul>
           </Popover.Popup>
         </Popover.Positioner>

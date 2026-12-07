@@ -335,6 +335,64 @@ function EmptyRow({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Confirms ending a student's mentorship with this mentor. */
+export function UnassignStudentDialog({
+  student,
+  mentorName,
+  open,
+  onOpenChange,
+  onUnassign,
+}: {
+  student: Person;
+  mentorName: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onUnassign: () => Promise<unknown>;
+}) {
+  const unassign = useMutation({
+    mutationFn: onUnassign,
+    onSuccess: () => onOpenChange(false),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="w-[583px]">
+        <div className="flex flex-col gap-6">
+          <DialogHeader>
+            <DialogTitle className={titleClass}>Unassign student</DialogTitle>
+            <DialogDescription className={descriptionClass}>
+              {student.name} will be removed from {mentorName}&apos;s students
+              and won&apos;t have a mentor until you assign one.
+            </DialogDescription>
+          </DialogHeader>
+
+          <PersonCard person={student} />
+
+          {unassign.isError && (
+            <p role="alert" className="font-work text-sm text-text-error">
+              {unassign.error.message}
+            </p>
+          )}
+
+          <DialogFooter className="mt-0 gap-4 sm:justify-end">
+            <Button variant="secondary" size="lg" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="lg"
+              disabled={unassign.isPending}
+              onClick={() => unassign.mutate()}
+            >
+              {unassign.isPending ? "Unassigning…" : "Unassign student"}
+            </Button>
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function ReassignStudentDialog({
   student,
   currentMentor,

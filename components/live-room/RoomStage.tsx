@@ -36,6 +36,7 @@ import {
   parseSessionSettings,
   REACTIONS_TOPIC,
   recordingProblem,
+  readmitParticipant,
   removeParticipant,
   ROLE_ATTRIBUTE,
   canSearchPeople,
@@ -146,6 +147,8 @@ export function RoomStage({
   const [settingsOpen, setSettingsOpen] = React.useState<SectionId | true | false>(false);
   const [seenMessages, setSeenMessages] = React.useState(0);
   const [announcement, setAnnouncement] = React.useState("");
+  // Who the host removed in this call; the API doesn't list them.
+  const [removed, setRemoved] = React.useState<{ identity: string; name: string }[]>([]);
   const shownPanel = usePresence(panel);
   const panelNow = React.useRef(panel);
   React.useEffect(() => {
@@ -424,7 +427,19 @@ export function RoomStage({
               )
             }
             onRemove={(participant) =>
-              hostAction(() => removeParticipant(sessionId, participant.identity), `Couldn't remove ${displayName(participant)}.`)
+              hostAction(async () => {
+                await removeParticipant(sessionId, participant.identity);
+                const person = { identity: participant.identity, name: displayName(participant) };
+                setRemoved((list) => [...list.filter((p) => p.identity !== person.identity), person]);
+              }, `Couldn't remove ${displayName(participant)}.`)
+            }
+            removed={removed}
+            onReadmit={(person) =>
+              hostAction(async () => {
+                await readmitParticipant(sessionId, person.identity);
+                setRemoved((list) => list.filter((p) => p.identity !== person.identity));
+                notify("info", `${person.name} can join again.`);
+              }, `Couldn't let ${person.name} back in.`)
             }
             onMuteAll={() => hostAction(() => muteEveryone(sessionId), "Couldn't mute everyone.")}
             onCamerasOff={() => hostAction(() => turnOffAllCameras(sessionId), "Couldn't turn off everyone's camera.")}

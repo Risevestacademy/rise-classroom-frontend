@@ -347,7 +347,7 @@ export function StudentProgressOverview({
                   className="h-1.5 overflow-hidden rounded-full bg-indigo-50"
                 >
                   <div
-                    className="h-full rounded-full bg-indigo-950"
+                    className="fill-in h-full rounded-full bg-indigo-950"
                     style={{ width: `${modules[index]}%` }}
                   />
                 </div>

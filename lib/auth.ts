@@ -24,6 +24,7 @@ export type AuthUser = {
   onboardedAt?: string | null;
   organizationId?: string | null;
   organizationName?: string | null;
+  organizationLogo?: string | null;
   createdAt: string;
   updatedAt: string;
 };
