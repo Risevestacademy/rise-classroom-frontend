@@ -1,3 +1,5 @@
+"use client";
+
 import { Code, Database, Lightbulb, PenLine, Smartphone } from "lucide-react";
 
 import {
@@ -9,7 +11,15 @@ import {
   UserRemove01,
 } from "@/assets/icons";
 import type { TrackKey } from "@/app/admin/cohorts/cohort-data";
+import {
+  averageScore,
+  statusFor,
+  useCohortHealth,
+  type AttendanceReport,
+} from "@/lib/admin-engagement";
 import type { CohortDetail } from "@/lib/cohorts";
+import { useCohortProgress } from "@/lib/curriculum-progress";
+import { addMonths, currentMonth, formatRate, monthLabel } from "@/lib/engagement";
 import { cn } from "@/lib/utils";
 
 const cardClass = "rounded-xl bg-white shadow-[0_2px_4px_rgb(17_24_25/0.06)]";
@@ -24,28 +34,70 @@ export const trackStyles: Record<
   mobile: { icon: Smartphone, box: "bg-[#fdeafc] text-[#960b93]", bar: "bg-[#960b93]" },
 };
 
-// PENDING-BACKEND: the API has no progress, health or engagement data, so
-// these show as 0 until it does.
-const engagementMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
+const chartMonths = 6;
+
+/**
+ * Each of the last six months' class attendance across the cohort's tracks,
+ * or null for a month without classes.
+ */
+function attendanceByMonth(reports: (AttendanceReport | undefined)[]) {
+  const now = currentMonth();
+  return Array.from({ length: chartMonths }, (_, index) => {
+    const month = addMonths(now, index - chartMonths + 1);
+    let present = 0;
+    let enrolled = 0;
+    for (const report of reports) {
+      for (const session of report?.attendanceTrend ?? []) {
+        const date = new Date(session.date);
+        if (date.getUTCFullYear() !== month.year || date.getUTCMonth() !== month.month) continue;
+        present += session.presentCount;
+        enrolled += session.enrolledCount;
+      }
+    }
+    return {
+      month: monthLabel(month, "short").split(" ")[0],
+      value: enrolled > 0 ? Math.round((present / enrolled) * 100) : null,
+    };
+  });
+}
 
 export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
+  const health = useCohortHealth(
+    cohort.id,
+    cohort.trackList.map((track) => track.id),
+    cohort.status !== "upcoming",
+    { withActivity: true },
+  );
+  const known = !health.isPending && !health.error;
+  const students = health.students;
+  const count = (test: (student: (typeof students)[number]) => boolean) =>
+    known ? students.filter(test).length : null;
+  const share = (value: number | null) =>
+    value === null || students.length === 0
+      ? "--% of the cohort"
+      : `${Math.round((value / students.length) * 100)}% of the cohort`;
+  const onTrack = count((student) => student.status === "onTrack");
+  const atRisk = count((student) => student.status === "atRisk");
+  const inactive = count((student) => student.inactive === true);
+
+  const progress = useCohortProgress(cohort.id);
   const overview = {
     trackNames: cohort.trackNames,
-    overallProgress: 0,
+    overallProgress: progress.overall,
     progressChange: "--",
-    healthScore: 0,
+    healthScore: known ? averageScore(students) : null,
     health: [
-      { value: 0, note: "0% of the cohort", trend: undefined },
-      { value: 0, note: "Students needing attention", trend: undefined },
-      { value: 0, note: "0% of the cohort", trend: undefined },
+      { value: onTrack, note: share(onTrack), trend: undefined },
+      { value: atRisk, note: "Students needing attention", trend: undefined },
+      { value: inactive, note: share(inactive), trend: undefined },
     ],
     completionByTrack: cohort.trackList.map((track) => ({
       id: track.id,
       track: track.track,
       label: track.name,
-      value: 0,
+      value: progress.track(track.id) ?? 0,
     })),
-    engagement: engagementMonths.map((month) => ({ month, value: 0 })),
+    engagement: attendanceByMonth(health.reports),
   };
 
   return (
@@ -70,7 +122,11 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
           icon={<ProgressIcon />}
           iconClass="bg-[#fdeafc] text-[#960b93]"
           label="Overall progress"
-          value={`${overview.overallProgress}%`}
+          value={
+            typeof overview.overallProgress === "number"
+              ? `${overview.overallProgress}%`
+              : "--"
+          }
           note={
             <span className="text-text-success">{overview.progressChange}</span>
           }
@@ -137,8 +193,8 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
             </div>
             <p className="mt-2 inline-flex items-center gap-2 rounded bg-brand-100 px-2 py-1.5 font-work text-xs text-text-secondary">
               <Lightbulb className="size-4 shrink-0 text-brand-primary" />
-              Cohort health is based on attendance, assignment completion and
-              overall engagement.
+              Cohort health is based on class attendance so far and this
+              month&apos;s assignments. Attendance counts once 4 classes are held.
             </p>
           </div>
         </div>
@@ -175,7 +231,7 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
                   </span>
                   <span className="h-2 flex-1 overflow-hidden rounded-full bg-brand-100">
                     <span
-                      className={cn("block h-full rounded-full", style.bar)}
+                      className={cn("fill-in block h-full rounded-full", style.bar)}
                       style={{ width: `${row.value}%` }}
                     />
                   </span>
@@ -242,7 +298,7 @@ function HealthCard({
   icon: React.ReactNode;
   iconClass: string;
   label: string;
-  value: number;
+  value: number | null;
   note: string;
   trend?: string;
 }) {
@@ -258,7 +314,7 @@ function HealthCard({
       </span>
       <div className="min-w-0">
         <p className="text-sm font-medium text-text-primary">{label}</p>
-        <p className="mt-1 text-2xl font-semibold text-text-primary">{value}</p>
+        <p className="mt-1 text-2xl font-semibold text-text-primary">{value ?? "--"}</p>
         <p className="mt-2 font-work text-[13px] leading-[18px] text-text-secondary">{note}</p>
         {trend && (
           <p className="mt-1 flex items-center gap-1 font-work text-xs text-text-error">
@@ -272,13 +328,30 @@ function HealthCard({
 }
 
 /** A 210° arc gauge open at the bottom; the dark part is the score out of 100. */
-function HealthGauge({ score }: { score: number }) {
+const gaugeLabels = {
+  onTrack: { label: "Healthy", className: "text-text-success" },
+  needsAttention: { label: "Needs attention", className: "text-text-warning" },
+  atRisk: { label: "At risk", className: "text-text-error" },
+} as const;
+
+/** `label` renames a status, for a single student rather than a cohort. */
+export function HealthGauge({
+  score: rawScore,
+  label,
+}: {
+  score: number | null;
+  label?: Partial<Record<keyof typeof gaugeLabels, string>>;
+}) {
+  const score = rawScore === null ? 0 : Math.round(rawScore);
+  const status = statusFor(rawScore);
   const radius = 82;
   const sweep = 210;
   const circumference = 2 * Math.PI * radius;
   const arc = (circumference * sweep) / 360;
   const filled = (arc * score) / 100;
   const gap = 18;
+  // Near or at 100 nothing of the track is left; a negative dash would draw a full circle.
+  const remaining = arc - filled - gap;
 
   return (
     <div className="relative mx-auto h-[150px] w-[200px] shrink-0 lg:mx-0 lg:mt-[5px] lg:ml-[6px]">
@@ -287,6 +360,25 @@ function HealthGauge({ score }: { score: number }) {
         className="absolute inset-x-0 top-0 h-[200px] w-[200px] rotate-[165deg]"
         aria-hidden
       >
+        {remaining > 0 && (
+          <circle
+            cx="100"
+            cy="100"
+            r={radius}
+            fill="none"
+            strokeWidth="22"
+            strokeLinecap="round"
+            className="ring-fill-in stroke-brand-100"
+            strokeDasharray={`${remaining} ${circumference}`}
+            strokeDashoffset={-(filled + gap)}
+            style={
+              {
+                "--fill-from-dash": `${arc - gap} ${circumference}`,
+                "--fill-from-offset": -gap,
+              } as React.CSSProperties
+            }
+          />
+        )}
         <circle
           cx="100"
           cy="100"
@@ -294,24 +386,23 @@ function HealthGauge({ score }: { score: number }) {
           fill="none"
           strokeWidth="22"
           strokeLinecap="round"
-          className="stroke-brand-100"
-          strokeDasharray={`${arc - filled - gap} ${circumference}`}
-          strokeDashoffset={-(filled + gap)}
-        />
-        <circle
-          cx="100"
-          cy="100"
-          r={radius}
-          fill="none"
-          strokeWidth="22"
-          strokeLinecap="round"
-          className="stroke-brand-primary"
+          className="ring-fill-in stroke-brand-primary"
           strokeDasharray={`${filled} ${circumference}`}
+          style={{ "--fill-from-dash": `0 ${circumference}` } as React.CSSProperties}
         />
       </svg>
       <div className="absolute inset-x-0 top-[52px] text-center">
-        <p className="text-2xl font-semibold text-text-primary">{score}</p>
-        <p className="mt-1 text-base text-text-success">Healthy</p>
+        <p className="text-2xl font-semibold text-text-primary">
+          {rawScore === null ? "--" : score}
+        </p>
+        <p
+          className={cn(
+            "mt-1 text-base",
+            status ? gaugeLabels[status].className : "text-text-secondary",
+          )}
+        >
+          {status ? (label?.[status] ?? gaugeLabels[status].label) : "Not enough data"}
+        </p>
       </div>
     </div>
   );
@@ -320,9 +411,9 @@ function HealthGauge({ score }: { score: number }) {
 function EngagementChart({
   data,
 }: {
-  data: readonly { month: string; value: number }[];
+  data: readonly { month: string; value: number | null }[];
 }) {
-  const max = Math.max(...data.map((point) => point.value));
+  const max = Math.max(...data.map((point) => point.value ?? 0));
 
   return (
     <div className="mt-3 flex h-[170px] items-end gap-3">
@@ -332,19 +423,19 @@ function EngagementChart({
           className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"
         >
           <span className="text-xs font-medium text-text-primary">
-            {point.value}%
+            {formatRate(point.value)}
           </span>
           <span
             className={cn(
               "mt-1 w-full rounded",
-              point.value === max
+              point.value !== null && point.value === max
                 ? "bg-brand-500"
-                : point.value < 20
+                : (point.value ?? 0) < 20
                   ? "bg-brand-100"
                   : "bg-brand-200",
             )}
             // 80% is a 129px bar in the design.
-            style={{ height: `${point.value * 1.6125}px` }}
+            style={{ height: `${(point.value ?? 0) * 1.6125}px` }}
           />
           <span className="mt-[5px] font-work text-xs text-text-secondary">
             {point.month}

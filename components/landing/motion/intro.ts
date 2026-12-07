@@ -44,7 +44,7 @@ export function heroIntro() {
     .from(chars("[data-intro='highlight-text']"), { yPercent: 115, duration: 0.9, stagger: 0.035 }, 0.62)
     .to("[data-intro='highlight']", { rotation: -2.4, duration: 0.9, ease: "elastic.out(1, 0.45)" }, 1.1)
     .from("[data-intro='sub']", { y: 20, opacity: 0 }, 0.75)
-    .from("[data-intro='ctas'] > *", { y: 20, scale: 0.96, opacity: 0, stagger: 0.08 }, 0.85);
+    .from("[data-intro='ctas'] > *", { y: 20, scale: 0.96, opacity: 0, stagger: 0.08, clearProps: "transform,opacity" }, 0.85);
 
   idle(tl);
   return keywordCycle(tl.duration() + KEYWORD_HOLD);

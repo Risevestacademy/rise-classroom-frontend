@@ -4,7 +4,9 @@ import * as React from "react";
 import Image from "next/image";
 import { Field } from "@base-ui/react/field";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Lightbulb } from "lucide-react";
+
+import { AlertCircle as ProblemIcon, Happy } from "@/assets/icons";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +20,7 @@ import {
 import { FileDropzone, type UploadedFile } from "@/components/ui/file-upload";
 import { Hint, Label } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { SuccessToast } from "@/components/ui/toast";
 import {
   experienceRatings,
   feedbackImageExtensions,
@@ -63,6 +66,50 @@ const copy: Record<
 };
 
 type Screenshot = UploadedFile & { file: File };
+
+/* The three forms, in the order they're offered. */
+export const feedbackForms: {
+  kind: FeedbackKind;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { kind: "problem", label: "Report a problem", icon: ProblemIcon },
+  { kind: "improvement", label: "Suggest an improvement", icon: Lightbulb },
+  { kind: "experience", label: "Share your experience", icon: Happy },
+];
+
+/*
+ * Opens a feedback form, then thanks the sender. Render `element` outside any
+ * menu, since a menu unmounts when it closes.
+ */
+export function useFeedbackForms() {
+  const [kind, setKind] = React.useState<FeedbackKind | null>(null);
+  const [showThanks, setShowThanks] = React.useState(false);
+
+  const element = (
+    <>
+      <FeedbackDialog
+        kind={kind}
+        onOpenChange={(open) => {
+          if (!open) setKind(null);
+        }}
+        onSubmitted={() => {
+          setKind(null);
+          setShowThanks(true);
+        }}
+      />
+      {showThanks && (
+        <SuccessToast
+          title="Thanks for your feedback"
+          message="We read every message and use it to improve Rise Classroom."
+          onDismiss={() => setShowThanks(false)}
+        />
+      )}
+    </>
+  );
+
+  return { open: setKind, element };
+}
 
 /* One dialog for the three "Help & Feedback" forms. Problem reports and suggestions need a message; the experience form needs a rating instead.*/
 export function FeedbackDialog({

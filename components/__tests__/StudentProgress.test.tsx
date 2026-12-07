@@ -3,89 +3,9 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ProgressTab } from "@/components/student-profile/ProgressTab";
-import type {
-  CurriculumModule,
-  LessonRecord,
-  TopicRecord,
-} from "@/features/curriculum/types";
 import type { AdminUser } from "@/lib/admin";
-import { studentProgress, useOverallProgress } from "@/lib/student-profile";
-import { curriculumTreeRoutes, envelope, mockApi, renderWithClient } from "@/test/utils";
-
-const timestamps = {
-  createdAt: "2026-09-01T00:00:00.000Z",
-  updatedAt: "2026-09-01T00:00:00.000Z",
-};
-
-function module(
-  id: string,
-  lessonIds: string[],
-  status: CurriculumModule["status"] = "PUBLISHED",
-) {
-  return {
-    id,
-    title: id,
-    description: "",
-    status,
-    lessons: lessonIds.map((lessonId) => ({ id: lessonId })),
-  } as CurriculumModule;
-}
-
-describe("studentProgress", () => {
-  it("counts completed lessons in each published module", () => {
-    const progress = studentProgress(
-      [
-        module("m1", ["l1", "l2", "l3", "l4"]),
-        module("draft", ["l5"], "DRAFT"),
-        module("m2", ["l6", "l7"]),
-        module("m3", []),
-      ],
-      new Set(["l1", "l2", "l3", "l5", "l6"]),
-    );
-
-    expect(progress.overall).toBe(67);
-    expect(
-      progress.modules.map(({ label, progress, completed, total }) => [
-        label,
-        progress,
-        completed,
-        total,
-      ]),
-    ).toEqual([
-      ["Module 1", 75, 3, 4],
-      ["Module 2", 50, 1, 2],
-      ["Module 3", null, 0, 0],
-    ]);
-  });
-
-  it("lists modules without progress when it can't be read", () => {
-    const progress = studentProgress([module("m1", ["l1"])]);
-
-    expect(progress.overall).toBeNull();
-    expect(progress.modules[0].progress).toBeNull();
-  });
-});
-
-const topic = (id: string, title: string, position: number): TopicRecord => ({
-  ...timestamps,
-  id,
-  curriculumId: "cur1",
-  title,
-  description: `${title} description`,
-  position,
-  publishStatus: "PUBLISHED",
-  outcomes: [],
-});
-
-const lesson = (id: string, topicId: string, position: number) => ({
-  ...(timestamps as Pick<LessonRecord, "createdAt" | "updatedAt">),
-  id,
-  topicId,
-  title: id,
-  position,
-  resources: [],
-  recordings: [],
-});
+import { useOverallProgress } from "@/lib/student-profile";
+import { envelope, mockApi, renderWithClient } from "@/test/utils";
 
 const student = {
   id: "u1",
@@ -100,103 +20,87 @@ const student = {
   studentProfile: [
     {
       cohort: { id: "c1", name: "Cohort 2026" },
-      enrollment: [{ status: "ENROLLED", track: { id: "t1", name: "Design" } }],
+      enrollment: [{ id: "e1", status: "ENROLLED", track: { id: "t1", name: "Design" } }],
     },
   ],
-  mentor: {
-    id: "m1",
-    name: "Tunde Bello",
-    firstName: "Tunde",
-    lastName: "Bello",
-    email: "tunde@example.com",
-    status: "ACTIVE",
-    mentorshipId: "ms1",
-    assignedAt: "2026-09-01T00:00:00.000Z",
-  },
 } satisfies AdminUser;
 
-function routes() {
-  return mockApi({
-    "GET /admin/users/m1/mentees": envelope([
-      { user: { id: "u1" }, studentProfileId: "sp1" },
-    ]),
-    "GET /admin/curriculums": envelope([
-      { id: "draft", publishStatus: "DRAFT" },
-      { id: "cur1", publishStatus: "PUBLISHED" },
-    ]),
-    ...curriculumTreeRoutes("admin", "cur1", [
-      {
-        ...topic("tp1", "Design basics", 0),
-        lessons: [lesson("l1", "tp1", 0), lesson("l2", "tp1", 1)],
-      },
-      {
-        ...topic("tp2", "Figma", 1),
-        lessons: [lesson("l3", "tp2", 0), lesson("l4", "tp2", 1)],
-      },
-    ]),
-    "GET /admin/progress": envelope({
-      items: [
-        { lessonId: "l1", completed: true },
-        { lessonId: "l2", completed: true },
-        { lessonId: "l3", completed: true },
+const lessons = (done: number, total: number) =>
+  Array.from({ length: total }, (_, index) => ({
+    id: `l${index}`,
+    title: `Lesson ${index + 1}`,
+    position: index,
+    completed: index < done,
+  }));
+
+const moduleRow = (
+  id: string,
+  title: string,
+  done: number,
+  total: number,
+  status = done === 0 ? "NOT_STARTED" : done === total ? "COMPLETED" : "IN_PROGRESS",
+) => ({
+  id,
+  title,
+  description: `${title} description`,
+  position: 0,
+  totalLessons: total,
+  completedLessons: done,
+  percentage: total === 0 ? null : Math.round((done / total) * 100),
+  status: total === 0 ? "NO_LESSONS" : status,
+  lessons: lessons(done, total),
+});
+
+const enrollmentProgress = envelope({
+  enrollmentId: "e1",
+  studentProfileId: "sp1",
+  cohortId: "c1",
+  trackId: "t1",
+  totalLessons: 7,
+  completedLessons: 5,
+  percentage: 71,
+  curricula: [
+    {
+      id: "cur1",
+      title: "Design curriculum",
+      totalLessons: 7,
+      completedLessons: 5,
+      percentage: 71,
+      modules: [
+        moduleRow("m1", "Design basics", 4, 4),
+        moduleRow("m2", "Figma", 1, 3),
+        moduleRow("m3", "Coming soon", 0, 0),
       ],
-      page: 1,
-      limit: 100,
-      total: 3,
-      totalPages: 1,
-    }),
-  });
-}
+    },
+  ],
+});
 
 describe("ProgressTab", () => {
-  it("shows the API's figure for the track and lists its modules", async () => {
-    const api = routes();
-    renderWithClient(
-      <ProgressTab
-        student={{
-          ...student,
-          learningProgress: { completedLessons: 3, totalLessons: 10, percentage: 30 },
-          studentProfile: [
-            {
-              ...student.studentProfile[0],
-              enrollment: [
-                {
-                  ...student.studentProfile[0].enrollment[0],
-                  progress: { completedLessons: 3, totalLessons: 4, percentage: 75 },
-                },
-              ],
-            },
-          ],
-        }}
-        track="Design"
-        cohort="Cohort 2026"
-      />,
-    );
+  it("shows the enrollment's progress, module by module", async () => {
+    const api = mockApi({
+      "GET /admin/enrollments/e1/curriculum-progress": enrollmentProgress,
+    });
+    renderWithClient(<ProgressTab student={student} track="Design" cohort="Cohort 2026" />);
 
-    expect(await screen.findByText("75%")).toBeInTheDocument();
+    expect(await screen.findByText("71%")).toBeInTheDocument();
+    expect(screen.getByText("5 of 7 lessons completed")).toBeInTheDocument();
     expect(screen.getByText("Design Track")).toBeInTheDocument();
-    expect(api.urls("GET /admin/curriculums")[0].searchParams.get("trackId")).toBe("t1");
+    expect(screen.getByRole("button", { name: /Module 1.*100%/ })).toBeInTheDocument();
+    // A module with no lessons shows its lesson count instead of a percentage.
+    expect(screen.getByRole("button", { name: /Module 3.*0 lessons/ })).toBeInTheDocument();
+    expect(api.urls("GET /admin/enrollments/e1/curriculum-progress")).toHaveLength(1);
 
     await userEvent.click(screen.getByRole("button", { name: /Module 2/ }));
 
     expect(screen.getByRole("heading", { name: "Figma" })).toBeInTheDocument();
+    expect(screen.getByText("1 of 3 learning items completed")).toBeInTheDocument();
   });
 
-  it("falls back to the student's overall figure", async () => {
-    routes();
-    renderWithClient(
-      <ProgressTab
-        student={{
-          ...student,
-          mentor: null,
-          learningProgress: { completedLessons: 2, totalLessons: 14, percentage: 14 },
-        }}
-        track="Design"
-      />,
-    );
+  it("says there are no modules for a student without an enrollment", async () => {
+    mockApi({});
+    renderWithClient(<ProgressTab student={{ ...student, studentProfile: [] }} />);
 
-    expect(await screen.findByText("14%")).toBeInTheDocument();
-    expect(screen.queryByText(/learning items completed/)).not.toBeInTheDocument();
+    expect(await screen.findByText("No modules yet")).toBeInTheDocument();
   });
 });
 
@@ -213,33 +117,52 @@ function Progress({ ids }: { ids: string[] }) {
   );
 }
 
+const enrollment = (profileId: string, cohortId: string, done: number, total: number) => ({
+  enrollmentId: `${profileId}-${cohortId}`,
+  studentProfileId: profileId,
+  cohort: { id: cohortId, name: cohortId },
+  track: { id: "t1", name: "Design" },
+  totalLessons: total,
+  completedLessons: done,
+  percentage: total === 0 ? null : Math.round((done / total) * 100),
+});
+
 describe("useOverallProgress", () => {
-  it("works out each student's progress, loading shared curricula once", async () => {
+  it("reads every student's progress in one list, counting only the asked cohort", async () => {
     const api = mockApi({
-      "GET /admin/curriculums": envelope([{ id: "cur1", publishStatus: "PUBLISHED" }]),
-      ...curriculumTreeRoutes("admin", "cur1", [
-        {
-          ...topic("tp1", "Design basics", 0),
-          lessons: [lesson("l1", "tp1", 0), lesson("l2", "tp1", 1)],
-        },
-      ]),
-      "GET /admin/progress": (_body: unknown, url: URL) =>
-        envelope({
-          items:
-            url.searchParams.get("studentProfileId") === "sp1"
-              ? [{ lessonId: "l1", completed: true }]
-              : [],
-          page: 1,
-          limit: 100,
-          total: 1,
-          totalPages: 1,
-        }),
+      "GET /admin/students/curriculum-progress": envelope({
+        items: [
+          {
+            userId: "u1",
+            name: "Ada",
+            email: "ada@example.com",
+            image: null,
+            totalLessons: 14,
+            completedLessons: 11,
+            percentage: 79,
+            enrollments: [enrollment("sp1", "c1", 1, 4), enrollment("sp1", "other", 10, 10)],
+          },
+          {
+            userId: "u2",
+            name: "Bayo",
+            email: "bayo@example.com",
+            image: null,
+            totalLessons: 0,
+            completedLessons: 0,
+            percentage: null,
+            enrollments: [enrollment("sp2", "c1", 0, 0)],
+          },
+        ],
+        page: 1,
+        limit: 100,
+        total: 2,
+        totalPages: 1,
+      }),
     });
     renderWithClient(<Progress ids={["sp1", "sp2"]} />);
 
-    expect(await screen.findByText("sp1: 50")).toBeInTheDocument();
-    expect(await screen.findByText("sp2: 0")).toBeInTheDocument();
-    expect(api.urls("GET /admin/curriculums")).toHaveLength(1);
-    expect(api.urls("GET /admin/progress")).toHaveLength(2);
+    expect(await screen.findByText("sp1: 25")).toBeInTheDocument();
+    expect(screen.getByText("sp2: null")).toBeInTheDocument();
+    expect(api.urls("GET /admin/students/curriculum-progress")).toHaveLength(1);
   });
 });

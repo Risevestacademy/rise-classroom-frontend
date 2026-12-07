@@ -5,9 +5,8 @@ import { FooterTrees } from "@/components/landing/FooterTrees";
 import { HoverPrefetchLink } from "@/components/landing/HoverPrefetchLink";
 import { RollText } from "@/components/landing/RollText";
 
-/* TODO: Help Center and Terms of Service don't exist yet; point these at them
-   when they do. Section links are rooted at "/" so they also work from the
-   privacy policy page. */
+/* TODO: Help Center doesn't exist yet; point at it when it does. Section links
+   are rooted at "/" so they also work from the legal pages. */
 /* Same inbox as the pricing section's "Contact us". */
 const contactEmail = "contact@riseclassroom.com";
 
@@ -16,22 +15,16 @@ const FOOTER_COLUMNS = [
     title: "Platform",
     links: [
       { label: "Overview", href: "/#product" },
-      { label: "Features", href: "/#solutions" },
-      { label: "Pricing", href: "/#pricing" },
+      { label: "Features", href: "/#features" },
+      { label: "How it works", href: "/#how-it-works" },
+      { label: "Pricing", href: "/pricing" },
     ],
   },
   {
     title: "Products",
     links: [
       { label: "Web Platform", href: "/sign-in" },
-      { label: "Student App", href: "/#app" },
-    ],
-  },
-  {
-    title: "Solutions",
-    links: [
-      { label: "For Organizations", href: "/#solutions" },
-      { label: "For Instructors", href: "/#solutions" },
+      { label: "Mobile App", href: "/#app" },
     ],
   },
   {
@@ -39,6 +32,7 @@ const FOOTER_COLUMNS = [
     links: [
       { label: "FAQs", href: "/#faq" },
       { label: "Contact", href: `mailto:${contactEmail}` },
+      { label: "Compare plans", href: "/pricing#compare" },
       /* Hidden until the Help Center page exists. */
       /* { label: "Help Center", href: "#" }, */
     ],
@@ -47,8 +41,7 @@ const FOOTER_COLUMNS = [
     title: "Legal",
     links: [
       { label: "Privacy Policy", href: "/privacy-policy" },
-      /* Hidden until the Terms of Service page exists. */
-      /* { label: "Terms of Service", href: "#" }, */
+      { label: "Terms and Conditions", href: "/terms" },
     ],
   },
 ];
@@ -91,8 +84,8 @@ export function LandingFooter() {
                 <em className="font-medium">with you anywhere.</em>
               </h2>
               <p className="mt-3 font-landing text-[16px] leading-6 text-text-secondary">
-                The mobile app for students to learn, stay on track
-                <br className="hidden sm:block" /> and keep up with their program anywhere.
+                A mobile app for instructors and students to stay connected,
+                <br className="hidden sm:block" /> teach, learn and keep up with their programs.
               </p>
             </div>
           </div>

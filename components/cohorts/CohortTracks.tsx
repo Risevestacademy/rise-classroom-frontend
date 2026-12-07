@@ -1,8 +1,17 @@
 import { AlertCircle, HelpCircle, MoreVertical, Track } from "@/assets/icons";
 import { TrackCard } from "@/components/tracks/TrackCard";
 import type { CohortTrack } from "@/lib/cohorts";
+import { useCohortProgress } from "@/lib/curriculum-progress";
 
-export function CohortTracks({ tracks }: { tracks: CohortTrack[] }) {
+export function CohortTracks({
+  cohortId,
+  tracks,
+}: {
+  cohortId: string;
+  tracks: CohortTrack[];
+}) {
+  const progress = useCohortProgress(cohortId);
+
   return (
     <div className="relative mt-6">
       <ul className="grid gap-4 lg:grid-cols-2 xl:max-w-[950px]">
@@ -13,7 +22,7 @@ export function CohortTracks({ tracks }: { tracks: CohortTrack[] }) {
               active={track.active}
               students={track.students}
               colorKey={track.track}
-              progress={track.progress}
+              progress={progress.track(track.id)}
               href={`/admin/tracks/${track.id}`}
               stats={[
                 {

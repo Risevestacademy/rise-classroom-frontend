@@ -19,6 +19,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SuccessToast } from "@/components/ui/toast";
 import { getProgramOptionsErrorMessage } from "@/lib/admin";
 import { cohortQueries } from "@/lib/cohorts";
+import {
+  averagePercentage,
+  curriculumProgressQueries,
+  enrollmentsIn,
+} from "@/lib/curriculum-progress";
 import { cn } from "@/lib/utils";
 import { type CohortStatus, type CohortSummary } from "./cohort-data";
 
@@ -54,6 +59,11 @@ export default function CohortsPage({
   const dismissStatusToast = React.useCallback(() => setStatusToast(null), []);
   const cohortsQuery = useQuery(cohortQueries.summaries());
   const cohorts = cohortsQuery.data ?? [];
+  const progress = useQuery(curriculumProgressQueries.students());
+  const progressOf = (cohortId: string) =>
+    progress.data
+      ? (averagePercentage(enrollmentsIn(progress.data, { cohortId })) ?? 0)
+      : null;
 
   const dismissToast = React.useCallback(
     () => router.replace("/admin/cohorts", { scroll: false }),
@@ -101,7 +111,11 @@ export default function CohortsPage({
           <ul className="mt-8 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {visible.map((cohort) => (
               <li key={cohort.id}>
-                <CohortCard cohort={cohort} onStatusChanged={setStatusToast} />
+                <CohortCard
+                  cohort={cohort}
+                  progress={progressOf(cohort.id)}
+                  onStatusChanged={setStatusToast}
+                />
               </li>
             ))}
           </ul>
@@ -166,12 +180,16 @@ function EmptyState() {
 
 function CohortCard({
   cohort,
+  progress,
   onStatusChanged,
 }: {
   cohort: CohortSummary;
+  /** The students' average curriculum progress; null until it's loaded. */
+  progress: number | null;
   onStatusChanged: (toast: Toast) => void;
 }) {
   const completed = cohort.status === "completed";
+  const width = completed ? 100 : (progress ?? 0);
 
   return (
     <article
@@ -203,12 +221,12 @@ function CohortCard({
       </div>
 
       <p className="mt-4 text-xs font-medium text-text-primary">
-        {completed ? "Completed" : `${cohort.progress}% Complete`}
+        {completed ? "Completed" : `${progress ?? "--"}% Complete`}
       </p>
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-brand-100">
         <div
-          className="h-full rounded-full bg-brand-primary"
-          style={{ width: `${cohort.progress}%` }}
+          className="fill-in h-full rounded-full bg-brand-primary"
+          style={{ width: `${width}%` }}
         />
       </div>
       {countdown(cohort) && (

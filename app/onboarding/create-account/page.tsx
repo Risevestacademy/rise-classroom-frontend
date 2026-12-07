@@ -124,7 +124,16 @@ export default function CreateAccountPage() {
         <label className="flex items-center gap-2 text-sm text-neutral-600">
           <Checkbox checked={agreed} onCheckedChange={setAgreed} />
           <span>
-            I agree to the Terms of Use and{" "}
+            I agree to the{" "}
+            <Link
+              href="/terms"
+              target="_blank"
+              rel="noopener"
+              className="font-medium text-brand-primary underline underline-offset-2 hover:text-brand-primary-hover"
+            >
+              Terms and Conditions
+            </Link>{" "}
+            and{" "}
             <Link
               href="/privacy-policy"
               target="_blank"

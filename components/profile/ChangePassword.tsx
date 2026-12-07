@@ -12,15 +12,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordVisibilityToggle } from "@/components/ui/password-visibility-toggle";
-import { evaluatePassword } from "@/lib/password-strength";
+import { SuccessToast } from "@/components/ui/toast";
+import { useChangePasswordForm } from "@/lib/change-password";
 import { profileRoutes } from "@/lib/profile";
 import { cn } from "@/lib/utils";
-
-/*
- * PENDING-BACKEND: there's no change-password endpoint yet, so Update password
- * stays off even when the form is valid.
- */
-const canChangePassword = false;
 
 /* Defaults to the academy admin's page; other areas pass their own way back. */
 export function ChangePassword({
@@ -33,14 +28,7 @@ export function ChangePassword({
   backLabel?: string;
 }) {
   const router = useRouter();
-  const [current, setCurrent] = React.useState("");
-  const [next, setNext] = React.useState("");
-  const [confirm, setConfirm] = React.useState("");
-
-  const { allRequirementsMet } = evaluatePassword(next);
-  const mismatch = confirm.length > 0 && confirm !== next;
-  const valid =
-    current.length > 0 && allRequirementsMet && confirm === next;
+  const form = useChangePasswordForm();
 
   return (
     <>
@@ -49,7 +37,7 @@ export function ChangePassword({
       </SettingsPageTitle>
 
       <form
-        onSubmit={(event) => event.preventDefault()}
+        onSubmit={form.submit}
         className={cn(settingsCardClass, "mt-6 max-w-[609px] p-4")}
       >
         <h3 className="text-base text-text-primary">Change password</h3>
@@ -58,33 +46,43 @@ export function ChangePassword({
           <PasswordRow
             id="current-password"
             label="Current password"
-            value={current}
-            onChange={setCurrent}
+            value={form.fields.current}
+            onChange={form.setField("current")}
             autoComplete="current-password"
-          />
+          >
+            {form.currentError && (
+              <p className="text-xs text-text-error">{form.currentError}</p>
+            )}
+          </PasswordRow>
           <PasswordRow
             id="new-password"
             label="New password"
-            value={next}
-            onChange={setNext}
+            value={form.fields.next}
+            onChange={form.setField("next")}
             autoComplete="new-password"
           >
-            <PasswordStrengthMeter password={next} />
+            <PasswordStrengthMeter password={form.fields.next} />
           </PasswordRow>
           <PasswordRow
             id="confirm-password"
             label="Confirm new password"
-            value={confirm}
-            onChange={setConfirm}
+            value={form.fields.confirm}
+            onChange={form.setField("confirm")}
             autoComplete="new-password"
           >
-            {mismatch && (
+            {form.mismatch && (
               <p className="text-xs text-text-error">
                 Passwords don&apos;t match.
               </p>
             )}
           </PasswordRow>
         </div>
+
+        {form.formError && (
+          <p role="alert" className="mt-5 text-sm text-text-error">
+            {form.formError}
+          </p>
+        )}
 
         <div className="mt-6 flex justify-end gap-3">
           <Button
@@ -94,11 +92,20 @@ export function ChangePassword({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={!valid || !canChangePassword}>
-            Update password
+          <Button type="submit" disabled={!form.canSubmit}>
+            {form.isSaving ? "Updating…" : "Update password"}
           </Button>
         </div>
       </form>
+
+      {form.saved && (
+        <SuccessToast
+          tone="success"
+          title="Password updated"
+          message="Use your new password the next time you sign in."
+          onDismiss={form.dismissSaved}
+        />
+      )}
     </>
   );
 }

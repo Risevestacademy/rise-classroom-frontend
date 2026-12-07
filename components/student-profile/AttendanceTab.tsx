@@ -1,14 +1,17 @@
 "use client";
 
 import * as React from "react";
+import { useQueries } from "@tanstack/react-query";
 import { Button } from "../ui/button";
 import { ArrowLeft01, ArrowRight01, Calendar03 } from "@/assets/icons";
 import { cn } from "@/lib/utils";
 import {
-  attendanceByMonth,
-  sessionsOn,
-  type AttendanceSession,
-} from "@/app/admin/students/[id]/profile-data";
+  engagementQuery,
+  formatSessionTime,
+  isFutureMonth,
+  monthParam,
+  type EngagementDay,
+} from "@/lib/engagement";
 import {
   AttendanceGrid,
   BrandBadge,
@@ -70,15 +73,64 @@ function formatRange(start: { year: number; month: number }, count: number) {
     : `${shortMonth(first.year, first.month)} ${first.year} - ${shortMonth(last.year, last.month)} ${last.year}`;
 }
 
-export function AttendanceTab({ firstName }: { firstName: string }) {
-  // The design opens on Sep - Dec 2026, where the sample sessions are.
-  const [start, setStart] = React.useState({ year: 2026, month: 8 });
+type AttendanceSession = {
+  name: string;
+  time: string;
+  status: "attended" | "absent";
+};
+
+/** A day on the attendance calendar, from the student's engagement. */
+export function attendanceDay(day: EngagementDay | undefined): {
+  status: AttendanceStatus;
+  multiple?: boolean;
+} {
+  if (!day || !day.withinCohort || day.totalSessions === 0) return { status: "none" };
+  return {
+    status: day.presentSessionCount > 0 ? "attended" : "absent",
+    multiple: day.totalSessions > 1,
+  };
+}
+
+function sessionsOn(day: EngagementDay | undefined): AttendanceSession[] {
+  return (day?.sessions ?? []).map((session) => {
+    const start = formatSessionTime(session.actualStartedAt ?? session.scheduledStartAt);
+    return {
+      name: session.title,
+      time: session.actualEndedAt
+        ? `${start} – ${formatSessionTime(session.actualEndedAt)}`
+        : start,
+      status: session.status === "PRESENT" ? "attended" : "absent",
+    };
+  });
+}
+
+/** Live class attendance by month, from the student's engagement: one request a month shown. */
+export function AttendanceTab({
+  studentId,
+  firstName,
+}: {
+  studentId: string;
+  firstName: string;
+}) {
   const isMobile = useIsMobile();
   const monthCount = isMobile ? MONTHS_MOBILE : MONTHS_DESKTOP;
+  const [chosenStart, setStart] = React.useState<{ year: number; month: number } | null>(null);
+  // Until a range is picked, it ends on the current month.
+  const start = React.useMemo(() => {
+    if (chosenStart) return chosenStart;
+    const now = new Date();
+    return monthAt({ year: now.getFullYear(), month: now.getMonth() }, 1 - monthCount);
+  }, [chosenStart, monthCount]);
 
   const months = Array.from({ length: monthCount }, (_, index) =>
     monthAt(start, index),
   );
+  const engagement = useQueries({
+    queries: months.map((month) => ({
+      ...engagementQuery({ kind: "student", studentId }, monthParam(month)),
+      enabled: !isFutureMonth(month),
+    })),
+  });
 
   return (
     <Card className="gap-8">
@@ -114,16 +166,17 @@ export function AttendanceTab({ firstName }: { firstName: string }) {
       </div>
 
       <div className="flex gap-5 sm:overflow-x-auto">
-        {months.map(({ year, month }) => {
+        {months.map(({ year, month }, monthIndex) => {
           const name = new Date(year, month, 1).toLocaleDateString("en-US", {
             month: "long",
           });
-          const sessions = attendanceByMonth[`${year}-${month}`] ?? {};
+          const query = engagement[monthIndex];
+          const byDay = new Map(
+            (query.data?.days ?? []).map((day) => [day.dayOfMonth, day]),
+          );
           const dayCount = new Date(year, month + 1, 0).getDate();
-          const days = Array.from(
-            { length: dayCount },
-            (_, index) =>
-              sessions[index + 1] ?? { status: "none" as AttendanceStatus },
+          const days = Array.from({ length: dayCount }, (_, index) =>
+            attendanceDay(byDay.get(index + 1)),
           );
 
           return (
@@ -132,13 +185,22 @@ export function AttendanceTab({ firstName }: { firstName: string }) {
               className="flex w-full min-w-0 flex-col gap-4 sm:w-[258px] sm:shrink-0"
             >
               <h3 className="text-lg/6 font-semibold text-black">{name}</h3>
+              {query.isError && (
+                <p className="font-work text-xs text-text-error">
+                  Couldn&apos;t load this month.
+                </p>
+              )}
+              <div
+                className={cn(query.isLoading && "animate-pulse opacity-50")}
+                aria-busy={query.isLoading}
+              >
               <AttendanceGrid
                 size="large"
                 monthLabel={shortMonth(year, month)}
                 leadingBlanks={new Date(year, month, 1).getDay()}
                 days={days}
                 details={(day) => {
-                  const sessions = sessionsOn(days[day - 1]);
+                  const sessions = sessionsOn(byDay.get(day));
                   return sessions.length > 0 ? (
                     <SessionSummary
                       date={new Date(year, month, day)}
@@ -147,6 +209,7 @@ export function AttendanceTab({ firstName }: { firstName: string }) {
                   ) : null;
                 }}
               />
+              </div>
             </div>
           );
         })}

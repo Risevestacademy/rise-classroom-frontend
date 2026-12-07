@@ -631,7 +631,6 @@ input[type="search"]::-webkit-search-decoration {
   isolation: isolate;
   overflow: hidden;
   transform: translateZ(0);
-  transition: transform 0.3s;
 }
 .landing-cta-ripple {
   position: absolute;
@@ -669,7 +668,12 @@ input[type="search"]::-webkit-search-decoration {
   left: 0;
   color: var(--cta-ink, var(--color-brand-950));
 }
+/* Only where it can be hovered: on touch screens the transition fights the
+   hero intro's tween and can leave the button stranded mid-way. */
 @media (pointer: fine) {
+  .landing-cta {
+    transition: transform 0.3s;
+  }
   .landing-cta:hover {
     transform: scaleX(1.02);
     transition: transform 0.6s cubic-bezier(0.34, 5.56, 0.64, 1);
@@ -751,5 +755,37 @@ input[type="search"]::-webkit-search-decoration {
   [class*="animate-[landing-"],
   [class*="animation:landing-"] {
     animation: none !important;
+  }
+}
+
+/*
+ * Health and progress fill up from empty when they appear. Bars grow to their
+ * inline width; rings sweep from the dash values in --fill-from-dash and
+ * --fill-from-offset to their own. Later changes ease across.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .fill-in {
+    animation: fill-in 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    transition: width 500ms ease-out;
+  }
+
+  .ring-fill-in {
+    animation: ring-fill-in 1100ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    transition:
+      stroke-dasharray 500ms ease-out,
+      stroke-dashoffset 500ms ease-out;
+  }
+}
+
+@keyframes fill-in {
+  from {
+    width: 0;
+  }
+}
+
+@keyframes ring-fill-in {
+  from {
+    stroke-dasharray: var(--fill-from-dash);
+    stroke-dashoffset: var(--fill-from-offset, 0);
   }
 }
