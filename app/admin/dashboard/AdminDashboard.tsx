@@ -213,7 +213,7 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                 isEmpty ? "No added student yet" : "Students needing attention"
               }
               icon={AlertCircle}
-              iconClassName="bg-surface-brand text-text-error"
+              iconClassName="bg-surface-error-badge text-text-error"
             />
           </div>
 

@@ -14,7 +14,9 @@ export function HeroSection() {
           <span data-intro="line" className="block overflow-clip">
             ONE PLATFORM.
           </span>
-          <span className="flex flex-wrap items-center justify-center gap-x-3 sm:h-[84px]">
+          {/* One row only once the widest word (MANAGING.) fits beside "EVERY PART OF",
+              so the line never wraps mid-cycle or outgrows its fixed height. */}
+          <span className="flex flex-col items-center justify-center gap-x-3 min-[760px]:h-[84px] min-[760px]:flex-row">
             <span data-intro="line" className="block overflow-clip">
               EVERY PART OF
             </span>
@@ -25,7 +27,7 @@ export function HeroSection() {
               aria-hidden
               data-intro="highlight"
               style={{ transform: "rotate(-2.4deg)" }}
-              className="mt-2 block rounded-[8px] bg-landing-lavender px-4 py-2.5 sm:mt-0"
+              className="mt-2 block rounded-[8px] bg-landing-lavender px-4 py-2.5 min-[760px]:mt-0"
             >
               <span data-intro="highlight-text" className="block overflow-clip whitespace-nowrap">
                 LEARNING.
