@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -11,9 +11,25 @@ type LegalSection = { id: string; title: string };
 const activeLine = 140;
 
 /* The sticky contents list beside a legal page. It highlights the section
-   being read and jumps to a section on click (Lenis smooths the jump). */
+   being read and jumps to a section on click (Lenis smooths the jump). A list
+   taller than the screen scrolls on its own, keeping the current section in
+   view. */
 export function LegalContents({ sections }: { sections: LegalSection[] }) {
   const [activeId, setActiveId] = useState(sections[0]?.id);
+  const navRef = useRef<HTMLElement>(null);
+
+  // Scroll only the list (scrollIntoView would move the page too), so the
+  // current section sits about a third of the way down it.
+  useEffect(() => {
+    const nav = navRef.current;
+    const link = nav?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!nav || !link || nav.scrollHeight <= nav.clientHeight) return;
+    const top = link.offsetTop - nav.clientHeight / 3;
+    nav.scrollTo({
+      top: Math.max(0, top),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }, [activeId]);
 
   useEffect(() => {
     let frame = 0;
@@ -51,7 +67,14 @@ export function LegalContents({ sections }: { sections: LegalSection[] }) {
   }, [sections]);
 
   return (
-    <nav aria-label="On this page">
+    // data-lenis-prevent lets the wheel scroll the list instead of the page.
+    // The screen less the sticky top-24 offset above it (192px in this theme) and a gap.
+    <nav
+      ref={navRef}
+      aria-label="On this page"
+      data-lenis-prevent
+      className="relative max-h-[calc(100svh_-_var(--spacing-24)_-_24px)] overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
       <ul className="flex flex-col">
         {sections.map((section) => {
           const active = section.id === activeId;

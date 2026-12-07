@@ -26,7 +26,7 @@ export function CookieBanner() {
       <div className="flex flex-col gap-1.5">
         <p className="text-[15px] leading-5 font-semibold">We use cookies</p>
         <p className="text-[13px] leading-5 text-text-secondary">
-          Essential cookies keep Rise Classroom working. With your OK we also use analytics cookies to see how the site is used and make it better.{" "}
+          Essential cookies keep Rise Classroom running smoothly. With your consent, we also use analytics cookies to understand how you use the platform and improve your experience.{" "}
           <Link href="/privacy-policy#cookies-and-analytics" className="font-medium text-text-brand underline underline-offset-2">
             Learn more
           </Link>
