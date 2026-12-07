@@ -39,8 +39,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SuccessToast } from "@/components/ui/toast";
 import { getProgramOptionsErrorMessage } from "@/lib/admin";
 import { ApiError } from "@/lib/api";
+import { useCohortHealth } from "@/lib/admin-engagement";
 import {
   cohortQueries,
+  type CohortDetail as CohortDetailData,
   type CohortStaff,
   type CohortStudent,
   type CohortTrack,
@@ -69,6 +71,45 @@ const studentStatusPill: Record<
   atRisk: "warning",
   needsAttention: "error",
 };
+
+/** The cohort's students, each with how they're doing from their engagement. */
+function CohortStudents({ cohort }: { cohort: CohortDetailData }) {
+  const health = useCohortHealth(
+    cohort.id,
+    cohort.trackList.map((track) => track.id),
+    cohort.status !== "upcoming",
+  );
+  return (
+    <CohortStudentsTable
+      cohortId={cohort.id}
+      title={`${cohort.students} students`}
+      filters={studentFilters(cohort.trackList)}
+      columns={[
+        { header: "Track", width: "w-[210px]", cell: (row) => row.track },
+        {
+          header: "Status",
+          width: "w-[159px]",
+          cell: (row) => {
+            if (health.isPending) return <Skeleton className="h-6 w-20 rounded-full" />;
+            const status = health.byUser.get(row.id)?.status;
+            return status ? (
+              <StatusPill status={studentStatusPill[status]}>
+                {studentStatusLabels[status]}
+              </StatusPill>
+            ) : (
+              "--"
+            );
+          },
+        },
+        {
+          header: "Last active",
+          width: "w-[297px]",
+          cell: (row) => row.lastActive,
+        },
+      ]}
+    />
+  );
+}
 
 /** Shared with a track's Instructors tab. */
 export const staffColumns = [
@@ -335,31 +376,7 @@ export function CohortDetail({
           />
         )}
         {tab === "students" && cohort.studentList.length > 0 && (
-          <CohortStudentsTable
-            cohortId={cohort.id}
-            title={`${cohort.students} students`}
-            filters={studentFilters(cohort.trackList)}
-            columns={[
-              { header: "Track", width: "w-[210px]", cell: (row) => row.track },
-              {
-                header: "Status",
-                width: "w-[159px]",
-                cell: (row) =>
-                  row.status ? (
-                    <StatusPill status={studentStatusPill[row.status]}>
-                      {studentStatusLabels[row.status]}
-                    </StatusPill>
-                  ) : (
-                    "--"
-                  ),
-              },
-              {
-                header: "Last active",
-                width: "w-[297px]",
-                cell: (row) => row.lastActive,
-              },
-            ]}
-          />
+          <CohortStudents cohort={cohort} />
         )}
         {tab === "instructors" &&
           (cohort.instructorList.length === 0 ? (
