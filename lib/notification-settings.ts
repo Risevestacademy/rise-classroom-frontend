@@ -104,7 +104,7 @@ const apiRecipients: Record<NotificationRecipient, ApiRecipient> = {
 
 export type NotificationSettingsRecord = {
   channels: Record<"inApp" | "email", boolean>;
-  /** Email can be switched on, but nothing is sent by email yet. */
+  /** Not used: the API keeps email false here even though it now sends email. */
   channelAvailability: Record<"inApp" | "email", boolean>;
   events: Record<string, { enabled: boolean; recipients: ApiRecipient[] }>;
   recipientDefaults: Record<NotificationRecipient, boolean>;
