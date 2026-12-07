@@ -346,6 +346,8 @@ export function HealthGauge({
   const arc = (circumference * sweep) / 360;
   const filled = (arc * score) / 100;
   const gap = 18;
+  // Near or at 100 nothing of the track is left; a negative dash would draw a full circle.
+  const remaining = arc - filled - gap;
 
   return (
     <div className="relative mx-auto h-[150px] w-[200px] shrink-0 lg:mx-0 lg:mt-[5px] lg:ml-[6px]">
@@ -354,23 +356,25 @@ export function HealthGauge({
         className="absolute inset-x-0 top-0 h-[200px] w-[200px] rotate-[165deg]"
         aria-hidden
       >
-        <circle
-          cx="100"
-          cy="100"
-          r={radius}
-          fill="none"
-          strokeWidth="22"
-          strokeLinecap="round"
-          className="ring-fill-in stroke-brand-100"
-          strokeDasharray={`${arc - filled - gap} ${circumference}`}
-          strokeDashoffset={-(filled + gap)}
-          style={
-            {
-              "--fill-from-dash": `${arc - gap} ${circumference}`,
-              "--fill-from-offset": -gap,
-            } as React.CSSProperties
-          }
-        />
+        {remaining > 0 && (
+          <circle
+            cx="100"
+            cy="100"
+            r={radius}
+            fill="none"
+            strokeWidth="22"
+            strokeLinecap="round"
+            className="ring-fill-in stroke-brand-100"
+            strokeDasharray={`${remaining} ${circumference}`}
+            strokeDashoffset={-(filled + gap)}
+            style={
+              {
+                "--fill-from-dash": `${arc - gap} ${circumference}`,
+                "--fill-from-offset": -gap,
+              } as React.CSSProperties
+            }
+          />
+        )}
         <circle
           cx="100"
           cy="100"
