@@ -309,7 +309,13 @@ function ConfirmProgramStep({
 function WelcomeStep({ message }: { message: string }) {
   return (
     <>
-      <div className="aspect-square w-full rounded-2xl bg-surface-brand" />
+      <Image
+        src="/onboarding-welcome.png"
+        width={354}
+        height={354}
+        alt="Two people giving each other a high five"
+        className="aspect-square w-full rounded-2xl bg-surface-brand object-contain"
+      />
       <p className="text-base font-medium text-neutral-800">
         {message}
       </p>
