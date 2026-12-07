@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Code, PenLine, Smartphone } from "lucide-react";
 import { UserMoreActions } from "@/components/student-profile/UserMoreAction";
 import {
@@ -22,7 +22,7 @@ import { CohortTabs } from "@/components/cohorts/CohortTabs";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { AddNoteDialog } from "@/components/student-profile/AddNoteDialog";
 import { AssignmentsTab } from "@/components/student-profile/AssignmentsTab";
-import { AttendanceTab } from "@/components/student-profile/AttendanceTab";
+import { AttendanceTab, attendanceDay } from "@/components/student-profile/AttendanceTab";
 import { ControlTowerTab } from "@/components/student-profile/ControlTowerTab";
 import { MentorshipTab } from "@/components/student-profile/MentorshipTab";
 import { NotesTab } from "@/components/student-profile/NotesTab";
@@ -56,6 +56,15 @@ import { CircularProgress } from "@/components/ui/circular-progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import {
+  addMonths,
+  currentMonth,
+  engagementQuery,
+  formatRate,
+  monthLabel,
+  monthParam,
+  sessionRate,
+} from "@/lib/engagement";
+import {
   adminQueries,
   assignmentsFor,
   nameWithDisplayName,
@@ -72,10 +81,7 @@ import {
 import { UpcomingSessionsCard } from "@/components/MentorOverviewCards";
 import { useTabParam } from "@/lib/use-tab-param";
 import { getStudentStatus } from "../student-display";
-import {
-  attendanceMonth,
-  notes,
-} from "./overview-data";
+import { notes } from "./overview-data";
 
 const tabs = [
   { value: "overview", label: "Overview" },
@@ -235,7 +241,7 @@ export function StudentProfile({
             />
           )}
           {student && tab === "attendance" && (
-            <AttendanceTab firstName={firstName} />
+            <AttendanceTab studentId={student.id} firstName={firstName} />
           )}
           {student && tab === "assignments" && (
             <AssignmentsTab student={student} firstName={firstName} />
@@ -276,7 +282,7 @@ function OverviewTab({
         <DeadlinesCard student={student} onTabChange={onTabChange} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        <AttendanceCard />
+        <AttendanceCard studentId={student.id} />
         <StudentSessionsCard student={student} />
         <OverviewNotesCard onTabChange={onTabChange} />
       </div>
@@ -664,14 +670,37 @@ function DeadlinesCard({
   );
 }
 
-function AttendanceCard() {
-  const { days, leadingBlanks, stats } = attendanceMonth;
-  const [month, setMonth] = React.useState(attendanceMonth.value);
+/** How many months back the card's month picker reaches. */
+const attendanceMonthChoices = 6;
+
+function AttendanceCard({ studentId }: { studentId: string }) {
+  const options = React.useMemo(() => {
+    const now = currentMonth();
+    return Array.from({ length: attendanceMonthChoices }, (_, index) => {
+      const month = addMonths(now, -index);
+      return { value: monthParam(month), label: monthLabel(month, "short"), month };
+    });
+  }, []);
+  const [value, setValue] = React.useState(options[0].value);
+  const selected = options.find((option) => option.value === value) ?? options[0];
+  const engagement = useQuery({
+    ...engagementQuery({ kind: "student", studentId }, value),
+    placeholderData: keepPreviousData,
+  });
+  const { year, month } = selected.month;
+  const byDay = new Map(
+    (engagement.data?.days ?? []).map((day) => [day.dayOfMonth, day]),
+  );
+  const days = Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, index) =>
+    attendanceDay(byDay.get(index + 1)),
+  );
+  const summary = engagement.data?.summary;
+  const known = engagement.isSuccess;
 
   const statItems = [
-    { value: stats.rate, label: "Attendance rate" },
-    { value: stats.attended, label: "Attended" },
-    { value: stats.absent, label: "Absent" },
+    { value: known ? formatRate(sessionRate(summary!)) : "--", label: "Attendance rate" },
+    { value: known ? summary!.sessionsPresent : "--", label: "Attended" },
+    { value: known ? summary!.sessionsAbsent : "--", label: "Absent" },
   ];
 
   return (
@@ -682,21 +711,29 @@ function AttendanceCard() {
         action={
           <CardSelect
             label="Month"
-            value={month}
-            options={[
-              { value: attendanceMonth.value, label: attendanceMonth.label },
-            ]}
-            onChange={setMonth}
+            value={value}
+            options={options}
+            onChange={setValue}
           />
         }
       />
 
-      <div className="flex items-end justify-between gap-6">
+      {engagement.isError && (
+        <p className="font-work text-xs text-text-error">
+          Couldn&apos;t load attendance for this month.
+        </p>
+      )}
+      <div
+        className={cn(
+          "flex items-end justify-between gap-6",
+          engagement.isFetching && "opacity-60",
+        )}
+      >
         <AttendanceGrid
           size="small"
-          monthLabel={attendanceMonth.label}
-          leadingBlanks={leadingBlanks}
-          days={days.map((status) => ({ status }))}
+          monthLabel={monthLabel(selected.month, "short").split(" ")[0].toUpperCase()}
+          leadingBlanks={new Date(year, month, 1).getDay()}
+          days={days}
           cells={overviewCells}
         />
 

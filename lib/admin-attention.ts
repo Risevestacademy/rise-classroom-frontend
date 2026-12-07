@@ -11,7 +11,7 @@ export type AttentionTone = "error" | "warning" | "info";
 export type AttentionItem = {
   id: string;
   tone: AttentionTone;
-  kind: "staffing" | "curriculum" | "invites" | "cohort";
+  kind: "students" | "staffing" | "curriculum" | "invites" | "cohort";
   title: string;
   subtitle: string;
   href: string;

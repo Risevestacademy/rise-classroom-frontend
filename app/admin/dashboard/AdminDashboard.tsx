@@ -12,7 +12,6 @@ import {
   AlertCircle,
   ArrowRight01,
   ArrowRight02,
-  ArrowUpRight01,
   Calendar03,
   File02,
   Mail02,
@@ -27,7 +26,9 @@ import {
   attentionQueries,
   type AttentionItem,
 } from "@/lib/admin-attention";
-import { dashboardMock, toUpcomingActivity } from "@/lib/admin-dashboard";
+import { toUpcomingActivity } from "@/lib/admin-dashboard";
+import { atRisk, averageScore, useCohortHealth } from "@/lib/admin-engagement";
+import { atRiskThreshold, formatRate } from "@/lib/engagement";
 import {
   liveSessionQueries,
   nextOfEachSeries,
@@ -108,6 +109,14 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
   const tracks = (allActiveTracks.data ?? []).filter(
     (track) => !cohortId || (cohortTracks.data ?? []).includes(track.id),
   );
+  const health = useCohortHealth(
+    cohortId,
+    tracks.map((track) => track.id),
+    isReady && !activeTracks.isPending && !activeTracks.isError,
+  );
+  const healthPending = activeTracks.isPending || health.isPending;
+  const programHealth = averageScore(health.students);
+  const atRiskCount = atRisk(health.students).length;
   const now = useCurrentMinute();
   // Fixed when the dashboard opens, so the query isn't refetched every minute.
   const [range] = React.useState(() => upcomingRange(Date.now()));
@@ -180,31 +189,31 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
               icon={ListView}
               iconClassName="bg-surface-brand text-text-success"
             />
-            {/* PENDING-BACKEND: no engagement data yet. */}
             <MetricCard
               title="Engagement"
-              value={isEmpty ? "--" : `${dashboardMock.engagement}%`}
-              description={isEmpty ? "No engagement yet" : "This week"}
+              value={isEmpty ? "--" : formatRate(programHealth)}
+              isPending={healthPending}
+              isError={Boolean(health.error)}
+              description={
+                isEmpty || programHealth === null
+                  ? "No engagement yet"
+                  : "Attendance and assignments"
+              }
               icon={Magnet}
               iconClassName="bg-[#fdeafc] text-[#960b93]"
             />
-            {/* PENDING-BACKEND: no at-risk data yet. */}
+            {/* PENDING-BACKEND: nothing says when a student became at risk, so
+              there's no "new this week". */}
             <MetricCard
               title="At Risk"
-              value={isEmpty ? "--" : dashboardMock.atRisk.total}
+              value={isEmpty || programHealth === null ? "--" : atRiskCount}
+              isPending={healthPending}
+              isError={Boolean(health.error)}
               description={
                 isEmpty ? "No added student yet" : "Students needing attention"
               }
               icon={AlertCircle}
               iconClassName="bg-surface-brand text-text-error"
-              footer={
-                !isEmpty && (
-                  <span className="mt-1 flex items-center gap-1 font-work text-xs text-text-error">
-                    <ArrowUpRight01 className="size-4" />
-                    {dashboardMock.atRisk.newThisWeek} new this week
-                  </span>
-                )
-              }
             />
           </div>
 
@@ -221,9 +230,8 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                   />
 
                   <div className="flex flex-col items-center gap-12 md:flex-row md:items-start">
-                    {/* PENDING-BACKEND: no health score yet. */}
                     <CircularProgress
-                      value={dashboardMock.programHealth}
+                      value={programHealth ?? 0}
                       size={180}
                       strokeWidth={14}
                       trackClassName="text-surface-subtle"
@@ -231,7 +239,7 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                     >
                       <div className="flex flex-col items-center">
                         <span className="text-[32px] leading-10 font-semibold text-text-primary">
-                          {dashboardMock.programHealth}%
+                          {healthPending ? "--" : formatRate(programHealth)}
                         </span>
                         <span className="font-work text-sm text-text-secondary">
                           Overall health
@@ -244,7 +252,7 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                         Track Health
                       </h3>
                       <div className="mt-4 flex flex-col gap-2">
-                        {activeTracks.isPending ? (
+                        {healthPending ? (
                           Array.from({ length: 4 }).map((_, index) => (
                             <Skeleton key={index} className="h-8 w-full" />
                           ))
@@ -256,8 +264,7 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                           tracks.map((track, index) => {
                             const key = trackKeyFor(track.name, index);
                             const Icon = trackStyles[key].icon;
-                            // PENDING-BACKEND: no per-track health yet.
-                            const health = dashboardMock.trackHealth[key];
+                            const score = averageScore(health.byTrack.get(track.id) ?? []);
                             return (
                               <div key={track.id} className="flex h-8 items-center gap-3">
                                 <span
@@ -274,11 +281,11 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                                 <div className="h-2 flex-1 rounded-full bg-brand-100">
                                   <div
                                     className={cn("h-2 rounded-full", trackTones[key].bar)}
-                                    style={{ width: `${health}%` }}
+                                    style={{ width: `${score ?? 0}%` }}
                                   />
                                 </div>
                                 <span className="w-[30px] shrink-0 text-right font-work text-sm font-medium text-text-primary">
-                                  {health}%
+                                  {formatRate(score)}
                                 </span>
                               </div>
                             );
@@ -327,12 +334,12 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                     />
                   </div>
 
-                  {/* PENDING-BACKEND: at-risk students, check-ins and
-                    grading need engagement, attendance and submission data. */}
+                  {/* PENDING-BACKEND: check-ins and grading need submission data. */}
                   <AttentionList
                     cohortId={cohortId}
                     enabled={isReady}
                     tracks={activeTracks.isPending ? null : tracks}
+                    atRiskCount={healthPending || health.error ? null : atRiskCount}
                   />
 
                   {/* Hidden with the Reports page.
@@ -517,6 +524,7 @@ function TrackOverview({
 }
 
 const attentionIcons: Record<AttentionItem["kind"], React.ComponentType<{ className?: string }>> = {
+  students: AlertCircle,
   staffing: UserMultiple,
   curriculum: File02,
   invites: Mail02,
@@ -533,11 +541,14 @@ function AttentionList({
   cohortId,
   enabled,
   tracks,
+  atRiskCount,
 }: {
   cohortId?: string;
   enabled: boolean;
   /** The cohort's tracks, or null while they load. */
   tracks: { id: string; name: string }[] | null;
+  /** Null until it's known. */
+  atRiskCount: number | null;
 }) {
   const snapshot = useQuery({
     ...attentionQueries.snapshot(cohortId ?? ""),
@@ -545,7 +556,12 @@ function AttentionList({
   });
 
   const items =
-    snapshot.data && tracks ? attentionItems(snapshot.data, tracks) : null;
+    snapshot.data && tracks
+      ? [
+          ...(atRiskCount && cohortId ? [atRiskItem(cohortId, atRiskCount)] : []),
+          ...attentionItems(snapshot.data, tracks),
+        ]
+      : null;
 
   if (snapshot.isError) {
     return (
@@ -587,6 +603,17 @@ function AttentionList({
       ))}
     </ul>
   );
+}
+
+function atRiskItem(cohortId: string, count: number): AttentionItem {
+  return {
+    id: "at-risk",
+    kind: "students",
+    tone: "error",
+    title: `${plural(count, "student")} at risk`,
+    subtitle: `Under ${atRiskThreshold}% on attendance and assignments`,
+    href: `/admin/cohorts/${cohortId}?tab=students`,
+  };
 }
 
 function AttentionRow({
