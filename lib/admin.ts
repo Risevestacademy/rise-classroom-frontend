@@ -55,6 +55,8 @@ export type AdminUser = {
   /** Mentors get this in place of `instructorTrack`. */
   mentorTrack?: InstructorAssignment[];
   studentProfile?: StudentMembership[];
+  /** Mentors only: how many students they mentor. */
+  assignedStudents?: number;
   /**
    * A student's active mentor, or null if they have none. Only on
    * `GET /admin/users/{id}`.

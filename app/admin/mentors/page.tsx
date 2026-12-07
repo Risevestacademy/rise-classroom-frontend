@@ -30,7 +30,12 @@ import {
   type UserFilters,
 } from "@/lib/admin";
 import { adminDashboardQueries } from "@/lib/admin-dashboard";
-import { toMentor, type Mentor, type MentorStatus } from "@/lib/mentors";
+import {
+  mentorQueries,
+  toMentor,
+  type Mentor,
+  type MentorStatus,
+} from "@/lib/mentors";
 import { useSelectedCohort } from "@/lib/selected-cohort";
 import { useDebounced } from "@/lib/use-debounced";
 import { useRowSelection } from "@/lib/use-row-selection";
@@ -129,6 +134,11 @@ export default function MentorsPage() {
     }),
     enabled: isReady,
   });
+  // Every mentor in the cohort, since the table only holds one page.
+  const allMentorsQuery = useQuery({
+    ...mentorQueries.list(cohortId),
+    enabled: isReady,
+  });
   const tracksQuery = useQuery(adminQueries.tracks());
   const rows = (mentorsQuery.data?.items ?? []).map(toMentor);
   const totalPages = mentorsQuery.data?.totalPages ?? 1;
@@ -155,9 +165,12 @@ export default function MentorsPage() {
       value: summary?.totalMentors ?? totalQuery.data ?? "--",
     },
     { title: "Active mentors", value: activeQuery.data ?? "--" },
-    // PENDING-BACKEND: admins can't list mentorships yet, so mentors without
-    // students can't be counted.
-    { title: "Unassigned mentors", value: "--" },
+    {
+      title: "Unassigned mentors",
+      value:
+        allMentorsQuery.data?.filter((mentor) => mentor.studentsAssigned === 0)
+          .length ?? "--",
+    },
     {
       title: "Students assigned",
       value: summary
