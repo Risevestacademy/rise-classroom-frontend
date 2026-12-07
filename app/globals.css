@@ -631,7 +631,6 @@ input[type="search"]::-webkit-search-decoration {
   isolation: isolate;
   overflow: hidden;
   transform: translateZ(0);
-  transition: transform 0.3s;
 }
 .landing-cta-ripple {
   position: absolute;
@@ -669,7 +668,12 @@ input[type="search"]::-webkit-search-decoration {
   left: 0;
   color: var(--cta-ink, var(--color-brand-950));
 }
+/* Only where it can be hovered: on touch screens the transition fights the
+   hero intro's tween and can leave the button stranded mid-way. */
 @media (pointer: fine) {
+  .landing-cta {
+    transition: transform 0.3s;
+  }
   .landing-cta:hover {
     transform: scaleX(1.02);
     transition: transform 0.6s cubic-bezier(0.34, 5.56, 0.64, 1);
