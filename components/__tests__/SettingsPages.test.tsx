@@ -77,6 +77,10 @@ function renderNotifications() {
           ...notificationRecord.events,
           ...(patch as { events?: object }).events,
         },
+        channels: {
+          ...notificationRecord.channels,
+          ...(patch as { channels?: object }).channels,
+        },
       }),
   });
   return {
@@ -102,12 +106,20 @@ describe("NotificationSettings", () => {
     expect(screen.getByRole("switch", { name: "Mentors" })).not.toBeChecked();
   });
 
-  it("keeps email off until it can be sent", async () => {
-    renderNotifications();
-
+  it("saves email being switched on", async () => {
+    const { api, user } = renderNotifications();
     const email = await screen.findByRole("switch", { name: "Email notifications" });
-    expect(email).toHaveAttribute("data-disabled");
-    expect(screen.getByText("Coming soon")).toBeInTheDocument();
+    expect(email).not.toHaveAttribute("data-disabled");
+    expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
+
+    await user.click(email);
+
+    expect(email).toBeChecked();
+    await waitFor(() =>
+      expect(api.bodies("PATCH /admin/notification-settings")).toEqual([
+        { channels: { email: true } },
+      ]),
+    );
   });
 
   it("saves an event being turned off and locks its recipients", async () => {
