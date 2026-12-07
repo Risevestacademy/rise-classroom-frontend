@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, ChevronDown } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -13,45 +11,46 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { InstructorNavbar } from "@/components/instructor-dashboard/InstructorNavbar";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SuccessToast } from "@/components/ui/toast";
 import {
-  addMonths,
-  cohortTrackTrend,
-  currentMonth,
-  engagementQueries,
-  engagementRate,
-  formatRate,
-  monthLabel,
-  monthParam,
-  sessionRate,
-  summarizeCohortTrack,
-  type CohortTrackEngagement,
-} from "@/lib/engagement";
-import { instructorQueries, type InstructorTrack } from "@/lib/instructor";
-import { cn } from "@/lib/utils";
+  generateReport,
+  instructorKeys,
+  instructorQueries,
+} from "@/lib/instructor";
+import {
+  analyticsNumber,
+  analyticsRows,
+  analyticsRowNumber,
+  analyticsValue,
+  reportDateTime,
+} from "@/lib/report-analytics";
 
-/* How many months back the period picker reaches. */
-const periodChoices = 12;
-
-type Option = { value: string; label: string };
+type GenerationToast = {
+  title: string;
+  message: string;
+  tone: "success" | "error";
+};
 
 function SelectField({
   label,
+  optionalLabel,
+  options,
   value,
   onChange,
-  options,
   placeholder,
   required = false,
   disabled = false,
 }: {
   label: string;
+  optionalLabel?: string;
+  placeholder?: string;
+  options: { value: string; label: string }[];
   value: string;
   onChange: (value: string) => void;
-  options: Option[];
-  placeholder?: string;
   required?: boolean;
   disabled?: boolean;
 }) {
@@ -60,104 +59,248 @@ function SelectField({
       <span>
         {label}
         {required && <span className="ml-1 text-red-500">*</span>}
+        {optionalLabel && (
+          <span className="ml-1 font-normal text-neutral-400">
+            {optionalLabel}
+          </span>
+        )}
       </span>
-      <select
-        aria-label={label}
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-11 rounded-lg border border-neutral-200/90 bg-white px-3.5 text-sm font-normal text-neutral-800 shadow-2xs outline-none transition-colors focus:border-neutral-400 disabled:bg-neutral-50 disabled:text-neutral-400"
-      >
-        {placeholder && <option value="">{placeholder}</option>}
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
+      <div className="relative">
+        <select
+          aria-label={label}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-11 w-full appearance-none rounded-lg border border-neutral-200/90 bg-white pr-10 pl-3.5 text-sm font-normal text-neutral-800 shadow-2xs outline-none transition-colors focus:border-neutral-400"
+        >
+          <option value="">
+            {placeholder ?? `Select ${label.toLowerCase()}`}
           </option>
-        ))}
-      </select>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-neutral-500"
+        />
+      </div>
     </label>
   );
 }
 
-function trackLabel(track: InstructorTrack) {
-  return track.cohort ? `${track.track.name} · ${track.cohort.name}` : track.track.name;
+function DateField({
+  label,
+  optionalLabel,
+  value,
+  onChange,
+  required = false,
+}: {
+  label: string;
+  optionalLabel?: string;
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+}) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-neutral-800">
+      <span>
+        {label}
+        {optionalLabel && (
+          <span className="ml-1 font-normal text-neutral-400">
+            {optionalLabel}
+          </span>
+        )}
+        {required && <span className="ml-1 text-red-500">*</span>}
+      </span>
+      <input
+        type="date"
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        className="h-11 rounded-lg border border-neutral-200/90 bg-white px-3.5 text-sm font-normal text-neutral-600 shadow-2xs outline-none transition-colors focus:border-neutral-400"
+      />
+    </label>
+  );
 }
 
-function formatShortDate(value: string) {
-  return new Date(value).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+function dateInputValue(value?: string | null) {
+  return value?.slice(0, 10) ?? "";
 }
 
-/* "+5 vs previous month"; null when there's nothing to compare with. */
-function changeNote(current: number | null, previous: number | null, unit = "") {
-  if (current == null || previous == null) return null;
-  const change = Math.round(current - previous);
-  return {
-    text: `${change > 0 ? "↑ +" : change < 0 ? "↓ " : ""}${change}${unit} vs previous month`,
-    change,
-  };
+function localDateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
-/* A track's engagement for a month, across every enrolled student: live
-   class attendance and assignment submission, from their monthly
-   engagement. */
 export default function AttendanceReportPage() {
+  const queryClient = useQueryClient();
   const tracksQuery = useQuery(instructorQueries.myTracks());
-  const tracks = React.useMemo(() => tracksQuery.data ?? [], [tracksQuery.data]);
-  const periods = React.useMemo(() => {
-    const now = currentMonth();
-    return Array.from({ length: periodChoices }, (_, index) => {
-      const month = addMonths(now, -index);
-      return { value: monthParam(month), label: monthLabel(month), month };
-    });
-  }, []);
-
-  const [trackId, setTrackId] = React.useState("");
-  const [period, setPeriod] = React.useState(periods[0].value);
-  const [applied, setApplied] = React.useState<{ trackId: string; period: string } | null>(null);
-
-  const appliedTrack = tracks.find((track) => track.id === applied?.trackId);
-  const appliedPeriod = periods.find((option) => option.value === applied?.period);
-  const scope = {
-    cohortId: appliedTrack?.cohortId ?? "",
-    trackId: appliedTrack?.trackId ?? "",
-  };
-  const engagement = useQuery(
-    engagementQueries.cohortTrack({ ...scope, month: applied?.period }),
+  const tracks = tracksQuery.data ?? [];
+  const [track, setTrack] = React.useState("");
+  const [from, setFrom] = React.useState("");
+  const [to, setTo] = React.useState("");
+  const [applied, setApplied] = React.useState(false);
+  const [generationToast, setGenerationToast] =
+    React.useState<GenerationToast | null>(null);
+  const dismissGenerationToast = React.useCallback(
+    () => setGenerationToast(null),
+    [],
   );
-  /* The month before, for the "vs previous month" notes. */
-  const previous = useQuery(
-    engagementQueries.cohortTrack({
-      ...scope,
-      month: appliedPeriod ? monthParam(addMonths(appliedPeriod.month, -1)) : undefined,
-    }),
-  );
+  const selectedTrack = tracks.find((item) => item.id === track) ?? tracks[0];
+  const today = localDateInputValue(new Date());
+  const trackStartDate = dateInputValue(selectedTrack?.cohort?.startDate);
+  const trackEndDate = dateInputValue(selectedTrack?.cohort?.endDate);
+  const defaultToDate =
+    trackEndDate && trackEndDate < today ? trackEndDate : today;
+  const fromDate = from || trackStartDate;
+  const toDate = to || defaultToDate;
+  const analyticsFilters = selectedTrack
+    ? {
+        cohortId: selectedTrack.cohortId,
+        trackId: selectedTrack.trackId,
+        ...(fromDate ? { fromDate: reportDateTime(fromDate) } : {}),
+        ...(toDate ? { toDate: reportDateTime(toDate, true) } : {}),
+      }
+    : { cohortId: "", trackId: "" };
+  const analyticsQuery = useQuery({
+    ...instructorQueries.attendanceAnalytics(analyticsFilters),
+    enabled: applied && Boolean(selectedTrack),
+  });
+  const generateMutation = useMutation({
+    mutationFn: generateReport,
+    onSuccess: (report) => {
+      setGenerationToast({
+        title:
+          report.status === "FAILED"
+            ? "Report generation failed"
+            : "Report generation started",
+        message:
+          report.status === "FAILED"
+            ? (report.error ?? "Could not generate attendance report.")
+            : "Your attendance report is processing.",
+        tone: report.status === "FAILED" ? "error" : "success",
+      });
+      void queryClient.invalidateQueries({
+        queryKey: instructorKeys.reports(),
+      });
+    },
+    onError: (error) =>
+      setGenerationToast({
+        title: "Could not start report generation",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not generate attendance report.",
+        tone: "error",
+      }),
+  });
 
-  const trackOptions = tracks.map((track) => ({
-    value: track.id,
-    label: trackLabel(track),
-  }));
-  const periodOptions = periods.map(({ value, label }) => ({ value, label }));
-  const canApply = Boolean(trackId && period);
-  const isDirty = applied?.trackId !== trackId || applied?.period !== period;
+  const canApply = Boolean(
+    selectedTrack && (!fromDate || !toDate || fromDate <= toDate),
+  );
 
   const handleApply = () => {
-    if (canApply) setApplied({ trackId, period });
+    if (!canApply) return;
+    setApplied(true);
   };
 
-  const cohort = appliedTrack?.cohort;
-  const subtitle = appliedTrack
-    ? [
-        appliedTrack.track.name,
-        cohort?.name,
-        cohort && `${formatShortDate(cohort.startDate)} – ${formatShortDate(cohort.endDate)}`,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : "Live class attendance and assignment submission for a track, a month at a time";
+  const handleGenerate = () => {
+    if (!selectedTrack || !canApply || generateMutation.isPending) return;
+    generateMutation.mutate({
+      type: "ATTENDANCE",
+      format: "PDF",
+      cohortId: selectedTrack.cohortId,
+      trackId: selectedTrack.trackId,
+      ...(fromDate ? { fromDate: reportDateTime(fromDate) } : {}),
+      ...(toDate ? { toDate: reportDateTime(toDate, true) } : {}),
+    });
+  };
+
+  const changeFilter = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    setApplied(false);
+  };
+
+  const attendance = analyticsRows(
+    analyticsQuery.data,
+    "attendanceTrend",
+    "trend",
+    "sessions",
+    "attendance",
+  ).flatMap((row) => {
+    const rawDate = analyticsValue(
+      row,
+      "date",
+      "sessionDate",
+      "startsAt",
+      "scheduledStartAt",
+    );
+    const rawRate = analyticsRowNumber(
+      row,
+      "rate",
+      "attendanceRate",
+      "attendancePercentage",
+      "percentage",
+    );
+    const present = analyticsRowNumber(
+      row,
+      "presentCount",
+      "attendedCount",
+      "present",
+    );
+    const total = analyticsRowNumber(
+      row,
+      "totalCount",
+      "participantCount",
+      "total",
+    );
+    const rate =
+      rawRate ?? (present !== null && total ? (present / total) * 100 : null);
+    if (typeof rawDate !== "string" || rate === null) return [];
+    const date = new Date(rawDate);
+    return [
+      {
+        date: Number.isNaN(date.getTime())
+          ? rawDate
+          : date.toLocaleDateString("en", { month: "short", day: "numeric" }),
+        rate,
+      },
+    ];
+  });
+  const attendanceRate = analyticsNumber(
+    analyticsQuery.data,
+    "attendanceRate",
+    "averageAttendanceRate",
+    "rate",
+  );
+  const attendedSessions = analyticsNumber(
+    analyticsQuery.data,
+    "sessionsAttended",
+    "attendedSessions",
+    "presentSessions",
+  );
+  const totalSessions = analyticsNumber(
+    analyticsQuery.data,
+    "totalSessions",
+    "sessionCount",
+    "sessions",
+    "sessionsHeld",
+  );
+  const absentStudents = analyticsNumber(
+    analyticsQuery.data,
+    "absentStudents",
+    "studentsAbsent",
+    "absentCount",
+    "absentStudentCount",
+  );
+  const trackOptions = tracks.map((item) => ({
+    value: item.id,
+    label: `${item.track.name} · ${item.cohort?.name ?? "Cohort"}`,
+  }));
 
   return (
     <>
@@ -176,16 +319,26 @@ export default function AttendanceReportPage() {
               <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
                 Attendance report
               </h1>
-              <p className="mt-1 text-xs text-neutral-500">{subtitle}</p>
+              <p className="mt-1 text-xs text-neutral-500">
+                {selectedTrack
+                  ? `${selectedTrack.track.name} · ${selectedTrack.cohort?.name ?? "Assigned cohort"}`
+                  : tracksQuery.isLoading
+                    ? "Loading assigned tracks…"
+                    : "No assigned track"}
+              </p>
             </div>
             {applied && (
-              <Link
-                href="/instructor/reports/generate"
-                className="flex h-10 items-center gap-1.5 rounded-lg bg-[#111528] px-4 text-xs font-medium text-white shadow-xs hover:bg-[#1a203c]"
+              <button
+                type="button"
+                disabled={generateMutation.isPending || !canApply}
+                onClick={handleGenerate}
+                className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#111528] px-4 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#1a203c] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <Plus className="size-4" />
-                Generate report
-              </Link>
+                <Plus className="size-4 shrink-0" />
+                <span>
+                  {generateMutation.isPending ? "Starting…" : "Generate report"}
+                </span>
+              </button>
             )}
           </div>
 
@@ -195,30 +348,25 @@ export default function AttendanceReportPage() {
                 <SelectField
                   label="Track"
                   required
-                  placeholder={
-                    tracksQuery.isPending
-                      ? "Loading tracks…"
-                      : tracks.length === 0
-                        ? "You aren't assigned to a track"
-                        : "Select track"
-                  }
-                  disabled={tracksQuery.isPending || tracks.length === 0}
-                  value={trackId}
-                  onChange={setTrackId}
+                  placeholder="Select track"
+                  value={track || tracks[0]?.id || ""}
+                  onChange={changeFilter(setTrack)}
                   options={trackOptions}
                 />
-                {tracksQuery.isError && (
-                  <p role="alert" className="text-xs text-red-600">
-                    Couldn&apos;t load your tracks: {tracksQuery.error.message}
-                  </p>
-                )}
-                <SelectField
-                  label="Period"
-                  required
-                  value={period}
-                  onChange={setPeriod}
-                  options={periodOptions}
-                />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <DateField
+                    label="From date"
+                    optionalLabel="(Optional)"
+                    value={fromDate}
+                    onChange={changeFilter(setFrom)}
+                  />
+                  <DateField
+                    label="To date"
+                    optionalLabel="(Optional)"
+                    value={toDate}
+                    onChange={changeFilter(setTo)}
+                  />
+                </div>
               </div>
               <div className="flex justify-end pt-1">
                 <Button
@@ -235,27 +383,34 @@ export default function AttendanceReportPage() {
             <>
               {/* Applied Filter Bar */}
               <section className="rounded-xl border border-neutral-200/70 bg-white p-5 shadow-2xs">
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-1">
                   <SelectField
                     label="Track"
                     required
-                    value={trackId}
-                    onChange={setTrackId}
+                    value={track || tracks[0]?.id || ""}
+                    onChange={changeFilter(setTrack)}
                     options={trackOptions}
                   />
-                  <SelectField
-                    label="Period"
-                    required
-                    value={period}
-                    onChange={setPeriod}
-                    options={periodOptions}
+                </div>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <DateField
+                    label="From date"
+                    optionalLabel="(Optional)"
+                    value={fromDate}
+                    onChange={changeFilter(setFrom)}
+                  />
+                  <DateField
+                    label="To date"
+                    optionalLabel="(Optional)"
+                    value={toDate}
+                    onChange={changeFilter(setTo)}
                   />
                 </div>
-                <div className="mt-4 flex justify-end">
+                <div className="mt-4 flex items-center justify-between gap-4">
                   <Button
                     type="button"
                     variant="secondary"
-                    disabled={!canApply || !isDirty}
+                    disabled={!canApply}
                     onClick={handleApply}
                     className="h-9 rounded-lg border border-neutral-200/80 bg-white px-4 text-xs font-medium text-neutral-800 shadow-2xs hover:bg-neutral-50"
                   >
@@ -264,273 +419,149 @@ export default function AttendanceReportPage() {
                 </div>
               </section>
 
-              {engagement.isPending ? (
-                <ReportSkeleton />
-              ) : engagement.isError ? (
-                <section className="rounded-xl border border-neutral-200/70 bg-white p-5 shadow-2xs">
-                  <p role="alert" className="text-sm text-red-600">
-                    Couldn&apos;t load attendance: {engagement.error.message}
-                  </p>
-                </section>
-              ) : (
-                <Report
-                  engagement={engagement.data}
-                  previous={previous.data}
-                  periodLabel={appliedPeriod?.label ?? ""}
-                />
+              {tracksQuery.isError || analyticsQuery.isError ? (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-red-50 p-4 text-sm text-red-700"
+                >
+                  {tracksQuery.error instanceof Error
+                    ? tracksQuery.error.message
+                    : analyticsQuery.error instanceof Error
+                      ? analyticsQuery.error.message
+                      : "Could not load attendance analytics."}
+                </p>
+              ) : null}
+              {analyticsQuery.isLoading && (
+                <p className="rounded-xl border border-neutral-200/70 bg-white p-5 text-sm text-neutral-500">
+                  Loading attendance analytics…
+                </p>
               )}
+
+              {/* Summary Metric Cards */}
+              <div className="grid gap-4 sm:grid-cols-3">
+                {[
+                  {
+                    value: attendanceRate === null ? "—" : `${attendanceRate}%`,
+                    label: "Attendance rate",
+                  },
+                  {
+                    value:
+                      attendedSessions === null
+                        ? "—"
+                        : `${attendedSessions}${totalSessions === null ? "" : `/${totalSessions}`}`,
+                    label: "Sessions attended",
+                  },
+                  {
+                    value:
+                      absentStudents === null ? "—" : String(absentStudents),
+                    label: "Absent students",
+                  },
+                ].map((metric) => (
+                  <div
+                    key={metric.label}
+                    className="rounded-xl border border-neutral-200/70 bg-white p-5 shadow-2xs"
+                  >
+                    <p className="text-2xl font-semibold tracking-tight text-neutral-900">
+                      {metric.value}
+                    </p>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      {metric.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Attendance Trend Chart */}
+              <section className="rounded-xl border border-neutral-200/70 bg-white p-5 shadow-2xs sm:p-6">
+                <h2 className="text-base font-semibold text-neutral-900">
+                  Attendance trend
+                </h2>
+                <p className="mt-0.5 text-xs text-neutral-500">
+                  Attendance rate over time
+                </p>
+
+                <div className="mt-6 h-[320px] min-h-[320px] w-full min-w-0">
+                  {attendance.length ? (
+                    <ResponsiveContainer
+                      width="100%"
+                      height="100%"
+                      minWidth={0}
+                      minHeight={320}
+                    >
+                      <AreaChart
+                        data={attendance}
+                        margin={{ top: 8, right: 16, left: 8, bottom: 8 }}
+                      >
+                        <CartesianGrid
+                          stroke="#e5e7eb"
+                          strokeDasharray="0"
+                          vertical={true}
+                          horizontal={true}
+                        />
+                        <XAxis
+                          dataKey="date"
+                          tick={{ fontSize: 11, fill: "#6b7280" }}
+                          axisLine={{ stroke: "#e5e7eb" }}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          domain={[0, 100]}
+                          ticks={[0, 25, 50, 75, 100]}
+                          tickFormatter={(value: number) => `${value}%`}
+                          tick={{ fontSize: 11, fill: "#6b7280" }}
+                          axisLine={{ stroke: "#e5e7eb" }}
+                          tickLine={false}
+                          label={{
+                            value: "Attendance percentage",
+                            angle: -90,
+                            position: "insideLeft",
+                            offset: 2,
+                            style: {
+                              fontSize: 11,
+                              fill: "#6b7280",
+                              textAnchor: "middle",
+                            },
+                          }}
+                        />
+                        <Tooltip
+                          formatter={(value) => [`${value}%`, "Attendance"]}
+                        />
+                        <Area
+                          type="linear"
+                          dataKey="rate"
+                          stroke="#4f59c7"
+                          strokeWidth={2}
+                          fill="#cfd4fc"
+                          fillOpacity={0.75}
+                          dot={{ r: 3, fill: "#4f59c7", strokeWidth: 0 }}
+                          activeDot={{ r: 5, fill: "#4f59c7" }}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-sm text-neutral-500">
+                      {analyticsQuery.data
+                        ? "No attendance trend is available for these filters."
+                        : "Apply filters to load attendance analytics."}
+                    </div>
+                  )}
+                </div>
+
+                <p className="mt-2 text-center text-xs text-neutral-500">
+                  Live session dates
+                </p>
+              </section>
             </>
           )}
         </div>
       </main>
-    </>
-  );
-}
-
-function Report({
-  engagement,
-  previous,
-  periodLabel,
-}: {
-  engagement: CohortTrackEngagement;
-  previous?: CohortTrackEngagement;
-  periodLabel: string;
-}) {
-  const summary = summarizeCohortTrack(engagement);
-  const before = previous ? summarizeCohortTrack(previous) : undefined;
-  const trend = cohortTrackTrend(engagement);
-  /* Engagement is attendance and assignment submission together, so the
-     report leads with the whole and then shows each half. */
-  const metrics = [
-    {
-      value: formatRate(summary.engagementRate),
-      label: "Engagement rate",
-      note: changeNote(summary.engagementRate, before?.engagementRate ?? null, "%"),
-      higherIsBetter: true,
-    },
-    {
-      value: formatRate(summary.rate),
-      label: "Attendance rate",
-      note: changeNote(summary.rate, before?.rate ?? null, "%"),
-      higherIsBetter: true,
-    },
-    {
-      value: formatRate(summary.submissionRate),
-      label: "Submission rate",
-      note: changeNote(summary.submissionRate, before?.submissionRate ?? null, "%"),
-      higherIsBetter: true,
-    },
-    {
-      value: String(summary.absentStudents),
-      label: "Students who missed a session",
-      note: changeNote(summary.absentStudents, before?.absentStudents ?? null),
-      higherIsBetter: false,
-    },
-  ];
-
-  return (
-    <>
-      {/* Summary Metric Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {metrics.map((metric) => (
-          <div
-            key={metric.label}
-            className="rounded-xl border border-neutral-200/70 bg-white p-5 shadow-2xs"
-          >
-            <p className="text-2xl font-semibold tracking-tight text-neutral-900">
-              {metric.value}
-            </p>
-            <p className="mt-1 text-xs text-neutral-500">{metric.label}</p>
-            {metric.note && (
-              <p
-                className={cn(
-                  "mt-2 text-xs font-medium",
-                  metric.note.change !== 0 &&
-                    metric.note.change > 0 === metric.higherIsBetter
-                    ? "text-emerald-600"
-                    : "text-neutral-600",
-                )}
-              >
-                {metric.note.text}
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Attendance Trend Chart */}
-      <section className="rounded-xl border border-neutral-200/70 bg-white p-5 shadow-2xs sm:p-6">
-        <h2 className="text-base font-semibold text-neutral-900">
-          Attendance trend
-        </h2>
-        <p className="mt-0.5 text-xs text-neutral-500">
-          Share of students present on each class day in {periodLabel}
-        </p>
-
-        {trend.length === 0 ? (
-          <p className="mt-6 text-sm text-neutral-500">
-            No live classes were held in {periodLabel}.
-          </p>
-        ) : (
-          <>
-            <div className="mt-6 h-[320px] min-h-[320px] w-full min-w-0">
-              <ResponsiveContainer
-                width="100%"
-                height="100%"
-                minWidth={0}
-                minHeight={320}
-              >
-                <AreaChart
-                  data={trend}
-                  margin={{ top: 8, right: 16, left: 8, bottom: 8 }}
-                >
-                  <CartesianGrid
-                    stroke="#e5e7eb"
-                    strokeDasharray="0"
-                    vertical={true}
-                    horizontal={true}
-                  />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fontSize: 11, fill: "#6b7280" }}
-                    axisLine={{ stroke: "#e5e7eb" }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    domain={[0, 100]}
-                    ticks={[0, 25, 50, 75, 100]}
-                    tickFormatter={(value: number) => `${value}%`}
-                    tick={{ fontSize: 11, fill: "#6b7280" }}
-                    axisLine={{ stroke: "#e5e7eb" }}
-                    tickLine={false}
-                    label={{
-                      value: "Attendance percentage",
-                      angle: -90,
-                      position: "insideLeft",
-                      offset: 2,
-                      style: {
-                        fontSize: 11,
-                        fill: "#6b7280",
-                        textAnchor: "middle",
-                      },
-                    }}
-                  />
-                  <Tooltip formatter={(value) => [`${value}%`, "Attendance"]} />
-                  <Area
-                    type="linear"
-                    dataKey="rate"
-                    stroke="#4f59c7"
-                    strokeWidth={2}
-                    fill="#cfd4fc"
-                    fillOpacity={0.75}
-                    dot={{ r: 3, fill: "#4f59c7", strokeWidth: 0 }}
-                    activeDot={{ r: 5, fill: "#4f59c7" }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-
-            <p className="mt-2 text-center text-xs text-neutral-500">
-              Live session dates
-            </p>
-          </>
-        )}
-      </section>
-
-      <StudentsTable engagement={engagement} />
-    </>
-  );
-}
-
-/* Each student's month: their engagement, then the classes attended and
-   assignments handed in behind it. */
-function StudentsTable({ engagement }: { engagement: CohortTrackEngagement }) {
-  const students = [...engagement.students].sort((a, b) =>
-    a.student.name.localeCompare(b.student.name),
-  );
-
-  return (
-    <section className="rounded-xl border border-neutral-200/70 bg-white p-5 shadow-2xs sm:p-6">
-      <h2 className="text-base font-semibold text-neutral-900">Students</h2>
-      <p className="mt-0.5 text-xs text-neutral-500">
-        {students.length} enrolled {students.length === 1 ? "student" : "students"}
-      </p>
-
-      {students.length === 0 ? (
-        <p className="mt-6 text-sm text-neutral-500">
-          No students are enrolled in this track yet.
-        </p>
-      ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-neutral-200 text-xs text-neutral-500">
-                <th className="py-2 pr-4 font-medium">Student</th>
-                <th className="py-2 pr-4 font-medium">Engagement</th>
-                <th className="py-2 pr-4 font-medium">Sessions attended</th>
-                <th className="py-2 pr-4 font-medium">Attendance</th>
-                <th className="py-2 pr-4 font-medium">Assignments submitted</th>
-                <th className="py-2 font-medium">Assignments missed</th>
-              </tr>
-            </thead>
-            <tbody>
-              {students.map(({ student, summary }) => (
-                <tr
-                  key={student.studentProfileId}
-                  className="border-b border-neutral-100 last:border-b-0"
-                >
-                  <td className="py-3 pr-4">
-                    <Link
-                      href={`/instructor/students/${student.userId}`}
-                      className="font-medium text-neutral-900 hover:underline"
-                    >
-                      {student.name}
-                    </Link>
-                    <p className="text-xs text-neutral-500">{student.email}</p>
-                  </td>
-                  <td className="py-3 pr-4 font-medium text-neutral-900">
-                    {formatRate(engagementRate(summary))}
-                  </td>
-                  <td className="py-3 pr-4 text-neutral-700">
-                    {summary.sessionsPresent}/{summary.totalSessions}
-                  </td>
-                  <td className="py-3 pr-4 text-neutral-700">
-                    {formatRate(sessionRate(summary))}
-                  </td>
-                  <td className="py-3 pr-4 text-neutral-700">
-                    {summary.assignmentsSubmitted}
-                  </td>
-                  <td className="py-3 text-neutral-700">
-                    {summary.assignmentsMissed}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {generationToast && (
+        <SuccessToast
+          key={`${generationToast.tone}-${generationToast.title}-${generationToast.message}`}
+          {...generationToast}
+          onDismiss={dismissGenerationToast}
+        />
       )}
-    </section>
-  );
-}
-
-function ReportSkeleton() {
-  return (
-    <>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((item) => (
-          <div
-            key={item}
-            className="flex flex-col gap-2 rounded-xl border border-neutral-200/70 bg-white p-5 shadow-2xs"
-          >
-            <Skeleton className="h-7 w-16" />
-            <Skeleton className="h-4 w-28" />
-          </div>
-        ))}
-      </div>
-      <section className="rounded-xl border border-neutral-200/70 bg-white p-5 shadow-2xs sm:p-6">
-        <Skeleton className="h-5 w-40" />
-        <Skeleton className="mt-6 h-[320px] w-full rounded-lg" />
-      </section>
     </>
   );
 }
