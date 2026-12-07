@@ -515,7 +515,7 @@ function EngagementCard() {
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-neutral-100">
             {rate != null && (
               <div
-                className="h-full rounded-full bg-brand-500"
+                className="fill-in h-full rounded-full bg-brand-500"
                 style={{ width: `${Math.round(rate)}%` }}
               />
             )}

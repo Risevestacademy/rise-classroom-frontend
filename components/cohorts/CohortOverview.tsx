@@ -227,7 +227,7 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
                   </span>
                   <span className="h-2 flex-1 overflow-hidden rounded-full bg-brand-100">
                     <span
-                      className={cn("block h-full rounded-full", style.bar)}
+                      className={cn("fill-in block h-full rounded-full", style.bar)}
                       style={{ width: `${row.value}%` }}
                     />
                   </span>
@@ -330,7 +330,14 @@ const gaugeLabels = {
   atRisk: { label: "At risk", className: "text-text-error" },
 } as const;
 
-function HealthGauge({ score: rawScore }: { score: number | null }) {
+/** `label` renames a status, for a single student rather than a cohort. */
+export function HealthGauge({
+  score: rawScore,
+  label,
+}: {
+  score: number | null;
+  label?: Partial<Record<keyof typeof gaugeLabels, string>>;
+}) {
   const score = rawScore === null ? 0 : Math.round(rawScore);
   const status = statusFor(rawScore);
   const radius = 82;
@@ -354,9 +361,15 @@ function HealthGauge({ score: rawScore }: { score: number | null }) {
           fill="none"
           strokeWidth="22"
           strokeLinecap="round"
-          className="stroke-brand-100"
+          className="ring-fill-in stroke-brand-100"
           strokeDasharray={`${arc - filled - gap} ${circumference}`}
           strokeDashoffset={-(filled + gap)}
+          style={
+            {
+              "--fill-from-dash": `${arc - gap} ${circumference}`,
+              "--fill-from-offset": -gap,
+            } as React.CSSProperties
+          }
         />
         <circle
           cx="100"
@@ -365,8 +378,9 @@ function HealthGauge({ score: rawScore }: { score: number | null }) {
           fill="none"
           strokeWidth="22"
           strokeLinecap="round"
-          className="stroke-brand-primary"
+          className="ring-fill-in stroke-brand-primary"
           strokeDasharray={`${filled} ${circumference}`}
+          style={{ "--fill-from-dash": `0 ${circumference}` } as React.CSSProperties}
         />
       </svg>
       <div className="absolute inset-x-0 top-[52px] text-center">
@@ -379,7 +393,7 @@ function HealthGauge({ score: rawScore }: { score: number | null }) {
             status ? gaugeLabels[status].className : "text-text-secondary",
           )}
         >
-          {status ? gaugeLabels[status].label : "Not enough data"}
+          {status ? (label?.[status] ?? gaugeLabels[status].label) : "Not enough data"}
         </p>
       </div>
     </div>

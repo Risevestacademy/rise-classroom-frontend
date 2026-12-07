@@ -152,7 +152,7 @@ export function ContinueLearningCard() {
             className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white"
           >
             <div
-              className="h-full rounded-full bg-brand-300"
+              className="fill-in h-full rounded-full bg-brand-300"
               style={{ width: `${current.percentage}%` }}
             />
           </div>
