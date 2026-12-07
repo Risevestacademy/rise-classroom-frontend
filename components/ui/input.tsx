@@ -41,6 +41,8 @@ type BasicInputProps = Omit<
   leadingIcon?: React.ReactNode
   trailingIcon?: React.ReactNode
   size?: InputSize
+  /** Classes for the bordered box around the input. */
+  wrapperClassName?: string
 }
 
 type PhoneNumberInputProps = { type: "phone-number" } & Omit<
@@ -104,11 +106,12 @@ function Input(props: InputProps) {
     className,
     leadingIcon = defaultLeadingIcon[type],
     trailingIcon,
+    wrapperClassName,
     ...inputProps
   } = props
 
   return (
-    <InputWrapper size={size}>
+    <InputWrapper size={size} className={wrapperClassName}>
       {leadingIcon && (
         <span className="flex shrink-0 items-center justify-center">
           {leadingIcon}
