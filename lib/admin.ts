@@ -1,4 +1,4 @@
-import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, type Envelope, type Paginated } from "@/lib/api";
 import type { OnboardingStatus, Role, UserStatus } from "@/lib/auth";
@@ -26,6 +26,7 @@ export type LearningProgress = {
 export type StudentMembership = {
   cohort?: NamedRef & { year?: string };
   enrollment?: {
+    id?: string;
     status: string;
     track?: NamedRef;
     progress?: LearningProgress;
@@ -54,6 +55,8 @@ export type AdminUser = {
   /** Mentors get this in place of `instructorTrack`. */
   mentorTrack?: InstructorAssignment[];
   studentProfile?: StudentMembership[];
+  /** Mentors only: how many students they mentor. */
+  assignedStudents?: number;
   /**
    * A student's active mentor, or null if they have none. Only on
    * `GET /admin/users/{id}`.
@@ -517,6 +520,8 @@ export function assignmentsFor(user: AdminUser) {
 
 export const adminKeys = {
   users: (filters: UserFilters = {}) => ["admin", "users", filters] as const,
+  userPages: (filters: Omit<UserFilters, "page"> = {}) =>
+    ["admin", "users", "pages", filters] as const,
   user: (id: string) => ["admin", "users", "detail", id] as const,
   userCount: (filters: UserFilters = {}) =>
     ["admin", "users", "count", filters] as const,
@@ -533,6 +538,15 @@ export const adminQueries = {
     queryOptions({
       queryKey: adminKeys.users(filters),
       queryFn: () => listUsers(filters),
+    }),
+
+  /** Users a page at a time, for lists that load more as they're scrolled. */
+  userPages: (filters: Omit<UserFilters, "page"> = {}) =>
+    infiniteQueryOptions({
+      queryKey: adminKeys.userPages(filters),
+      queryFn: ({ pageParam }) => listUsers({ ...filters, page: pageParam }),
+      initialPageParam: 1,
+      getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
     }),
 
   user: (id: string) =>

@@ -118,7 +118,7 @@ export function SettingsRow({
   children,
 }: {
   label: string;
-  description: string;
+  description?: string;
   /* Lets the control name itself after the label. */
   labelId?: string;
   children: React.ReactNode;
@@ -129,9 +129,11 @@ export function SettingsRow({
         <p id={labelId} className="text-base text-text-primary">
           {label}
         </p>
-        <p className="mt-1 font-work text-xs text-text-secondary">
-          {description}
-        </p>
+        {description && (
+          <p className="mt-1 font-work text-xs text-text-secondary">
+            {description}
+          </p>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-6">{children}</div>
     </div>

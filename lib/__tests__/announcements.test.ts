@@ -4,35 +4,34 @@ import {
   audienceLabel,
   inDateRange,
   matchesAudience,
-  type AnnouncementAudience,
+  type AudienceNames,
 } from "@/lib/announcements";
 
-const design = { id: "1", name: "Design" };
-const frontend = { id: "2", name: "Frontend" };
+const names: AudienceNames = {
+  cohorts: new Map([["c1", "Cohort 2026"]]),
+  tracks: new Map([["t1", "Design"]]),
+};
 
 describe("audienceLabel", () => {
-  it.each<[AnnouncementAudience, string]>([
-    [{ type: "EVERYONE" }, "Everyone"],
-    [{ type: "ROLES", roles: ["MENTOR", "STUDENT"] }, "Students, Mentors"],
-    [{ type: "TRACKS", tracks: [design] }, "Design track"],
-    [{ type: "TRACKS", tracks: [design, frontend] }, "Design, Frontend tracks"],
-  ])("labels %j as %s", (audience, label) => {
-    expect(audienceLabel(audience)).toBe(label);
+  it("names the cohort, and the track when there is one", () => {
+    expect(audienceLabel({ cohortId: "c1", trackId: null }, names)).toBe("Cohort 2026");
+    expect(audienceLabel({ cohortId: "c1", trackId: "t1" }, names)).toBe(
+      "Design track · Cohort 2026",
+    );
   });
 });
 
 describe("matchesAudience", () => {
-  const roles: AnnouncementAudience = { type: "ROLES", roles: ["STUDENT"] };
-  const tracks: AnnouncementAudience = { type: "TRACKS", tracks: [design] };
+  const cohort = { cohortId: "c1", trackId: null };
+  const track = { cohortId: "c1", trackId: "t1" };
 
-  it("matches roles, tracks and everyone separately", () => {
-    expect(matchesAudience(roles, "STUDENT")).toBe(true);
-    expect(matchesAudience(roles, "MENTOR")).toBe(false);
-    expect(matchesAudience(tracks, "track:Design")).toBe(true);
-    expect(matchesAudience(tracks, "track:Frontend")).toBe(false);
-    expect(matchesAudience({ type: "EVERYONE" }, "EVERYONE")).toBe(true);
-    expect(matchesAudience(roles, "EVERYONE")).toBe(false);
-    expect(matchesAudience(roles, "all")).toBe(true);
+  it("matches by cohort or by track", () => {
+    expect(matchesAudience(cohort, "all")).toBe(true);
+    expect(matchesAudience(cohort, "cohort:c1")).toBe(true);
+    expect(matchesAudience(track, "cohort:c1")).toBe(true);
+    expect(matchesAudience(cohort, "cohort:c2")).toBe(false);
+    expect(matchesAudience(track, "track:t1")).toBe(true);
+    expect(matchesAudience(cohort, "track:t1")).toBe(false);
   });
 });
 

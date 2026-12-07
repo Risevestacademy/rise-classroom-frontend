@@ -111,7 +111,7 @@ export function TrackCard({
           <p className="mt-3.5 text-xs font-medium text-text-primary">{progress}% Complete</p>
           <div className="mt-1 h-2 overflow-hidden rounded-full bg-brand-100">
             <div
-              className={cn("h-full rounded-full", progressBar[colorKey])}
+              className={cn("fill-in h-full rounded-full", progressBar[colorKey])}
               style={{ width: `${progress}%` }}
             />
           </div>

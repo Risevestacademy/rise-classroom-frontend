@@ -11,7 +11,6 @@ import {
   SettingsSection,
   settingsSelectClass,
 } from "@/components/settings/SettingsSection";
-import { Badge } from "@/components/ui/badge";
 import { MultiSelectInput } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -86,16 +85,8 @@ export function NotificationSettings(): React.JSX.Element {
             description="Choose the channels to use for academy notifications"
             items={notificationChannels}
             isChecked={(key) => record.channels[key as "inApp" | "email"]}
-            isDisabled={(key) =>
-              !record.channelAvailability[key as "inApp" | "email"]
-            }
             onChange={(key, checked) =>
               save.mutate({ channels: { [key]: checked } })
-            }
-            renderExtra={(item) =>
-              !record.channelAvailability[item.key as "inApp" | "email"] && (
-                <Badge variant="light">Coming soon</Badge>
-              )
             }
           />
           <ToggleSection
@@ -139,7 +130,6 @@ function ToggleSection({
   description,
   items,
   isChecked,
-  isDisabled,
   onChange,
   renderExtra,
 }: {
@@ -147,7 +137,6 @@ function ToggleSection({
   description: string;
   items: NotificationToggle[];
   isChecked: (key: string) => boolean;
-  isDisabled?: (key: string) => boolean;
   onChange: (key: string, checked: boolean) => void;
   /* Sits before an item's switch. */
   renderExtra?: (item: NotificationToggle) => React.ReactNode;
@@ -167,7 +156,6 @@ function ToggleSection({
             <SettingsSwitch
               aria-labelledby={labelId}
               checked={isChecked(item.key)}
-              disabled={isDisabled?.(item.key)}
               onCheckedChange={(checked) => onChange(item.key, checked)}
             />
           </SettingsRow>

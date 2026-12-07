@@ -30,7 +30,7 @@ import { DetailRows, DetailSheet } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurriculumScope } from "@/features/curriculum/scope";
 import { formatDate, formatTime } from "@/features/curriculum/mappers";
-import { SubmissionReviewDialog } from "@/features/curriculum/components/SubmissionReview";
+import { SubmissionReviewPanel } from "@/features/curriculum/components/SubmissionReview";
 import {
   submissionBadges,
   submissionTypes,
@@ -507,7 +507,7 @@ function BriefItem({ label, value }: { label: string; value: string }) {
   );
 }
 
-/* Students' submissions, loaded from the API. Opening one shows the work and grading over the sheet. */
+/* Students' submissions, loaded from the API. Opening one swaps the list for its work and grading. */
 function SubmissionsPanel({
   assignment,
   moduleLabel,
@@ -581,16 +581,19 @@ function SubmissionsPanel({
     );
   }
 
+  if (openId) {
+    return (
+      <SubmissionReviewPanel
+        assignment={assignment}
+        moduleLabel={moduleLabel}
+        submissionId={openId}
+        onBack={() => setOpenId(null)}
+      />
+    );
+  }
+
   return (
     <div className="overflow-x-auto">
-      {openId && (
-        <SubmissionReviewDialog
-          assignment={assignment}
-          moduleLabel={moduleLabel}
-          submissionId={openId}
-          onClose={() => setOpenId(null)}
-        />
-      )}
       <table className="w-full min-w-180 text-left text-sm">
         <thead className="bg-neutral-100 text-xs tracking-wider text-neutral-500 uppercase">
           <tr>

@@ -15,9 +15,9 @@ export default function MentorAnnouncementsPage() {
       />
       <Suspense>
         <AnnouncementsScreen
+          sender="mentor"
           description="Share updates with your students and review what has been sent."
           emptyDescription="Announcements you publish to your students will show here."
-          fixedAudience={{ type: "MENTEES" }}
         />
       </Suspense>
     </>

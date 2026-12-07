@@ -5,8 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { api, type Envelope } from "@/lib/api";
-import { sampleAnnouncements } from "@/lib/announcement-sample-data";
+import { api, ApiError, type Envelope } from "@/lib/api";
 
 /** A notification as `/notifications` returns it. */
 export type StudentNotification = {
@@ -15,6 +14,10 @@ export type StudentNotification = {
   body: string;
   /** Free-form on the API, e.g. "ASSIGNMENT_DUE", "ANNOUNCEMENT", "LIVE_CLASS". */
   type: string;
+  /* What the notification is about, e.g. "ANNOUNCEMENT" and the announcement's id. */
+  entityType?: string | null;
+  entityId?: string | null;
+  data?: Record<string, unknown> | null;
   isRead: boolean;
   createdAt: string;
 };
@@ -24,7 +27,8 @@ export type StudentNotifications = {
   unreadCount: number;
 };
 
-export type AnnouncementSenderRole = "PROGRAM_COORDINATOR" | "INSTRUCTOR";
+/* Who can post one: the academy's super admin (the program coordinator), an instructor or a mentor. */
+export type AnnouncementSenderRole = "SUPERADMIN" | "INSTRUCTOR" | "MENTOR";
 
 export type AnnouncementAttachment = {
   id: string;
@@ -34,21 +38,32 @@ export type AnnouncementAttachment = {
   size: number | null;
 };
 
+export type AnnouncementLink = {
+  id: string;
+  /* Null when the sender left the label empty; show the address instead. */
+  label: string | null;
+  url: string;
+};
+
 export type Announcement = {
   id: string;
   title: string;
   /** Plain text; blank lines separate paragraphs. */
   body: string;
   sender: { id: string; name: string; role: AnnouncementSenderRole };
+  /* The API has no pinning yet, so this is always false. */
   isPinned: boolean;
   isRead: boolean;
+  links: AnnouncementLink[];
   attachments: AnnouncementAttachment[];
+  /* When it was published. */
   createdAt: string;
 };
 
 export const senderRoleLabels: Record<AnnouncementSenderRole, string> = {
-  PROGRAM_COORDINATOR: "Program coordinator",
+  SUPERADMIN: "Program coordinator",
   INSTRUCTOR: "Instructor",
+  MENTOR: "Mentor",
 };
 
 export const NOTIFICATIONS_PATH = "/student/notifications";
@@ -60,7 +75,17 @@ export function announcementHref(id: string) {
 
 /** Announcement notifications belong to the Announcements side of the page. */
 export function isAnnouncementNotification(notification: StudentNotification) {
-  return notification.type.toUpperCase().includes("ANNOUNCEMENT");
+  return (
+    notification.type.toUpperCase().includes("ANNOUNCEMENT") ||
+    notification.entityType?.toUpperCase() === "ANNOUNCEMENT"
+  );
+}
+
+/* The announcement a notification was sent for, if it was sent for one. */
+function announcementIdOf(notification: StudentNotification): string | null {
+  if (!isAnnouncementNotification(notification)) return null;
+  const fromData = notification.data?.announcementId;
+  return notification.entityId ?? (typeof fromData === "string" ? fromData : null);
 }
 
 /* ---------------------------------------------------------------- API */
@@ -80,22 +105,98 @@ function markAllNotificationsRead() {
   return api.patch("/notifications/read-all");
 }
 
-/*
- * PENDING-BACKEND(announcements): there is no announcements endpoint yet. In
- * local development the page shows sample announcements so the flow can be
- * reviewed against the design; deployed builds show the empty state. Swap
- * these for `api.get("/announcements")` / `api.get("/announcements/:id")`
- * once it exists.
- */
-const useSampleAnnouncements = process.env.NODE_ENV === "development";
+/* An announcement as `/announcements` returns it. */
+type ApiAnnouncement = {
+  id: string;
+  title: string;
+  description: string;
+  authorRole: AnnouncementSenderRole;
+  author: { id: string; firstName: string; lastName: string };
+  publishedAt: string | null;
+  createdAt: string;
+  links: AnnouncementLink[];
+  attachments: {
+    id: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    downloadUrl: string;
+  }[];
+};
 
-async function getAnnouncements(): Promise<Announcement[]> {
-  return useSampleAnnouncements ? sampleAnnouncements() : [];
+type ApiAnnouncementPage = {
+  items: ApiAnnouncement[];
+  page: number;
+  totalPages: number;
+};
+
+/* Downloads need the student's session cookie, so a backend path goes through
+   the same proxy as every other API call. */
+function downloadHref(downloadUrl: string) {
+  if (/^https?:\/\//.test(downloadUrl)) return downloadUrl;
+  const base = process.env.NEXT_PUBLIC_API_URL ?? "/api/backend";
+  const path = downloadUrl.replace(/^\/api\/v1(?=\/)/, "");
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+/* Read state comes from each announcement's inbox notification, so it's false
+   here and filled in by `useAnnouncements`. */
+function toAnnouncement(item: ApiAnnouncement): Announcement {
+  return {
+    id: item.id,
+    title: item.title,
+    body: item.description,
+    sender: {
+      id: item.author.id,
+      name: `${item.author.firstName} ${item.author.lastName}`.trim(),
+      role: item.authorRole,
+    },
+    isPinned: false,
+    isRead: false,
+    links: item.links ?? [],
+    attachments: (item.attachments ?? []).map((file) => ({
+      id: file.id,
+      name: file.fileName,
+      url: downloadHref(file.downloadUrl),
+      mimeType: file.mimeType,
+      size: file.sizeBytes ?? null,
+    })),
+    createdAt: item.publishedAt ?? item.createdAt,
+  };
+}
+
+const announcementPageLimit = 100;
+
+/* Every published announcement the student can see, newest first. The
+   Announcements tab filters and counts the whole list, so every page is read. */
+async function getAnnouncements(): Promise<Announcement[]> {
+  const items: ApiAnnouncement[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const { data } = await api.get<Envelope<ApiAnnouncementPage>>("/announcements", {
+      query: { page, limit: announcementPageLimit },
+    });
+    items.push(...data.items);
+    totalPages = data.totalPages;
+    page += 1;
+  } while (page <= totalPages);
+  return items
+    .map(toAnnouncement)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/* Null when it's gone or not the student's to see. */
 async function getAnnouncement(id: string): Promise<Announcement | null> {
-  const items = await getAnnouncements();
-  return items.find((item) => item.id === id) ?? null;
+  try {
+    const { data } = await api.get<Envelope<ApiAnnouncement>>(`/announcements/${id}`);
+    return toAnnouncement(data);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export const studentNotificationKeys = {
@@ -171,21 +272,37 @@ export function useStudentNotifications() {
   };
 }
 
-/** Announcements for the student's cohort and a way to mark them read. */
-export function useAnnouncements() {
-  const queryClient = useQueryClient();
-  const query = useQuery(studentNotificationQueries.announcements());
-  const announcements = query.data ?? [];
+/* Each announcement's inbox notification, by announcement id. */
+function notificationsByAnnouncement(notifications: StudentNotification[]) {
+  const byAnnouncement = new Map<string, StudentNotification>();
+  for (const notification of notifications) {
+    const id = announcementIdOf(notification);
+    if (id && !byAnnouncement.has(id)) byAnnouncement.set(id, notification);
+  }
+  return byAnnouncement;
+}
 
-  /* PENDING-BACKEND(announcements): read state is only kept in the cache. */
+/**
+ * Announcements for the student's cohort and track, and a way to mark them
+ * read. An announcement has no read state of its own: publishing one sends
+ * each student an inbox notification, and that notification's read state is
+ * the announcement's. One without a notification in the student's recent
+ * inbox counts as read, so it never shows as new forever.
+ */
+export function useAnnouncements() {
+  const query = useQuery(studentNotificationQueries.announcements());
+  const inbox = useStudentNotifications();
+  const linked = notificationsByAnnouncement(inbox.notifications);
+  const announcements = (query.data ?? []).map((item) => ({
+    ...item,
+    isRead: linked.get(item.id)?.isRead ?? true,
+  }));
+
+  /* Without an id, `useStudentNotifications().markRead()` already marks everything read. */
   function markRead(id?: string) {
-    queryClient.setQueryData<Announcement[]>(
-      studentNotificationKeys.announcements(),
-      (current) =>
-        current?.map((item) =>
-          id === undefined || item.id === id ? { ...item, isRead: true } : item,
-        ),
-    );
+    if (id === undefined) return;
+    const notification = linked.get(id);
+    if (notification && !notification.isRead) inbox.markRead(notification.id);
   }
 
   return {
@@ -196,6 +313,23 @@ export function useAnnouncements() {
     refetch: query.refetch,
     markRead,
   };
+}
+
+/* One announcement, with its read state from its inbox notification. */
+export function useAnnouncement(id: string) {
+  const query = useQuery(studentNotificationQueries.announcement(id));
+  const inbox = useStudentNotifications();
+  const notification = notificationsByAnnouncement(inbox.notifications).get(id);
+  const announcement = query.data && {
+    ...query.data,
+    isRead: notification?.isRead ?? true,
+  };
+
+  function markRead() {
+    if (notification && !notification.isRead) inbox.markRead(notification.id);
+  }
+
+  return { query, announcement, markRead };
 }
 
 /* ------------------------------------------------------------ display */

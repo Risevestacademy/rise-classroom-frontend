@@ -207,7 +207,7 @@ function CohortCard({
       </p>
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-brand-100">
         <div
-          className="h-full rounded-full bg-brand-primary"
+          className="fill-in h-full rounded-full bg-brand-primary"
           style={{ width: `${cohort.progress}%` }}
         />
       </div>

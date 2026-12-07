@@ -43,6 +43,7 @@ function SelectField({
   onChange,
   placeholder,
   required = false,
+  disabled = false,
 }: {
   label: string;
   optionalLabel?: string;
@@ -51,6 +52,7 @@ function SelectField({
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-neutral-800">

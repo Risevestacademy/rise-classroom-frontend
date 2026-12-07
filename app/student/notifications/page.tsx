@@ -50,8 +50,9 @@ const tabs: { value: Tab; label: string }[] = [
 
 const senderFilters: { value: SenderFilter; label: string }[] = [
   { value: "all", label: "All senders" },
-  { value: "PROGRAM_COORDINATOR", label: "Program coordinator" },
+  { value: "SUPERADMIN", label: "Program coordinator" },
   { value: "INSTRUCTOR", label: "Instructors" },
+  { value: "MENTOR", label: "Mentors" },
 ];
 
 function toTab(value: string | null): Tab {
@@ -309,7 +310,7 @@ function AnnouncementList({
         description={
           announcements.length > 0
             ? "No announcements from this sender yet."
-            : "Announcements from your program coordinator and instructors will appear here."
+            : "Announcements from your program coordinator, instructors and mentors will appear here."
         }
       />
     );

@@ -128,6 +128,8 @@ export type WeeklyTask = {
   reviewedAt?: string | null;
   feedback?: string | null;
   topic?: { id: string; title?: string } | null;
+  /** Whoever assigned the task: an instructor, or the student's mentor. */
+  instructor?: { id: string; name?: string } | null;
 };
 
 export type WeeklyTaskFilters = {

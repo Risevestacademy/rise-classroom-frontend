@@ -1,8 +1,6 @@
 // PENDING-BACKEND: the admin API has no learning item,
-// activity, attendance, assignment or notes data for a student
+// activity, assignment or notes data for a student
 // yet, so these tabs show the design's sample content until it does.
-
-import type { AttendanceStatus } from "./overview-data";
 
 export type LearningItemStatus =
   "attended" | "absent" | "graded" | "pending" | "notSubmitted";
@@ -80,106 +78,6 @@ export const activitySummary = [
   ],
 ];
 
-/** Sample sessions by "YYYY-M" (month is 0-based) and day of the month. */
-export const attendanceByMonth: Record<
-  string,
-  Record<number, { status: AttendanceStatus; multiple?: boolean }>
-> = {
-  "2026-8": {
-    2: { status: "attended", multiple: true },
-    5: { status: "attended" },
-    7: { status: "absent" },
-    8: { status: "absent" },
-    11: { status: "attended" },
-    12: { status: "attended", multiple: true },
-    14: { status: "attended" },
-    16: { status: "attended" },
-    18: { status: "attended" },
-    19: { status: "absent" },
-    24: { status: "attended", multiple: true },
-  },
-  "2026-9": {
-    3: { status: "attended" },
-    5: { status: "absent" },
-    6: { status: "absent" },
-    9: { status: "attended" },
-    10: { status: "attended" },
-    12: { status: "attended", multiple: true },
-    14: { status: "attended" },
-    16: { status: "attended", multiple: true },
-    17: { status: "absent" },
-    22: { status: "attended" },
-    29: { status: "attended" },
-  },
-};
-
-export type AssignmentStatus =
-  | "notSubmitted"
-  | "submitted"
-  | "awaitingGrading"
-  | "graded"
-  | "overdue";
-
-export const assignments: {
-  id: string;
-  title: string;
-  kind: string;
-  module: string;
-  moduleName: string;
-  /** ISO date, so the due date filter can compare it with today. */
-  due: string;
-  dueContext: string;
-  status: AssignmentStatus;
-  /** Graded assignments only. */
-  score?: number;
-  outOf?: number;
-}[] = [
-  {
-    id: "a1",
-    title: "Visual Hierarchy",
-    kind: "Project · Individual",
-    module: "Module 1",
-    moduleName: "Introduction to Design",
-    due: "2026-10-12",
-    dueContext: "After lesson 3",
-    status: "graded",
-    score: 85,
-    outOf: 100,
-  },
-  {
-    id: "a2",
-    title: "User Research Report",
-    kind: "Report · Individual",
-    module: "Module 2",
-    moduleName: "User Research",
-    due: "2026-10-21",
-    dueContext: "After lesson 4",
-    status: "submitted",
-  },
-  {
-    id: "a3",
-    title: "Visual Hierarchy",
-    kind: "Project · Individual",
-    module: "Module 1",
-    moduleName: "Introduction to Design",
-    due: "2026-10-12",
-    dueContext: "After lesson 3",
-    status: "overdue",
-  },
-  {
-    id: "a4",
-    title: "Visual Hierarchy",
-    kind: "Project · Individual",
-    module: "Module 1",
-    moduleName: "Introduction to Design",
-    due: "2026-10-12",
-    dueContext: "After lesson 3",
-    status: "graded",
-    score: 92,
-    outOf: 100,
-  },
-];
-
 export const profileNotes: {
   id: string;
   title: string;
@@ -208,28 +106,3 @@ export const profileNotes: {
     pinned: false,
   },
 ];
-
-export type AttendanceSession = {
-  name: string;
-  time: string;
-  status: "attended" | "absent";
-};
-
-/** The sessions behind a day on the attendance calendar, as in the design. */
-export function sessionsOn(day: {
-  status: AttendanceStatus;
-  multiple?: boolean;
-}): AttendanceSession[] {
-  if (day.status === "none") return [];
-  const liveClass: AttendanceSession = {
-    name: "Rise Academy live class",
-    time: "6:00 PM – 8:00 PM",
-    status: day.status,
-  };
-  if (!day.multiple) return [liveClass];
-  return [
-    liveClass,
-    { name: "Mentorship session", time: "6:00 PM – 8:00 PM", status: "absent" },
-    { name: "Sprint session", time: "9:00 PM – 10:00 PM", status: "absent" },
-  ];
-}

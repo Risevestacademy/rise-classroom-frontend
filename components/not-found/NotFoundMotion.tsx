@@ -7,7 +7,6 @@ import {
   SplitText,
   useGSAP,
 } from "@/components/landing/motion/gsap";
-import { magneticButtons } from "@/components/landing/motion/interactions";
 
 /**
  * Motion for the 404 page: the squares pop in around the text, then drift,
@@ -106,11 +105,9 @@ export function NotFoundMotion() {
         });
       };
       window.addEventListener("pointermove", onMove);
-      const cleanupMagnetic = magneticButtons();
 
       return () => {
         window.removeEventListener("pointermove", onMove);
-        cleanupMagnetic();
       };
     });
   });

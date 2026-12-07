@@ -34,10 +34,12 @@ import {
 import { sessionQuery } from "@/lib/session-query";
 import { cn } from "@/lib/utils";
 
+/* A null `passwordHref` leaves out the Security block, for areas that give
+   security its own page. */
 export function PersonalProfile({
   passwordHref = profileRoutes.password,
 }: {
-  passwordHref?: string;
+  passwordHref?: string | null;
 }) {
   const { data: me, isPending, isError } = useQuery(profileQueries.me());
   const [editing, setEditing] = React.useState(false);
@@ -78,12 +80,12 @@ export function PersonalProfile({
             ]}
           />
 
-          <section className="mt-8 max-w-[609px]">
-            <h3 className="text-lg font-medium text-text-primary">Security</h3>
-            <div className={cn(settingsCardClass, "mt-3 px-4 py-2")}>
-              <SettingsLinkRow href={passwordHref} label="Password" />
-            </div>
-          </section>
+          {passwordHref && (
+            <PasswordSecuritySection
+              passwordHref={passwordHref}
+              className="mt-8"
+            />
+          )}
 
           {/* Remounts on open so the form starts from the saved profile. */}
           {editing && (
@@ -92,6 +94,24 @@ export function PersonalProfile({
         </>
       )}
     </>
+  );
+}
+
+/* The Security heading and its link to the change password page. */
+export function PasswordSecuritySection({
+  passwordHref,
+  className,
+}: {
+  passwordHref: string;
+  className?: string;
+}) {
+  return (
+    <section className={cn("max-w-[609px]", className)}>
+      <h3 className="text-lg font-medium text-text-primary">Security</h3>
+      <div className={cn(settingsCardClass, "mt-3 px-4 py-2")}>
+        <SettingsLinkRow href={passwordHref} label="Password" />
+      </div>
+    </section>
   );
 }
 
