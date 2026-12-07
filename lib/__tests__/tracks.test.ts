@@ -2,83 +2,63 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 
 import { averageProgress, trackQueries } from "@/lib/tracks";
-import { envelope, mockApi, reply } from "@/test/utils";
+import { envelope, mockApi } from "@/test/utils";
 
 afterEach(() => vi.unstubAllGlobals());
 
-function student(id: string, cohortId: string, trackId: string, percentage?: number) {
-  return envelope({
-    id,
-    studentProfile: [
-      {
-        cohort: { id: cohortId, name: "Cohort" },
-        enrollment: [
-          {
-            status: "ENROLLED",
-            track: { id: trackId, name: "Track" },
-            ...(percentage === undefined
-              ? {}
-              : { progress: { completedLessons: percentage / 10, totalLessons: 10, percentage } }),
-          },
-        ],
-      },
-    ],
-  });
-}
+const row = (userId: string, cohortId: string, done: number, total: number) => ({
+  userId,
+  name: userId,
+  email: `${userId}@example.com`,
+  image: null,
+  totalLessons: total,
+  completedLessons: done,
+  percentage: total === 0 ? null : Math.round((done / total) * 100),
+  enrollments: [
+    {
+      enrollmentId: `e-${userId}`,
+      studentProfileId: `sp-${userId}`,
+      cohort: { id: cohortId, name: "Cohort" },
+      track: { id: "t1", name: "Track" },
+      totalLessons: total,
+      completedLessons: done,
+      percentage: total === 0 ? null : Math.round((done / total) * 100),
+    },
+  ],
+});
 
 describe("averageProgress", () => {
   it("weighs every student the same, and is 0 with nobody on the track", () => {
-    const row = (percentage: number) => ({
+    const summary = (percentage: number) => ({
       userId: String(percentage),
       completedLessons: 0,
       totalLessons: 10,
       percentage,
     });
-    expect(averageProgress([row(100), row(50), row(0)])).toBe(50);
+    expect(averageProgress([summary(100), summary(50), summary(0)])).toBe(50);
     expect(averageProgress([])).toBe(0);
   });
 });
 
 describe("trackQueries.progress", () => {
-  it("reads each student's progress on this track in this cohort", async () => {
-    mockApi({
-      "GET /admin/users/u1": student("u1", "c1", "t1", 40),
-      // Progress on another cohort's enrolment doesn't count.
-      "GET /admin/users/u2": student("u2", "other", "t1", 90),
-      // Not started yet: no progress object.
-      "GET /admin/users/u3": student("u3", "c1", "t1"),
+  it("reads the track's students in one request, counting only this cohort", async () => {
+    const api = mockApi({
+      "GET /admin/students/curriculum-progress": envelope({
+        items: [row("u1", "c1", 4, 10), row("u2", "other", 9, 10), row("u3", "c1", 0, 0)],
+        page: 1,
+        limit: 100,
+        total: 3,
+        totalPages: 1,
+      }),
     });
 
-    const rows = await new QueryClient().fetchQuery(
-      trackQueries.progress("t1", "c1", ["u1", "u2", "u3"]),
-    );
+    const rows = await new QueryClient().fetchQuery(trackQueries.progress("t1", "c1"));
 
-    expect(rows.map((row) => row.percentage)).toEqual([40, 0, 0]);
+    expect(rows.map((item) => item.percentage)).toEqual([40, 0, 0]);
     expect(rows[0]).toMatchObject({ userId: "u1", completedLessons: 4, totalLessons: 10 });
-  });
-});
-
-describe("trackQueries.progress when some students fail to load", () => {
-  it("leaves them out of the average instead of failing the track", async () => {
-    mockApi({
-      "GET /admin/users/u1": student("u1", "c1", "t1", 60),
-      "GET /admin/users/u2": reply(404),
-    });
-
-    const rows = await new QueryClient().fetchQuery(
-      trackQueries.progress("t1", "c1", ["u1", "u2"]),
-    );
-
-    expect(rows[1]).toMatchObject({ userId: "u2", unknown: true });
-    expect(averageProgress(rows)).toBe(60);
-  });
-
-  it("fails when nobody's progress could be loaded", async () => {
-    mockApi({ "GET /admin/users/u1": reply(404) });
-
-    await expect(
-      new QueryClient().fetchQuery(trackQueries.progress("t1", "c1", ["u1"])),
-    ).rejects.toThrow();
+    const url = api.urls("GET /admin/students/curriculum-progress")[0];
+    expect(url.searchParams.get("cohortId")).toBe("c1");
+    expect(url.searchParams.get("trackId")).toBe("t1");
   });
 });
 

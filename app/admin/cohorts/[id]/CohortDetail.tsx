@@ -359,7 +359,7 @@ export function CohortDetail({
               }
             />
           ) : (
-            <CohortTracks tracks={cohort.trackList} />
+            <CohortTracks cohortId={cohort.id} tracks={cohort.trackList} />
           ))}
         {tab === "students" && cohort.studentList.length === 0 && (
           <CohortEmptyState

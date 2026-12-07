@@ -142,9 +142,6 @@ function TrackCardItem({
       active={track.status === "ACTIVE"}
       students={stats.studentCount}
       progress={stats.progress}
-      progressMessage={
-        stats.progressNotLoaded ? "Open the track to see progress" : undefined
-      }
       colorKey={trackKeyFor(track.name, index)}
       href={`/admin/tracks/${track.id}`}
       menu={<EditTrackDialog trackId={track.id} trackName={track.name} />}
