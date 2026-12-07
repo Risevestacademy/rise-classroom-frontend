@@ -68,8 +68,8 @@ const studentStatusPill: Record<
   "success" | "warning" | "error"
 > = {
   onTrack: "success",
-  atRisk: "warning",
-  needsAttention: "error",
+  atRisk: "error",
+  needsAttention: "warning",
 };
 
 /** The cohort's students, each with how they're doing from their engagement. */
@@ -87,7 +87,7 @@ function CohortStudents({ cohort }: { cohort: CohortDetailData }) {
       columns={[
         { header: "Track", width: "w-[210px]", cell: (row) => row.track },
         {
-          header: "Status",
+          header: "Health status",
           width: "w-[159px]",
           cell: (row) => {
             if (health.isPending) return <Skeleton className="h-6 w-20 rounded-full" />;

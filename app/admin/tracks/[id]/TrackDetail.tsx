@@ -393,7 +393,7 @@ function ProgressTab({ stats }: { stats: Stats }) {
                   <div className="flex w-full items-center gap-3 sm:w-56">
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-brand-100">
                       <div
-                        className="h-full rounded-full bg-brand-primary"
+                        className="fill-in h-full rounded-full bg-brand-primary"
                         style={{ width: `${row.percentage}%` }}
                       />
                     </div>
