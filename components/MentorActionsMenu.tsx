@@ -9,7 +9,12 @@ import { MoreHorizontal, MoreVertical } from "@/assets/icons";
 import { EditUserDialog } from "@/components/EditUserDialog";
 import { AssignStudentsDialog } from "@/components/MentorAssignmentDialogs";
 import { buttonVariants } from "@/components/ui/button";
-import { getUpdateUserErrorMessage, updateUser } from "@/lib/admin";
+import {
+  getResendInviteErrorMessage,
+  getUpdateUserErrorMessage,
+  resendInvite,
+  updateUser,
+} from "@/lib/admin";
 import type { Mentor } from "@/lib/mentors";
 import { sessionQuery } from "@/lib/session-query";
 import { cn } from "@/lib/utils";
@@ -23,7 +28,7 @@ export const actionsMenuItemClass =
 /**
  * The mentor or instructor actions menu: the "…" on a list row, or the "⋮"
  * button on their profile, which leaves out View profile. Only mentors can be
- * assigned students.
+ * assigned students, and only people who haven't accepted yet get Resend invite.
  */
 export function MentorActionsMenu({
   mentor,
@@ -39,6 +44,7 @@ export function MentorActionsMenu({
   const canManage = session?.user.role === "SUPERADMIN";
   const isMentor = mentor.user.role !== "INSTRUCTOR";
   const noun = isMentor ? "mentor" : "instructor";
+  const isInvited = mentor.user.onboardingStatus === "INVITED";
 
   // Suspending the account is how they're deactivated; Edit can
   // set them back to active.
@@ -47,10 +53,17 @@ export function MentorActionsMenu({
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
   });
+  const resend = useMutation({ mutationFn: () => resendInvite(mentor.id) });
 
   return (
     <>
-      <Menu.Root onOpenChange={(open) => open && deactivate.reset()}>
+      <Menu.Root
+        onOpenChange={(open) => {
+          if (!open) return;
+          deactivate.reset();
+          resend.reset();
+        }}
+      >
         <Menu.Trigger
           aria-label={`${mentor.name} actions`}
           className={
@@ -93,6 +106,26 @@ export function MentorActionsMenu({
                   className={actionsMenuItemClass}
                 >
                   Assign students
+                </Menu.Item>
+              )}
+              {isInvited && (
+                <Menu.Item
+                  className={cn(
+                    actionsMenuItemClass,
+                    resend.isError && "text-text-error",
+                    resend.isSuccess && "text-text-success",
+                  )}
+                  disabled={!canManage || resend.isPending}
+                  closeOnClick={false}
+                  onClick={() => resend.mutate()}
+                >
+                  {resend.isPending
+                    ? "Sending…"
+                    : resend.isSuccess
+                      ? "Invite resent"
+                      : resend.isError
+                        ? getResendInviteErrorMessage(resend.error)
+                        : "Resend invite"}
                 </Menu.Item>
               )}
               <Menu.Item
