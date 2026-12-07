@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      // The landing page, sign-up, sign-in and privacy policy (see sitemap.ts).
+      // The landing page, pricing and legal pages are listed in sitemap.ts.
       allow: "/",
       // Signed-in areas, invite and reset links, and internal previews have
       // nothing for crawlers.
@@ -24,7 +24,6 @@ export default function robots(): MetadataRoute.Robots {
         "/api/",
         "/sign-in",
         "/sign-up",
-        "/privacy-policy",
         "/forgot-password",
         "/showcase/demo/",
         "/mascot-preview/",
