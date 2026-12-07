@@ -206,7 +206,7 @@ export type GenerateReportPayload = {
 };
 
 export type ReportFilters = {
-  page?: number;  
+  page?: number;
   limit?: number;
   type?: ReportType;
   status?: ReportStatus;
@@ -237,21 +237,18 @@ export type ReportRecord = {
   createdAt?: string;
   updatedAt?: string;
   completedAt?: string | null;
-  [key: string]: unknown;
 };
 
 export type ReportDownload = {
   signedUrl?: string;
   downloadUrl?: string;
   url?: string;
-  [key: string]: unknown;
 };
 
 export type ReportShare = {
   shareToken: string;
   shareUrl?: string;
   url?: string;
-  [key: string]: unknown;
 };
 
 async function listMyTracks() {
