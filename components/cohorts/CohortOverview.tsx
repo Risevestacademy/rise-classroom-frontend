@@ -65,6 +65,7 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
     cohort.id,
     cohort.trackList.map((track) => track.id),
     cohort.status !== "upcoming",
+    { withActivity: true },
   );
   const known = !health.isPending && !health.error;
   const students = health.students;
@@ -76,7 +77,7 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
       : `${Math.round((value / students.length) * 100)}% of the cohort`;
   const onTrack = count((student) => student.status === "onTrack");
   const atRisk = count((student) => student.status === "atRisk");
-  const inactive = count((student) => student.inactive);
+  const inactive = count((student) => student.inactive === true);
 
   // PENDING-BACKEND: there's no curriculum progress or completion yet, so
   // those stay at 0.
