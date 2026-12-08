@@ -153,17 +153,32 @@ describe("NotesTab", () => {
   it("lets anyone pin, but only the author edit", async () => {
     const api = mockApi({
       ...session("u-instructor", "INSTRUCTOR"),
-      "GET /instructor/enrollments/e1/notes": page([makeNote()]),
+      "GET /instructor/enrollments/e1/notes": page([
+        makeNote(),
+        makeNote({
+          id: "n2",
+          authorId: "u-instructor",
+          author: { id: "u-instructor", name: "Ivy Ike", firstName: "Ivy", lastName: "Ike" },
+          body: "My own note\n\nText.",
+        }),
+      ]),
       "PATCH /instructor/student-enrollment-notes/n1/pin": envelope(makeNote({ isPinned: true })),
     });
     const { user, invalidate } = renderWithClient(
       <NotesTab scope="instructor" enrollmentId="e1" />,
     );
 
-    await user.click(await screen.findByRole("button", { name: "Needs API support options" }));
+    // Their own note offers Edit once the session has loaded.
+    await user.click(await screen.findByRole("button", { name: "My own note options" }));
+    await screen.findByRole("menuitem", { name: "Edit note" });
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Needs API support options" }));
+    const pin = await screen.findByRole("menuitem", { name: "Pin note" });
     expect(screen.queryByRole("menuitem", { name: "Edit note" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Delete note" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("menuitem", { name: "Pin note" }));
+    await user.click(pin);
 
     await vi.waitFor(() =>
       expect(api.bodies("PATCH /instructor/student-enrollment-notes/n1/pin")).toEqual([
@@ -184,9 +199,9 @@ describe("NotesTab", () => {
     const { user } = renderWithClient(<NotesTab scope="mentor" enrollmentId="e1" />);
 
     await user.click(await screen.findByRole("button", { name: "Needs API support options" }));
-    await user.click(screen.getByRole("menuitem", { name: "Edit note" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit note" }));
 
-    const title = screen.getByRole("textbox", { name: /title/i });
+    const title = await screen.findByRole("textbox", { name: /title/i });
     expect(title).toHaveValue("Needs API support");
     const save = screen.getByRole("button", { name: "Save changes" });
     expect(save).toBeDisabled();
@@ -210,8 +225,8 @@ describe("NotesTab", () => {
     const { user } = renderWithClient(<NotesTab scope="admin" enrollmentId="e1" />);
 
     await user.click(await screen.findByRole("button", { name: "Needs API support options" }));
-    expect(screen.queryByRole("menuitem", { name: "Edit note" })).not.toBeInTheDocument();
     const remove = await screen.findByRole("menuitem", { name: "Delete note" });
+    expect(screen.queryByRole("menuitem", { name: "Edit note" })).not.toBeInTheDocument();
     expect(remove).toHaveClass("text-text-error");
     await user.click(remove);
 
