@@ -17,6 +17,12 @@ import {
   toUpcomingSession,
   upcomingRange,
 } from "@/lib/live-sessions";
+import {
+  curriculumProgressQueries,
+  progressForTargets,
+  type EnrollmentCurriculumProgress,
+  type ProgressTarget,
+} from "@/lib/curriculum-progress";
 import { mentorQueries } from "@/lib/mentors";
 import { useCurrentMinute } from "@/lib/use-current-minute";
 
@@ -40,21 +46,6 @@ export function useStudentProfileId(student: AdminUser) {
     isPending: mentorId.length > 0 && mentees.isPending,
     error: mentees.error,
   };
-}
-
-type LessonProgress = { lessonId: string; completed: boolean };
-
-async function listCompletedLessons(studentProfileId: string) {
-  const ids = new Set<string>();
-  for (let page = 1, totalPages = 1; page <= totalPages; page++) {
-    const { data } = await api.get<Envelope<Paginated<LessonProgress>>>(
-      "/admin/progress",
-      { query: { studentProfileId, completed: true, page, limit: 100 } },
-    );
-    for (const item of data.items) if (item.completed) ids.add(item.lessonId);
-    totalPages = data.totalPages;
-  }
-  return ids;
 }
 
 /** The cohort's curriculum for the track, preferring a published one. */
@@ -111,13 +102,6 @@ export const studentProfileQueries = {
       enabled: enrollmentId.length > 0,
     }),
 
-  completedLessons: (studentProfileId: string) =>
-    queryOptions({
-      queryKey: ["admin", "progress", studentProfileId] as const,
-      queryFn: () => listCompletedLessons(studentProfileId),
-      enabled: studentProfileId.length > 0,
-    }),
-
   curriculumId: (cohortId: string, trackId: string) =>
     queryOptions({
       queryKey: ["admin", "student-curriculum", cohortId, trackId] as const,
@@ -138,87 +122,48 @@ export type ModuleProgress = {
   progress: number | null;
 };
 
-export type StudentProgress = {
-  overall: number | null;
-  modules: ModuleProgress[];
-};
-
 export const lessonCount = (total: number) =>
   `${total} ${total === 1 ? "lesson" : "lessons"}`;
 
-const percent = (completed: number, total: number) =>
-  total === 0 ? null : Math.round((completed / total) * 100);
-
-/**
- * Lessons completed out of each published module's lessons. Without
- * `completedLessons` the modules are listed with no progress.
- */
-export function studentProgress(
-  modules: CurriculumModule[],
-  completedLessons?: Set<string>,
-): StudentProgress {
-  const published = modules.filter((module) => module.status === "PUBLISHED");
-  const rows = published.map((module, index) => {
-    const total = module.lessons.length;
-    const completed = module.lessons.filter((lesson) =>
-      completedLessons?.has(lesson.id),
-    ).length;
-    return {
+/** The modules of an enrollment's curricula, in the API's order. */
+export function toModuleProgress(
+  progress: EnrollmentCurriculumProgress,
+): ModuleProgress[] {
+  return progress.curricula
+    .flatMap((curriculum) => curriculum.modules)
+    .map((module, index) => ({
       id: module.id,
       label: `Module ${index + 1}`,
       name: module.title,
-      description: module.description,
-      completed,
-      total,
-      progress: completedLessons ? percent(completed, total) : null,
-    };
-  });
-  const sum = (key: "completed" | "total") =>
-    rows.reduce((count, row) => count + row[key], 0);
-
-  return {
-    overall: completedLessons ? percent(sum("completed"), sum("total")) : null,
-    modules: rows,
-  };
+      description: module.description ?? "",
+      completed: module.completedLessons,
+      total: module.totalLessons,
+      progress: module.percentage,
+    }));
 }
 
-/**
- * The student's progress through their first track's curriculum. The overall
- * figure and lesson counts are the API's for that enrollment. PENDING-BACKEND:
- * admins can't read which lessons a student has completed (`/admin/progress`
- * stays empty even for students with completed lessons), so the modules are
- * listed with their lesson counts but no progress.
- */
+/** The student's progress through their first track's curriculum, module by module. */
 export function useStudentProgress(student: AdminUser) {
-  const membership = student.studentProfile?.[0];
-  const enrollment = membership?.enrollment?.[0];
-  const cohortId = membership?.cohort?.id ?? "";
-  const trackId = enrollment?.track?.id ?? "";
-
-  const curriculum = useQuery(
-    studentProfileQueries.curriculumId(cohortId, trackId),
-  );
-  const curriculumId = curriculum.data ?? "";
-  const modules = useQuery({
-    ...curriculumApis.admin.queries.modules(curriculumId),
-    enabled: curriculumId.length > 0,
-  });
-
-  const isPending =
-    (cohortId.length > 0 && trackId.length > 0 && curriculum.isPending) ||
-    (curriculumId.length > 0 && modules.isPending);
-  const lessons = enrollment?.progress ?? student.learningProgress ?? null;
+  const enrollmentId = student.studentProfile?.[0]?.enrollment?.[0]?.id ?? "";
+  const query = useQuery(curriculumProgressQueries.enrollment(enrollmentId));
+  const data = query.data;
 
   return {
-    isPending,
-    error: curriculum.error ?? modules.error,
-    progress: isPending
-      ? undefined
-      : {
-          ...studentProgress(modules.data ?? []),
-          overall: lessons?.percentage ?? null,
-          lessons,
-        },
+    isPending: enrollmentId.length > 0 && query.isPending,
+    error: query.error,
+    progress: data
+      ? {
+          overall: data.percentage,
+          modules: toModuleProgress(data),
+          lessons: {
+            completedLessons: data.completedLessons,
+            totalLessons: data.totalLessons,
+            percentage: data.percentage ?? 0,
+          },
+        }
+      : enrollmentId
+        ? undefined
+        : { overall: null, modules: [] as ModuleProgress[], lessons: null },
   };
 }
 
@@ -453,58 +398,17 @@ export function useStudentDeadlines(student: AdminUser) {
   };
 }
 
-export type ProgressTarget = {
-  profileId: string;
-  cohortId: string;
-  trackId: string;
-};
-
-const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
-
 /**
- * Overall progress for several students, by profile id. A student is missing
- * from the map until everything their figure needs has loaded.
+ * Overall progress for several students, by profile id, counting only the
+ * cohort and track each target names. A student is missing from the map until
+ * the academy's progress has loaded.
  */
 export function useOverallProgress(targets: ProgressTarget[]) {
-  const scopes = unique(targets.map((t) => `${t.cohortId}:${t.trackId}`));
-  const curricula = useQueries({
-    queries: scopes.map((scope) => {
-      const [cohortId, trackId] = scope.split(":");
-      return studentProfileQueries.curriculumId(cohortId, trackId);
-    }),
+  const query = useQuery({
+    ...curriculumProgressQueries.students(),
+    enabled: targets.length > 0,
   });
-  const curriculumFor = new Map(
-    scopes.map((scope, index) => [scope, curricula[index].data]),
-  );
-
-  const curriculumIds = unique(
-    [...curriculumFor.values()].map((id) => id ?? ""),
-  );
-  const moduleLists = useQueries({
-    queries: curriculumIds.map((id) => curriculumApis.admin.queries.modules(id)),
-  });
-  const modulesFor = new Map(
-    curriculumIds.map((id, index) => [id, moduleLists[index].data]),
-  );
-
-  const profileIds = unique(targets.map((t) => t.profileId));
-  const completed = useQueries({
-    queries: profileIds.map((id) => studentProfileQueries.completedLessons(id)),
-  });
-  const completedFor = new Map(
-    profileIds.map((id, index) => [id, completed[index].data]),
-  );
-
-  const progress = new Map<string, number | null>();
-  for (const target of targets) {
-    const curriculumId = curriculumFor.get(`${target.cohortId}:${target.trackId}`);
-    const lessons = completedFor.get(target.profileId);
-    if (curriculumId === undefined || !lessons) continue;
-    const modules = curriculumId ? modulesFor.get(curriculumId) : [];
-    if (!modules) continue;
-    progress.set(target.profileId, studentProgress(modules, lessons).overall);
-  }
-  return progress;
+  return query.data ? progressForTargets(query.data, targets) : new Map<string, number | null>();
 }
 
 /**

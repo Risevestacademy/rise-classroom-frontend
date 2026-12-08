@@ -230,7 +230,7 @@ export function ProgressBar({
   return (
     <span className={cn("block h-2 rounded-full bg-brand-100", className)}>
       <span
-        className={cn("block h-2 rounded-full", fillClassName)}
+        className={cn("fill-in block h-2 rounded-full", fillClassName)}
         style={{ width: `${value}%` }}
       />
     </span>

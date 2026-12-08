@@ -41,7 +41,13 @@ export function CircularProgress({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          className={cn("text-brand-primary", progressClassName)}
+          className={cn("ring-fill-in text-brand-primary", progressClassName)}
+          style={
+            {
+              "--fill-from-dash": circumference,
+              "--fill-from-offset": circumference,
+            } as React.CSSProperties
+          }
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">

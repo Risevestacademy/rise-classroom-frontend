@@ -12,11 +12,9 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Accordion } from "@base-ui/react/accordion";
 import {
   Bell,
   BookOpen,
-  ChevronDown,
   ChevronRight,
   CircleHelp,
   Info,
@@ -59,6 +57,7 @@ import {
   type ProfileRole,
 } from "@/lib/profile";
 import { CardSelect } from "@/components/student-profile/shared";
+import { HelpCenter, type Faq } from "@/components/help/HelpCenter";
 import {
   addMonths,
   currentMonth,
@@ -516,7 +515,7 @@ function EngagementCard() {
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-neutral-100">
             {rate != null && (
               <div
-                className="h-full rounded-full bg-brand-500"
+                className="fill-in h-full rounded-full bg-brand-500"
                 style={{ width: `${Math.round(rate)}%` }}
               />
             )}
@@ -1019,7 +1018,7 @@ function AcademyNotificationsDetails({
 
 /* ------------------------------------------------------ help and support */
 
-const faqs: Record<ProfileRole, { question: string; answer: string }[]> = {
+const faqs: Record<ProfileRole, Faq[]> = {
   mentor: [
     {
       question: "How do I schedule a session with my students?",
@@ -1125,26 +1124,9 @@ export function HelpScreen() {
     <ProfileColumn>
       <ProfileSubpageHeader
         title="Help and support"
-        description="Answers to common questions"
+        description="Answers to common questions, and ways to reach us"
       />
-      <Accordion.Root className="flex flex-col gap-3">
-        {faqs[role].map((faq) => (
-          <Accordion.Item
-            key={faq.question}
-            className="rounded-xl border border-neutral-200 bg-white"
-          >
-            <Accordion.Header>
-              <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-4 text-left text-sm font-medium text-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:px-5">
-                {faq.question}
-                <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400 transition-transform group-data-[panel-open]:rotate-180" />
-              </Accordion.Trigger>
-            </Accordion.Header>
-            <Accordion.Panel className="h-[var(--accordion-panel-height)] overflow-hidden transition-[height] duration-200 ease-out data-[ending-style]:h-0 data-[starting-style]:h-0">
-              <p className="px-4 pb-4 text-sm text-neutral-500 sm:px-5">{faq.answer}</p>
-            </Accordion.Panel>
-          </Accordion.Item>
-        ))}
-      </Accordion.Root>
+      <HelpCenter faqs={faqs[role]} />
     </ProfileColumn>
   );
 }

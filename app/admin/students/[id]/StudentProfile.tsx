@@ -51,6 +51,7 @@ import {
   attendanceCell,
   attendanceLabels,
 } from "@/components/student-profile/shared";
+import { HealthCard } from "@/components/student-profile/HealthCard";
 import { Button } from "@/components/ui/button";
 import { CircularProgress } from "@/components/ui/circular-progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -282,6 +283,7 @@ function OverviewTab({
         <DeadlinesCard student={student} onTabChange={onTabChange} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
+        <HealthCard studentId={student.id} />
         <AttendanceCard studentId={student.id} />
         <StudentSessionsCard student={student} />
         <OverviewNotesCard onTabChange={onTabChange} />

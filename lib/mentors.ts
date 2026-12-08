@@ -16,10 +16,6 @@ export type Mentor = {
   name: string;
   email: string;
   track: string;
-  /**
-   * PENDING-BACKEND: the users list has no mentee count, and fetching each
-   * mentor's mentees would be a request per row, so this stays null.
-   */
   studentsAssigned: number | null;
   status: MentorStatus;
   joined: string;
@@ -39,7 +35,7 @@ export function toMentor(user: AdminUser): Mentor {
     name: user.name,
     email: user.email,
     track: assignmentsFor(user).tracks.join(", ") || "--",
-    studentsAssigned: null,
+    studentsAssigned: user.assignedStudents ?? null,
     status: mentorStatus(user),
     joined: formatJoined(user),
     user,

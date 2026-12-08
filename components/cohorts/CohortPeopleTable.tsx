@@ -111,7 +111,7 @@ export function PeopleTableView<T extends Person & { id: string }>({
     <section className="relative mt-6">
       {/* Outside the scroll area so it stays screen-width on mobile, and
           sticky so search and filter stay in reach while scrolling. */}
-      <div className="sticky top-0 z-10 flex flex-col gap-3 bg-white px-4 py-3 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-0">
+      <div className="sticky top-16 z-10 flex flex-col gap-3 bg-white px-4 py-3 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-0">
         <h2 className="text-xl font-semibold text-text-primary">{title}</h2>
         <div className="flex items-center gap-3">
           <SearchField

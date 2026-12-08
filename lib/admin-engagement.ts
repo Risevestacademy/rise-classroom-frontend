@@ -6,15 +6,13 @@ import {
   atRiskThreshold,
   engagementQueries,
   type EngagementDay,
+  type EngagementSummary,
   type StudentEngagement,
 } from "@/lib/engagement";
 
 /*
- * PENDING-BACKEND: there's no all-time engagement yet, and /engagement is one
- * month per call (about 4s each). Until the backend adds it, a student's score
- * averages two halves:
- * - attendance for the whole cohort so far, from the attendance report;
- * - assignments this month, from /engagement.
+ * A student's score averages their attendance and assignments for the whole
+ * cohort so far, from all-time engagement (`month=all`, one call per track).
  */
 
 /** Below this many classes held, attendance isn't scored, as in the backend's own performance score. */
@@ -117,8 +115,8 @@ export type StudentHealth = {
   /** Null when there's nothing to score yet. */
   score: number | null;
   status: StudentStatus | null;
-  /** Had classes or assignments this month and did none of them. */
-  inactive: boolean;
+  /** Had classes or assignments this month and did none of them; null when the month wasn't loaded. */
+  inactive: boolean | null;
 };
 
 const percent = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : null);
@@ -129,20 +127,43 @@ export function statusFor(score: number | null): StudentStatus | null {
   return score < onTrackThreshold ? "needsAttention" : "onTrack";
 }
 
-/** Every student on a track, from its attendance report and this month's engagement. */
+/**
+ * Settled assignments from an all-time summary. `assignmentsDue` counts every
+ * assignment, even ones not due yet, and late work is counted both missed and
+ * submitted, so missed is capped at what wasn't handed in.
+ */
+export function allTimeOutcomes(summary: EngagementSummary) {
+  const submitted = summary.assignmentsSubmitted;
+  const missed = Math.max(
+    0,
+    Math.min(summary.assignmentsMissed, summary.assignmentsDue - submitted),
+  );
+  return { submitted, missed };
+}
+
+/** Did nothing this month despite having classes or assignments. */
+function inactiveThisMonth({ summary, days }: StudentEngagement) {
+  const { submitted, missed } = assignmentOutcomes(days);
+  const hadWork = summary.totalSessions + submitted + missed > 0;
+  return hadWork && summary.sessionsPresent === 0 && submitted === 0;
+}
+
+/**
+ * Every student on a track, from all-time engagement. This month's engagement,
+ * when given, says who's inactive.
+ */
 export function trackHealth(
   trackId: string,
-  report: AttendanceReport,
-  month: StudentEngagement[],
+  allTime: StudentEngagement[],
+  month?: StudentEngagement[],
 ): StudentHealth[] {
-  const absences = new Map(report.absentStudents.map((row) => [row.userId, row]));
-  return month.map(({ student, summary, days }) => {
-    const row = absences.get(student.userId);
-    const held = row?.sessionsHeld ?? report.summary.sessionsHeld;
-    const attended = row?.sessionsAttended ?? held;
+  const monthByUser = new Map(month?.map((row) => [row.student.userId, row]));
+  return allTime.map(({ student, summary }) => {
+    const held = summary.totalSessions;
+    const attended = summary.sessionsPresent;
     const attendanceRate = percent(attended, held);
 
-    const { submitted, missed } = assignmentOutcomes(days);
+    const { submitted, missed } = allTimeOutcomes(summary);
     const assignmentRate = percent(submitted, submitted + missed);
 
     // A rate from no classes or assignments is reported as 0, so it's left out
@@ -155,7 +176,7 @@ export function trackHealth(
       ? halves.reduce((sum, rate) => sum + rate, 0) / halves.length
       : null;
 
-    const hadWork = summary.totalSessions + submitted + missed > 0;
+    const thisMonth = monthByUser.get(student.userId);
     return {
       student,
       trackId,
@@ -163,7 +184,7 @@ export function trackHealth(
       assignments: { submitted, missed, rate: assignmentRate },
       score,
       status: statusFor(score),
-      inactive: hadWork && summary.sessionsPresent === 0 && submitted === 0,
+      inactive: thisMonth ? inactiveThisMonth(thisMonth) : null,
     };
   });
 }
@@ -182,31 +203,46 @@ export function atRisk(students: StudentHealth[]) {
 }
 
 /**
- * Every student's health across a cohort's tracks: two requests per track,
- * one for the attendance report and one for this month's engagement.
+ * Every student's health across a cohort's tracks: one all-time engagement
+ * request per track. `withActivity` also loads each track's attendance report
+ * and this month's engagement, for the attendance trend and inactive students.
  */
-export function useCohortHealth(cohortId: string | undefined, trackIds: string[], enabled = true) {
+export function useCohortHealth(
+  cohortId: string | undefined,
+  trackIds: string[],
+  enabled = true,
+  { withActivity = false } = {},
+) {
   const ids = cohortId ? trackIds : [];
+  const allTime = useQueries({
+    queries: ids.map((trackId) => ({
+      ...engagementQueries.cohortTrack({ cohortId: cohortId!, trackId, month: "all" }),
+      enabled,
+    })),
+  });
   const reports = useQueries({
     queries: ids.map((trackId) => ({
       ...attendanceReportQueries.track(cohortId!, trackId),
-      enabled,
+      enabled: enabled && withActivity,
     })),
   });
   const months = useQueries({
     queries: ids.map((trackId) => ({
       ...engagementQueries.cohortTrack({ cohortId: cohortId!, trackId }),
-      enabled,
+      enabled: enabled && withActivity,
     })),
   });
 
-  const all = [...reports, ...months];
+  const all = withActivity ? [...allTime, ...reports, ...months] : allTime;
   const isPending = enabled && all.some((query) => query.isPending);
   const error = all.find((query) => query.error)?.error ?? null;
   const byTrack = new Map<string, StudentHealth[]>();
   if (enabled && !isPending && !error) {
     ids.forEach((trackId, index) => {
-      byTrack.set(trackId, trackHealth(trackId, reports[index].data!, months[index].data!.students));
+      byTrack.set(
+        trackId,
+        trackHealth(trackId, allTime[index].data!.students, months[index].data?.students),
+      );
     });
   }
   const students = [...byTrack.values()].flat();

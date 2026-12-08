@@ -10,7 +10,6 @@ export type CohortSummary = {
   endDate: string;
   students: number;
   tracks: number;
-  progress: number;
   /** Days until the end date; only shown for active cohorts. */
   daysLeft: number;
   /** Days until the start date; only shown for upcoming cohorts. */

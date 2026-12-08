@@ -213,7 +213,7 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                 isEmpty ? "No added student yet" : "Students needing attention"
               }
               icon={AlertCircle}
-              iconClassName="bg-surface-brand text-text-error"
+              iconClassName="bg-surface-error-badge text-text-error"
             />
           </div>
 
@@ -280,7 +280,7 @@ export function AdminDashboard({ loading = false }: { loading?: boolean }) {
                                 </span>
                                 <div className="h-2 flex-1 rounded-full bg-brand-100">
                                   <div
-                                    className={cn("h-2 rounded-full", trackTones[key].bar)}
+                                    className={cn("fill-in h-2 rounded-full", trackTones[key].bar)}
                                     style={{ width: `${score ?? 0}%` }}
                                   />
                                 </div>

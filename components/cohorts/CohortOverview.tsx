@@ -18,6 +18,7 @@ import {
   type AttendanceReport,
 } from "@/lib/admin-engagement";
 import type { CohortDetail } from "@/lib/cohorts";
+import { useCohortProgress } from "@/lib/curriculum-progress";
 import { addMonths, currentMonth, formatRate, monthLabel } from "@/lib/engagement";
 import { cn } from "@/lib/utils";
 
@@ -65,6 +66,7 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
     cohort.id,
     cohort.trackList.map((track) => track.id),
     cohort.status !== "upcoming",
+    { withActivity: true },
   );
   const known = !health.isPending && !health.error;
   const students = health.students;
@@ -76,13 +78,12 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
       : `${Math.round((value / students.length) * 100)}% of the cohort`;
   const onTrack = count((student) => student.status === "onTrack");
   const atRisk = count((student) => student.status === "atRisk");
-  const inactive = count((student) => student.inactive);
+  const inactive = count((student) => student.inactive === true);
 
-  // PENDING-BACKEND: there's no curriculum progress or completion yet, so
-  // those stay at 0.
+  const progress = useCohortProgress(cohort.id);
   const overview = {
     trackNames: cohort.trackNames,
-    overallProgress: 0,
+    overallProgress: progress.overall,
     progressChange: "--",
     healthScore: known ? averageScore(students) : null,
     health: [
@@ -94,7 +95,7 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
       id: track.id,
       track: track.track,
       label: track.name,
-      value: 0,
+      value: progress.track(track.id) ?? 0,
     })),
     engagement: attendanceByMonth(health.reports),
   };
@@ -121,7 +122,11 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
           icon={<ProgressIcon />}
           iconClass="bg-[#fdeafc] text-[#960b93]"
           label="Overall progress"
-          value={`${overview.overallProgress}%`}
+          value={
+            typeof overview.overallProgress === "number"
+              ? `${overview.overallProgress}%`
+              : "--"
+          }
           note={
             <span className="text-text-success">{overview.progressChange}</span>
           }
@@ -226,7 +231,7 @@ export function CohortOverview({ cohort }: { cohort: CohortDetail }) {
                   </span>
                   <span className="h-2 flex-1 overflow-hidden rounded-full bg-brand-100">
                     <span
-                      className={cn("block h-full rounded-full", style.bar)}
+                      className={cn("fill-in block h-full rounded-full", style.bar)}
                       style={{ width: `${row.value}%` }}
                     />
                   </span>
@@ -329,7 +334,14 @@ const gaugeLabels = {
   atRisk: { label: "At risk", className: "text-text-error" },
 } as const;
 
-function HealthGauge({ score: rawScore }: { score: number | null }) {
+/** `label` renames a status, for a single student rather than a cohort. */
+export function HealthGauge({
+  score: rawScore,
+  label,
+}: {
+  score: number | null;
+  label?: Partial<Record<keyof typeof gaugeLabels, string>>;
+}) {
   const score = rawScore === null ? 0 : Math.round(rawScore);
   const status = statusFor(rawScore);
   const radius = 82;
@@ -338,6 +350,8 @@ function HealthGauge({ score: rawScore }: { score: number | null }) {
   const arc = (circumference * sweep) / 360;
   const filled = (arc * score) / 100;
   const gap = 18;
+  // Near or at 100 nothing of the track is left; a negative dash would draw a full circle.
+  const remaining = arc - filled - gap;
 
   return (
     <div className="relative mx-auto h-[150px] w-[200px] shrink-0 lg:mx-0 lg:mt-[5px] lg:ml-[6px]">
@@ -346,6 +360,25 @@ function HealthGauge({ score: rawScore }: { score: number | null }) {
         className="absolute inset-x-0 top-0 h-[200px] w-[200px] rotate-[165deg]"
         aria-hidden
       >
+        {remaining > 0 && (
+          <circle
+            cx="100"
+            cy="100"
+            r={radius}
+            fill="none"
+            strokeWidth="22"
+            strokeLinecap="round"
+            className="ring-fill-in stroke-brand-100"
+            strokeDasharray={`${remaining} ${circumference}`}
+            strokeDashoffset={-(filled + gap)}
+            style={
+              {
+                "--fill-from-dash": `${arc - gap} ${circumference}`,
+                "--fill-from-offset": -gap,
+              } as React.CSSProperties
+            }
+          />
+        )}
         <circle
           cx="100"
           cy="100"
@@ -353,19 +386,9 @@ function HealthGauge({ score: rawScore }: { score: number | null }) {
           fill="none"
           strokeWidth="22"
           strokeLinecap="round"
-          className="stroke-brand-100"
-          strokeDasharray={`${arc - filled - gap} ${circumference}`}
-          strokeDashoffset={-(filled + gap)}
-        />
-        <circle
-          cx="100"
-          cy="100"
-          r={radius}
-          fill="none"
-          strokeWidth="22"
-          strokeLinecap="round"
-          className="stroke-brand-primary"
+          className="ring-fill-in stroke-brand-primary"
           strokeDasharray={`${filled} ${circumference}`}
+          style={{ "--fill-from-dash": `0 ${circumference}` } as React.CSSProperties}
         />
       </svg>
       <div className="absolute inset-x-0 top-[52px] text-center">
@@ -378,7 +401,7 @@ function HealthGauge({ score: rawScore }: { score: number | null }) {
             status ? gaugeLabels[status].className : "text-text-secondary",
           )}
         >
-          {status ? gaugeLabels[status].label : "Not enough data"}
+          {status ? (label?.[status] ?? gaugeLabels[status].label) : "Not enough data"}
         </p>
       </div>
     </div>

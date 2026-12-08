@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
@@ -39,7 +40,13 @@ export default function AccountCreatedPage() {
         Account created!
       </h1>
 
-      <div className="h-[350px] w-full rounded-2xl bg-surface-brand" />
+      <Image
+        src="/onboarding-welcome.png"
+        width={354}
+        height={354}
+        alt="Two people giving each other a high five"
+        className="h-[350px] w-full rounded-2xl bg-surface-brand object-contain"
+      />
 
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-3">
