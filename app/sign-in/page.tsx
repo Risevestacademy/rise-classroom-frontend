@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Error } from "@/components/ui/hint"
 import { PasswordVisibilityToggle } from "@/components/ui/password-visibility-toggle"
 import { SquareLock } from "@/assets/icons"
-import { AuthShell } from "@/components/AuthShell"
+import { AuthShell, AuthSwitch } from "@/components/AuthShell"
 import { getSignInErrorMessage, landingPathFor, signIn } from "@/lib/auth"
 
 const signInSchema = z.object({
@@ -121,19 +121,7 @@ function SignInForm() {
   return (
     <AuthShell
       panel="showcase"
-      action={
-        <div className="flex items-center gap-2">
-          <span className="hidden text-base leading-[18px] font-medium text-text-primary sm:inline">
-            New to Rise Classroom?
-          </span>
-          <Link
-            href="/sign-up"
-            className="flex h-[41px] items-center rounded-lg border border-[#d0d2d4] bg-neutral-0 px-4 text-sm leading-5 font-medium text-text-secondary transition-colors hover:bg-neutral-100"
-          >
-            Request access
-          </Link>
-        </div>
-      }
+      action={<AuthSwitch prompt="New to Rise Classroom?" href="/sign-up" label="Request access" />}
     >
       <Image
         className="h-auto w-full rounded-2xl"
