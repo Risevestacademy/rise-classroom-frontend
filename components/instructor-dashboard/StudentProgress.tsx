@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   Area,
   AreaChart,
@@ -13,7 +14,6 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDown,
-  ChevronRight,
   Search,
 } from "lucide-react";
 
@@ -22,141 +22,59 @@ import { PersonAvatar } from "@/components/PersonAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { curriculumApis } from "@/features/curriculum/api";
+import {
+  currentMonth,
+  engagementQueries,
+  formatRate,
+  monthParam,
+} from "@/lib/engagement";
+import {
+  averageStudentGrade,
+  attentionStudentsFromEngagement,
+  chartDataFromDetail,
+  classChartData,
+  enrollmentForTrack,
+  lessonsFromDetail,
+  progressModules,
+  progressStudentFromApi,
+  summarizeProgressAttendance,
+  type AttentionStudent,
+  type Lesson,
+  type LessonStatus,
+  type ProgressChartPoint,
+  type ProgressModule,
+  type ProgressStudent,
+} from "@/lib/instructor-student-progress";
+import { instructorQueries } from "@/lib/instructor";
 
-export type ProgressStudent = {
-  id: string;
-  name: string;
-  email: string;
-  progress: number;
-  grade: number;
-  attendance: number;
-  overdueLessons: number;
-  progressChange: string;
-  attendanceDetail: string;
-  riskReason: string;
-  inactiveDays?: number;
-  moduleProgress: number[];
-};
-
-type LessonStatus = "Completed" | "Overdue" | "Not started";
-type Lesson = {
-  module: string;
-  title: string;
-  date: string;
-  status: LessonStatus;
-};
-
-const moduleNames = [
-  "Introduction",
-  "User Research",
-  "Design Thinking",
-  "UI Design",
-];
-
-const students: ProgressStudent[] = [
-  {
-    id: "tunde",
-    name: "Tunde Adeyemi",
-    email: "tunde.adeyemi@example.com",
-    progress: 42,
-    grade: 81,
-    attendance: 90,
-    overdueLessons: 3,
-    progressChange: "On track · +6% this week",
-    attendanceDetail: "Last 5 live sessions",
-    riskReason: "9 days inactive · 2 overdue",
-    inactiveDays: 9,
-    moduleProgress: [96, 58, 24, 0],
-  },
-  {
-    id: "david",
-    name: "David Ibrahim",
-    email: "david.ibrahim@example.com",
-    progress: 36,
-    grade: 68,
-    attendance: 72,
-    overdueLessons: 4,
-    progressChange: "Behind schedule",
-    attendanceDetail: "Missed 2 of the last 5 sessions",
-    riskReason: "Overdue assignments",
-    moduleProgress: [80, 46, 18, 0],
-  },
-  {
-    id: "fatima",
-    name: "Fatima Bello",
-    email: "fatima.bello@example.com",
-    progress: 51,
-    grade: 74,
-    attendance: 78,
-    overdueLessons: 1,
-    progressChange: "Progress behind schedule",
-    attendanceDetail: "Missed 1 of the last 5 sessions",
-    riskReason: "Progress behind schedule",
-    moduleProgress: [100, 72, 36, 0],
-  },
-  {
-    id: "amara",
-    name: "Amara Okafor",
-    email: "amara.okafor@example.com",
-    progress: 64,
-    grade: 86,
-    attendance: 94,
-    overdueLessons: 0,
-    progressChange: "On track · +9% this week",
-    attendanceDetail: "Last 5 live sessions",
-    riskReason: "On track",
-    moduleProgress: [100, 88, 52, 16],
-  },
-  {
-    id: "chidi",
-    name: "Chidi Nwosu",
-    email: "chidi.nwosu@example.com",
-    progress: 28,
-    grade: 62,
-    attendance: 60,
-    overdueLessons: 5,
-    progressChange: "Needs support",
-    attendanceDetail: "Missed 3 of the last 5 sessions",
-    riskReason: "Inactive and overdue",
-    inactiveDays: 12,
-    moduleProgress: [66, 32, 12, 0],
-  },
-];
-
-const lessons: Lesson[] = [
-  { module: "Introduction", title: "Welcome to Product Design", date: "Aug 11", status: "Completed" },
-  { module: "Introduction", title: "Design process overview", date: "Aug 13", status: "Completed" },
-  { module: "User Research", title: "Interviewing users", date: "Aug 20", status: "Completed" },
-  { module: "User Research", title: "Synthesis and affinity mapping", date: "Due Aug 28", status: "Overdue" },
-  { module: "Design Thinking", title: "Defining the problem", date: "Due Sep 4", status: "Overdue" },
-  { module: "Design Thinking", title: "Ideation methods", date: "Due Sep 11", status: "Not started" },
-  { module: "UI Design", title: "Visual hierarchy", date: "Due Sep 18", status: "Not started" },
-  { module: "UI Design", title: "Color and typography", date: "Due Sep 21", status: "Not started" },
-  { module: "UI Design", title: "Building a design system", date: "Due Sep 23", status: "Not started" },
-  { module: "UI Design", title: "Prototyping interactions", date: "Due Sep 25", status: "Not started" },
-  { module: "UI Design", title: "Usability testing", date: "Due Sep 26", status: "Not started" },
-  { module: "UI Design", title: "Final project review", date: "Due Sep 28", status: "Not started" },
-];
-
-const weeks = ["Aug 3", "Aug 10", "Aug 17", "Aug 24", "Aug 31", "Sep 7", "Sep 14", "Sep 21", "Sep 28"];
-const trackProgress = [0, 7, 15, 23, 32, 40, 51, 61, 68];
-const studentProgress: Record<string, number[]> = {
-  tunde: [0, 5, 11, 18, 25, 32, 39, 45, 50],
-  david: [0, 4, 9, 14, 20, 25, 30, 34, 36],
-  fatima: [0, 8, 16, 25, 34, 40, 45, 49, 51],
-  amara: [0, 10, 20, 30, 40, 49, 56, 61, 64],
-  chidi: [0, 4, 8, 12, 17, 21, 24, 26, 28],
-};
-
-function chartDataFor(student?: ProgressStudent) {
-  const values = student ? studentProgress[student.id] : trackProgress;
-  return weeks.map((date, index) => ({ date, progress: values[index] }));
-}
+export type { ProgressStudent };
 
 function statusStyle(status: LessonStatus) {
   if (status === "Completed") return "success" as const;
-  if (status === "Overdue") return "error" as const;
   return "info" as const;
+}
+
+function formatProgressDate(value?: string | null) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(value) ? { timeZone: "UTC" } : {}),
+  });
+}
+
+function formatTrackDateRange(startDate?: string, endDate?: string) {
+  const start = formatProgressDate(startDate);
+  const end = formatProgressDate(endDate);
+  if (start && end) return `${start} – ${end}`;
+  if (start) return `Starts ${start}`;
+  if (end) return `Ends ${end}`;
+  return "Dates unavailable";
 }
 
 export type StudentProgressView = "overview" | "lessons" | "attention";
@@ -177,7 +95,162 @@ function StudentProgressContent({ view }: { view: StudentProgressView }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const selectedStudentId = searchParams.get("student") ?? "";
-  const selectedStudent = students.find((student) => student.id === selectedStudentId);
+  const tracksQuery = useQuery({
+    ...instructorQueries.myTracks(),
+    throwOnError: true,
+  });
+  const assignedTrack = tracksQuery.data?.[0];
+  const engagementMonth = monthParam(currentMonth());
+  const engagementQuery = useQuery({
+    ...engagementQueries.cohortTrack({
+      cohortId: assignedTrack?.cohortId ?? "",
+      trackId: assignedTrack?.trackId ?? "",
+      month: engagementMonth,
+    }),
+    enabled: view !== "lessons" && Boolean(assignedTrack),
+    throwOnError: true,
+  });
+  const engagement = engagementQuery.data;
+  const trackAttendance = engagement
+    ? summarizeProgressAttendance(engagement)
+    : undefined;
+  const progressQuery = useQuery({
+    ...instructorQueries.curriculumProgress({
+      cohortId: assignedTrack?.cohortId,
+      trackId: assignedTrack?.trackId,
+    }),
+    enabled: Boolean(assignedTrack),
+    throwOnError: true,
+  });
+  const curriculaQuery = useQuery({
+    ...curriculumApis.instructor.queries.list(
+      {
+        statuses: ["PUBLISHED"],
+        trackIds: assignedTrack ? [assignedTrack.trackId] : [],
+      },
+      assignedTrack?.cohortId,
+    ),
+    enabled: view === "overview" && Boolean(assignedTrack),
+    throwOnError: true,
+  });
+  const assignmentQueries = useQueries({
+    queries:
+      view === "overview"
+        ? (curriculaQuery.data ?? []).map((curriculum) => ({
+            ...curriculumApis.instructor.queries.assignments(curriculum.id),
+            throwOnError: true,
+          }))
+        : [],
+  });
+  const assignments = assignmentQueries
+    .flatMap((query) => query.data ?? [])
+    .filter(({ assignment }) => assignment.status === "PUBLISHED");
+  const submissionQueries = useQueries({
+    queries:
+      view === "overview"
+        ? assignments.map(({ assignment }) => ({
+            ...curriculumApis.instructor.queries.submissions(assignment.id),
+            throwOnError: true,
+          }))
+        : [],
+  });
+  const submissions = submissionQueries.map((query) => query.data);
+  const progressRows = progressQuery.data ?? [];
+  const liveStudents = progressRows.map((row) => {
+    const enrollment = enrollmentForTrack(
+      row,
+      assignedTrack?.cohortId ?? "",
+      assignedTrack?.trackId ?? "",
+    );
+    const studentEngagement = engagement?.students.find(
+      (item) => item.student.userId === row.userId,
+    );
+    return progressStudentFromApi(
+      row,
+      enrollment,
+      assignments,
+      submissions,
+      studentEngagement?.summary,
+    );
+  });
+  const attentionStudents: AttentionStudent[] = engagement
+    ? attentionStudentsFromEngagement(engagement, liveStudents)
+    : [];
+  const selectedRow =
+    progressRows.find((student) => student.userId === selectedStudentId) ??
+    (view === "lessons" ? progressRows[0] : undefined);
+  const detailEnrollment = selectedRow && assignedTrack
+    ? enrollmentForTrack(
+        selectedRow,
+        assignedTrack.cohortId,
+        assignedTrack.trackId,
+      )
+    : undefined;
+  const detailQuery = useQuery({
+    ...instructorQueries.enrollmentCurriculumProgress(
+      detailEnrollment?.enrollmentId ?? "",
+    ),
+    enabled: view !== "attention" && Boolean(detailEnrollment),
+    throwOnError: true,
+  });
+  const enrollmentStudentQuery = useQuery({
+    ...instructorQueries.enrollmentStudent(
+      detailEnrollment?.enrollmentId ?? "",
+    ),
+    enabled: view === "overview" && Boolean(detailEnrollment),
+    throwOnError: true,
+  });
+  const classEnrollments =
+    view === "overview" && !selectedRow && assignedTrack
+      ? progressRows.flatMap((row) => {
+          const enrollment = enrollmentForTrack(
+            row,
+            assignedTrack.cohortId,
+            assignedTrack.trackId,
+          );
+          return enrollment ? [{ enrollmentId: enrollment.enrollmentId }] : [];
+        })
+      : [];
+  const classProgressQueries = useQueries({
+    queries: classEnrollments.map(({ enrollmentId }) => ({
+      ...instructorQueries.enrollmentCurriculumProgress(enrollmentId),
+      throwOnError: true,
+    })),
+  });
+  const classDetails = classProgressQueries.map((query) => query.data);
+  const selectedBase = liveStudents.find(
+    (student) => student.id === selectedStudentId,
+  );
+  const selectedStudent =
+    selectedBase && view !== "attention"
+      ? {
+          ...selectedBase,
+          modules: progressModules([detailQuery.data]),
+        }
+      : selectedBase;
+  const lessonStudent =
+    selectedStudent ??
+    (view === "lessons" ? liveStudents[0] : undefined);
+  const lessonData = lessonsFromDetail(detailQuery.data);
+  const chartData = selectedRow
+    ? chartDataFromDetail(detailQuery.data)
+    : classChartData(classDetails);
+  const overviewModules = selectedRow
+    ? progressModules([detailQuery.data])
+    : progressModules(classDetails);
+  const rowsWithProgress = progressRows.filter(
+    (student) => student.percentage !== null,
+  );
+  const averageProgress =
+    rowsWithProgress.length > 0
+      ? Math.round(
+          rowsWithProgress.reduce(
+            (total, student) => total + (student.percentage ?? 0),
+            0,
+          ) / rowsWithProgress.length,
+        )
+      : null;
+  const averageGrade = averageStudentGrade(liveStudents);
 
   function openStudent(studentId?: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -187,6 +260,59 @@ function StudentProgressContent({ view }: { view: StudentProgressView }) {
     router.push(
       `/instructor/student-progress${query ? `?${query}` : ""}`,
       { scroll: false },
+    );
+  }
+
+  const tracksPending = tracksQuery.isPending;
+  const progressPending =
+    Boolean(assignedTrack) && progressQuery.isPending;
+  const assignmentGradePending =
+    view === "overview" &&
+    (curriculaQuery.isPending ||
+      assignmentQueries.some((query) => query.isPending) ||
+      submissionQueries.some((query) => query.isPending));
+  const engagementPending =
+    view !== "lessons" &&
+    Boolean(assignedTrack) &&
+    engagementQuery.isPending;
+  const detailPending =
+    view !== "attention" &&
+    Boolean(detailEnrollment) &&
+    detailQuery.isPending;
+  const enrollmentStudentPending =
+    view === "overview" &&
+    Boolean(detailEnrollment) &&
+    enrollmentStudentQuery.isPending;
+  const classProgressPending = classProgressQueries.some(
+    (query) => query.isPending,
+  );
+  if (
+    tracksPending ||
+    progressPending ||
+    assignmentGradePending ||
+    engagementPending ||
+    detailPending ||
+    enrollmentStudentPending ||
+    classProgressPending
+  ) {
+    return <ProgressPageFallback view={view} />;
+  }
+
+  if (!assignedTrack) {
+    return (
+      <>
+        <InstructorNavbar
+          breadcrumb={[
+            "Insights",
+            { label: "Student Progress", href: "/instructor/student-progress" },
+          ]}
+        />
+        <main className="flex-1 bg-neutral-50 p-6">
+          <p className="text-sm text-neutral-500">
+            No assigned cohort and track are available.
+          </p>
+        </main>
+      </>
     );
   }
 
@@ -203,16 +329,22 @@ function StudentProgressContent({ view }: { view: StudentProgressView }) {
     <>
       <InstructorNavbar breadcrumb={breadcrumb} />
       {view === "lessons" ? (
-        <LessonsPage
-          student={selectedStudent ?? students[0]}
-          onBack={() =>
-            router.push(
-              `/instructor/student-progress?student=${(selectedStudent ?? students[0]).id}`,
-            )
-          }
-        />
+        lessonStudent ? (
+          <LessonsPage
+            student={lessonStudent}
+            lessons={lessonData}
+            trackName={assignedTrack.track.name}
+          />
+        ) : (
+          <main className="flex min-w-0 flex-1 flex-col gap-5 bg-neutral-50 p-4 sm:p-6 lg:p-8">
+            <h1 className="text-2xl font-semibold text-neutral-900">Lessons</h1>
+            <p className="text-sm text-neutral-500">No students are enrolled in this track.</p>
+          </main>
+        )
       ) : view === "attention" ? (
         <AttentionPage
+          students={attentionStudents}
+          trackName={assignedTrack.track.name}
           onOpenStudent={(student) =>
             router.push(`/instructor/student-progress?student=${student.id}`)
           }
@@ -220,13 +352,29 @@ function StudentProgressContent({ view }: { view: StudentProgressView }) {
       ) : (
         <StudentProgressOverview
           student={selectedStudent}
+          studentOptions={liveStudents}
+          modules={overviewModules}
+          chartData={chartData}
+          averageProgress={averageProgress}
+          averageGrade={averageGrade}
+          attendanceRate={trackAttendance?.rate}
+          attentionStudents={attentionStudents}
+          attendanceDetail={trackAttendance?.detail}
           onSelectStudent={(studentId) => openStudent(studentId || undefined)}
           onSeeLessons={() =>
             router.push(
-              `/instructor/student-progress/lessons?student=${(selectedStudent ?? students[0]).id}`,
+              `/instructor/student-progress/lessons?student=${(selectedStudent ?? liveStudents[0])?.id ?? ""}`,
             )
           }
           onViewAll={() => router.push("/instructor/student-progress/attention")}
+          trackName={assignedTrack.track.name}
+          trackSummary={`${progressRows.length} students · ${overviewModules.length} modules · ${formatTrackDateRange(
+            assignedTrack?.cohort?.startDate,
+            assignedTrack?.cohort?.endDate,
+          )}`}
+          studentJoinedAt={
+            enrollmentStudentQuery.data?.enrollment.enrolledAt
+          }
         />
       )}
     </>
@@ -235,67 +383,109 @@ function StudentProgressContent({ view }: { view: StudentProgressView }) {
 
 export function StudentProgressOverview({
   student,
+  studentOptions,
+  modules: moduleData,
+  chartData,
+  averageProgress,
+  averageGrade,
+  attendanceRate,
+  attendanceDetail: trackAttendanceDetail,
+  attentionStudents: engagementAttentionStudents,
   onSelectStudent,
   onSeeLessons,
   onViewAll,
-  trackName = "Product Design",
-  trackSummary = "50 students · 4 modules · Jan 5 – Dec 19, 2026",
+  trackName,
+  trackSummary,
+  studentJoinedAt,
   showHeader = true,
   className = "flex min-w-0 flex-1 flex-col gap-6 bg-neutral-50 p-4 sm:p-6 lg:p-8",
 }: {
   student?: ProgressStudent;
+  studentOptions?: ProgressStudent[];
+  modules?: ProgressModule[];
+  chartData?: ProgressChartPoint[];
+  averageProgress?: number | null;
+  averageGrade?: number | null;
+  attendanceRate?: number | null;
+  attendanceDetail?: string;
+  attentionStudents?: AttentionStudent[];
   onSelectStudent?: (id: string) => void;
   onSeeLessons?: () => void;
   onViewAll?: () => void;
   trackName?: string;
   trackSummary?: string;
+  studentJoinedAt?: string;
   showHeader?: boolean;
   className?: string;
 }) {
-  const modules = student
-    ? student.moduleProgress
-    : [96, 71, 38, 0];
-  const attentionStudents = students.filter((person) =>
-    ["tunde", "david", "fatima"].includes(person.id),
-  );
+  const joinedDate = formatProgressDate(studentJoinedAt);
+  const displayTrackName = trackName ?? "Track unavailable";
+  const modules = student?.modules ?? moduleData ?? [];
+  const attentionDataAvailable = engagementAttentionStudents !== undefined;
+  const attentionList = engagementAttentionStudents ?? [];
+  const progressValue = student ? student.progress : averageProgress;
+  const gradeValue = student ? student.grade : averageGrade;
+  const attendanceValue = student ? student.attendance : attendanceRate;
 
   return (
     <main className={className}>
       {showHeader && (
         <header>
           <h1 className="text-2xl font-semibold text-neutral-900">
-            {student?.name ?? trackName}
+            {student?.name ?? displayTrackName}
           </h1>
           <p className="mt-1 text-sm text-neutral-500">
             {student
-              ? `Individual student · ${trackName} · Joined Jan 5, 2026`
-              : trackSummary}
+              ? `Individual student · ${displayTrackName} · ${
+                  joinedDate
+                    ? `Joined ${joinedDate}`
+                    : "Join date unavailable"
+                }`
+              : trackSummary ?? "Track summary unavailable"}
           </p>
         </header>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
-          value={`${student?.progress ?? 68}%`}
+          value={progressValue == null ? "--" : `${progressValue}%`}
           label={student ? "Overall progress" : "Average progress"}
-          detail={student?.progressChange ?? "+8% this week"}
-          detailTone="success"
+          detail="Progress trend unavailable"
         />
         <MetricCard
-          value={`${student?.grade ?? 74}%`}
+          value={gradeValue == null ? "--" : `${gradeValue}%`}
           label={student ? "Course grade" : "Average grade"}
-          detail={student ? "Above class average" : "+2% this month"}
-          detailTone="success"
+          detail={
+            student
+              ? "Equal-weighted assignment average"
+              : "Average across students with grades"
+          }
         />
         <MetricCard
-          value={`${student?.attendance ?? 82}%`}
+          value={formatRate(attendanceValue)}
           label="Attendance"
-          detail={student?.attendanceDetail ?? "Last 5 live sessions"}
+          detail={
+            student?.attendanceDetail ??
+            trackAttendanceDetail ??
+            "Attendance data unavailable"
+          }
         />
         <MetricCard
-          value={`${student?.overdueLessons ?? 3}`}
+          value={
+            student
+              ? "--"
+              : attentionDataAvailable
+                ? `${attentionList.length}`
+                : "--"
+          }
           label={student ? "Overdue lessons" : "Students at risk"}
-          detail={student ? "Needs a follow up" : "Inactive or overdue"}
+          detail={
+            student
+              ? "Lesson deadlines unavailable"
+              : attentionDataAvailable
+                ? "Engagement below 50% this month"
+                : "Engagement data unavailable"
+          }
           alert
         />
       </div>
@@ -303,17 +493,21 @@ export function StudentProgressOverview({
       <section className="rounded-2xl bg-white p-4 shadow-xs sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-4">
           <h2 className="text-base font-semibold text-neutral-900">
-            Average progress
+            Lesson completion
           </h2>
           {onSelectStudent ? (
-            <StudentPicker selected={student} onSelect={onSelectStudent} />
+            <StudentPicker
+              selected={student}
+              options={studentOptions ?? []}
+              onSelect={onSelectStudent}
+            />
           ) : (
             <span className="rounded-lg border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-600">
               Whole track
             </span>
           )}
         </div>
-        <ProgressChart student={student} />
+        <ProgressChart data={chartData} />
       </section>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -332,30 +526,37 @@ export function StudentProgressOverview({
             </Button>
           </div>
           <div className="flex flex-col gap-5">
-            {moduleNames.map((name, index) => (
+            {modules.map((module) => (
               <div
-                key={name}
+                key={module.id}
                 className="grid grid-cols-[minmax(96px,1fr)_minmax(80px,1.3fr)_36px] items-center gap-3 text-xs"
               >
-                <span className="truncate text-neutral-600">{name}</span>
+                <span className="truncate text-neutral-600">{module.name}</span>
                 <div
                   role="progressbar"
-                  aria-label={`${name} progress`}
+                  aria-label={`${module.name} progress`}
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-valuenow={modules[index]}
+                  aria-valuenow={module.percentage ?? undefined}
                   className="h-1.5 overflow-hidden rounded-full bg-indigo-50"
                 >
-                  <div
-                    className="fill-in h-full rounded-full bg-indigo-950"
-                    style={{ width: `${modules[index]}%` }}
-                  />
+                  {module.percentage !== null && (
+                    <div
+                      className="h-full rounded-full bg-indigo-950"
+                      style={{ width: `${module.percentage}%` }}
+                    />
+                  )}
                 </div>
                 <span className="text-right font-medium text-neutral-800">
-                  {modules[index]}%
+                  {module.percentage === null ? "--" : `${module.percentage}%`}
                 </span>
               </div>
             ))}
+            {modules.length === 0 && (
+              <p className="py-6 text-center text-xs text-neutral-500">
+                Module progress unavailable.
+              </p>
+            )}
           </div>
         </section>
 
@@ -366,7 +567,7 @@ export function StudentProgressOverview({
                 Needs attention
               </h2>
               <Badge variant="light" status="error" size="sm">
-                {attentionStudents.length}
+                {attentionDataAvailable ? attentionList.length : "--"}
               </Badge>
             </div>
             <Button
@@ -379,7 +580,7 @@ export function StudentProgressOverview({
             </Button>
           </div>
           <div className="divide-y divide-neutral-100">
-            {attentionStudents.map((person) => (
+            {attentionList.map((person) => (
               <div
                 key={person.id}
                 className="flex items-center gap-3 py-3 first:pt-2 last:pb-0"
@@ -409,6 +610,13 @@ export function StudentProgressOverview({
                 </Button>
               </div>
             ))}
+            {attentionList.length === 0 && (
+              <p className="py-6 text-center text-xs text-neutral-500">
+                {attentionDataAvailable
+                  ? "No students are below 50% engagement this month."
+                  : "Engagement data unavailable."}
+              </p>
+            )}
           </div>
         </section>
       </div>
@@ -420,13 +628,11 @@ function MetricCard({
   value,
   label,
   detail,
-  detailTone,
   alert = false,
 }: {
   value: string;
   label: string;
   detail: string;
-  detailTone?: "success";
   alert?: boolean;
 }) {
   return (
@@ -435,17 +641,24 @@ function MetricCard({
         {value}
       </p>
       <p className="mt-0.5 text-xs text-neutral-500">{label}</p>
-      <p className={`mt-1 text-[11px] ${detailTone ? "text-green-700" : "text-neutral-500"}`}>
+      <p className="mt-1 text-[11px] text-neutral-500">
         {detail}
       </p>
     </section>
   );
 }
 
-function ProgressChart({ student }: { student?: ProgressStudent }) {
-  const data = chartDataFor(student);
+function ProgressChart({ data }: { data?: ProgressChartPoint[] }) {
+  if (!data || data.length === 0) {
+    return (
+      <div className="flex h-48 w-full items-center justify-center text-xs text-neutral-500 sm:h-56">
+        Lesson progress unavailable.
+      </div>
+    );
+  }
+
   return (
-    <div className="h-48 w-full sm:h-56" aria-label="Average progress over time">
+    <div className="h-48 w-full sm:h-56" aria-label="Lesson completion percentage">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
           <defs>
@@ -456,7 +669,7 @@ function ProgressChart({ student }: { student?: ProgressStudent }) {
           </defs>
           <CartesianGrid vertical={false} stroke="#e5e7eb" />
           <XAxis
-            dataKey="date"
+            dataKey="label"
             tickLine={false}
             axisLine={false}
             tick={{ fill: "#64748b", fontSize: 10 }}
@@ -496,15 +709,19 @@ function ProgressChart({ student }: { student?: ProgressStudent }) {
 
 function StudentPicker({
   selected,
+  options,
   onSelect,
 }: {
   selected?: ProgressStudent;
+  options: ProgressStudent[];
   onSelect: (id: string) => void;
 }) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
-  const options = students.filter((student) =>
-    student.name.toLowerCase().includes(search.trim().toLowerCase()),
+  const filteredOptions = options.filter((student) =>
+    `${student.name} ${student.email}`
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
   );
 
   return (
@@ -551,7 +768,7 @@ function StudentPicker({
             >
               Whole track
             </button>
-            {options.map((student) => (
+            {filteredOptions.map((student) => (
               <button
                 key={student.id}
                 type="button"
@@ -567,7 +784,7 @@ function StudentPicker({
                 {student.name}
               </button>
             ))}
-            {options.length === 0 && (
+            {filteredOptions.length === 0 && (
               <p className="px-2 py-3 text-xs text-neutral-500">
                 No students found.
               </p>
@@ -581,13 +798,19 @@ function StudentPicker({
 
 function LessonsPage({
   student,
-  onBack,
+  lessons,
+  trackName,
 }: {
   student: ProgressStudent;
-  onBack: () => void;
+  lessons: Lesson[];
+  trackName: string;
 }) {
   const [moduleFilter, setModuleFilter] = React.useState("All modules");
   const [statusFilter, setStatusFilter] = React.useState("Any status");
+  const moduleNames = Array.from(new Set(lessons.map((lesson) => lesson.module)));
+  const completedLessons = lessons.filter(
+    (lesson) => lesson.status === "Completed",
+  ).length;
   const filtered = lessons.filter(
     (lesson) =>
       (moduleFilter === "All modules" || lesson.module === moduleFilter) &&
@@ -599,7 +822,7 @@ function LessonsPage({
       <div>
         <h1 className="text-2xl font-semibold text-neutral-900">Lessons</h1>
         <p className="mt-1 text-sm text-neutral-500">
-          {student.name} · Product Design
+          {student.name} · {trackName}
         </p>
       </div>
 
@@ -608,7 +831,7 @@ function LessonsPage({
           <div>
             <h2 className="text-base font-semibold text-neutral-900">All lessons</h2>
             <p className="mt-1 text-xs text-neutral-500">
-              12 lessons · 5 completed · 2 overdue
+              {lessons.length} lessons · {completedLessons} completed
             </p>
           </div>
           <div className="flex gap-2">
@@ -631,8 +854,7 @@ function LessonsPage({
             >
               <option>Any status</option>
               <option>Completed</option>
-              <option>Overdue</option>
-              <option>Not started</option>
+              <option>Incomplete</option>
             </select>
           </div>
         </div>
@@ -640,7 +862,7 @@ function LessonsPage({
         <div className="divide-y divide-neutral-100">
           {filtered.map((lesson) => (
             <div
-              key={lesson.title}
+              key={lesson.id}
               className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-3.5"
             >
               <div className="min-w-0">
@@ -664,7 +886,7 @@ function LessonsPage({
           )}
         </div>
         <p className="pt-4 text-xs text-neutral-500">
-          Showing {filtered.length} of 12 lessons
+          Showing {filtered.length} of {lessons.length} lessons
         </p>
       </section>
     </main>
@@ -672,14 +894,14 @@ function LessonsPage({
 }
 
 function AttentionPage({
+  students,
+  trackName,
   onOpenStudent,
 }: {
-  onOpenStudent: (student: ProgressStudent) => void;
+  students: AttentionStudent[];
+  trackName: string;
+  onOpenStudent: (student: AttentionStudent) => void;
 }) {
-  const atRisk = students.filter((student) =>
-    ["tunde", "david", "fatima"].includes(student.id),
-  );
-
   return (
     <main className="flex min-w-0 flex-1 flex-col gap-5 bg-neutral-50 p-4 sm:p-6 lg:p-8">
       <div>
@@ -687,7 +909,8 @@ function AttentionPage({
           Students needing attention
         </h1>
         <p className="mt-1 text-sm text-neutral-500">
-          {atRisk.length} students need follow-up across Product Design
+          {students.length} students below 50% engagement this month across{" "}
+          {trackName}
         </p>
       </div>
 
@@ -696,7 +919,7 @@ function AttentionPage({
           <h2 className="text-base font-semibold text-neutral-900">
             At-risk students
           </h2>
-          <span className="text-xs text-neutral-500">{atRisk.length} students</span>
+          <span className="text-xs text-neutral-500">{students.length} students</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[620px] text-left text-xs">
@@ -711,7 +934,7 @@ function AttentionPage({
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
-              {atRisk.map((student) => (
+              {students.map((student) => (
                 <tr key={student.id}>
                   <td className="px-3 py-4">
                     <button
@@ -725,13 +948,15 @@ function AttentionPage({
                           {student.name}
                         </span>
                         <span className="mt-0.5 block text-[11px] text-neutral-500">
-                          Product Design
+                          {trackName}
                         </span>
                       </span>
                     </button>
                   </td>
                   <td className="px-3 py-4 font-medium text-neutral-900">
-                    {student.progress}%
+                    {student.progress === null
+                      ? "--"
+                      : `${student.progress}%`}
                   </td>
                   <td className="px-3 py-4 text-neutral-500">{student.riskReason}</td>
                   <td className="px-3 py-4 text-right">
@@ -747,11 +972,21 @@ function AttentionPage({
                   </td>
                 </tr>
               ))}
+              {students.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={4}
+                    className="px-3 py-8 text-center text-neutral-500"
+                  >
+                    No students are below 50% engagement this month.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
         <p className="mt-8 text-xs text-neutral-500">
-          Showing all {atRisk.length} students needing attention
+          Showing all {students.length} students below the engagement threshold
         </p>
       </section>
     </main>

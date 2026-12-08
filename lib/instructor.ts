@@ -90,6 +90,73 @@ export type InstructorEnrollmentStudent = {
   };
 };
 
+export type InstructorCurriculumProgressEnrollment = {
+  enrollmentId: string;
+  studentProfileId: string;
+  cohort: { id: string; name: string };
+  track: { id: string; name: string };
+  totalLessons: number;
+  completedLessons: number;
+  percentage: number | null;
+};
+
+export type InstructorStudentCurriculumProgress = {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  name: string;
+  email: string;
+  image: string | null;
+  status: string;
+  totalLessons: number;
+  completedLessons: number;
+  percentage: number | null;
+  enrollments: InstructorCurriculumProgressEnrollment[];
+};
+
+export type InstructorCurriculumProgressLesson = {
+  id: string;
+  title: string;
+  position: number;
+  completed: boolean;
+};
+
+export type InstructorCurriculumProgressModule = {
+  id: string;
+  title: string;
+  description: string;
+  position: number;
+  totalLessons: number;
+  completedLessons: number;
+  percentage: number | null;
+  status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "NO_LESSONS";
+  lessons: InstructorCurriculumProgressLesson[];
+};
+
+export type InstructorEnrollmentCurriculumProgress = {
+  enrollmentId: string;
+  studentProfileId: string;
+  cohortId: string;
+  trackId: string;
+  totalLessons: number;
+  completedLessons: number;
+  percentage: number | null;
+  curricula: {
+    id: string;
+    title: string;
+    totalLessons: number;
+    completedLessons: number;
+    percentage: number | null;
+    modules: InstructorCurriculumProgressModule[];
+  }[];
+};
+
+export type InstructorCurriculumProgressFilters = {
+  cohortId?: string;
+  trackId?: string;
+  search?: string;
+};
+
 export type InstructorStudentListItem = {
   id: string;
   enrollmentId: string;
@@ -269,6 +336,57 @@ async function listStudents(params: { cohortId?: string; trackId?: string }) {
   return data;
 }
 
+async function listStudentCurriculumProgressPage(
+  filters: InstructorCurriculumProgressFilters & {
+    page: number;
+    limit: number;
+  },
+) {
+  const { data } = await api.get<
+    Envelope<
+      Paginated<InstructorStudentCurriculumProgress> & {
+        hasNextPage: boolean;
+      }
+    >
+  >("/instructor/students/curriculum-progress", { query: filters });
+
+  return data;
+}
+
+async function listAllStudentCurriculumProgress(
+  filters: InstructorCurriculumProgressFilters,
+) {
+  const firstPage = await listStudentCurriculumProgressPage({
+    ...filters,
+    page: 1,
+    limit: 100,
+  });
+  const remainingPages = await Promise.all(
+    Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
+      listStudentCurriculumProgressPage({
+        ...filters,
+        page: index + 2,
+        limit: 100,
+      }),
+    ),
+  );
+
+  return [
+    ...firstPage.items,
+    ...remainingPages.flatMap((page) => page.items),
+  ];
+}
+
+async function getEnrollmentCurriculumProgress(enrollmentId: string) {
+  const { data } = await api.get<
+    Envelope<InstructorEnrollmentCurriculumProgress>
+  >(
+    `/instructor/enrollments/${encodeURIComponent(enrollmentId)}/curriculum-progress`,
+  );
+
+  return data;
+}
+
 async function getEnrollmentStudent(enrollmentId: string) {
   const { data } = await api.get<Envelope<InstructorEnrollmentStudent>>(
     `/instructor/enrollments/${enrollmentId}/student`,
@@ -423,6 +541,10 @@ export const downloadReport = getReportDownload;
 
 export const instructorKeys = {
   myTracks: () => ["instructor", "tracks"] as const,
+  curriculumProgress: (filters: InstructorCurriculumProgressFilters) =>
+    ["instructor", "curriculum-progress", filters] as const,
+  enrollmentCurriculumProgress: (enrollmentId: string) =>
+    ["instructor", "enrollments", enrollmentId, "curriculum-progress"] as const,
   students: (params: { cohortId?: string; trackId?: string }) =>
     ["instructor", "students", params] as const,
   enrollmentStudent: (enrollmentId: string) =>
@@ -454,6 +576,20 @@ export const instructorQueries = {
       queryKey: instructorKeys.myTracks(),
       queryFn: listMyTracks,
       staleTime: 5 * 60_000,
+    }),
+
+  curriculumProgress: (filters: InstructorCurriculumProgressFilters) =>
+    queryOptions({
+      queryKey: instructorKeys.curriculumProgress(filters),
+      queryFn: () => listAllStudentCurriculumProgress(filters),
+      enabled: Boolean(filters.trackId && filters.cohortId),
+    }),
+
+  enrollmentCurriculumProgress: (enrollmentId: string) =>
+    queryOptions({
+      queryKey: instructorKeys.enrollmentCurriculumProgress(enrollmentId),
+      queryFn: () => getEnrollmentCurriculumProgress(enrollmentId),
+      enabled: Boolean(enrollmentId),
     }),
 
   students: (params: { cohortId?: string; trackId?: string }) =>
