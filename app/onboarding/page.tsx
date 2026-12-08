@@ -21,7 +21,7 @@ export default function OnboardingInvitePage() {
         width={354}
         height={354}
         alt="Two people giving each other a high five"
-        className="h-87.5 w-full rounded-2xl bg-surface-brand object-contain"
+        className="h-87.5 w-full rounded-2xl object-contain"
       />
 
       <div className="flex flex-col gap-6">
