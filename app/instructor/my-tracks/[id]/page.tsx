@@ -772,12 +772,12 @@ function TrackDetailsContent({ trackId }: { trackId: string }) {
                 trackSummary={`${studentCount} students · ${modulesCount} modules · ${
                   cohort
                     ? `${formatDate(cohort.startDate)} – ${formatDate(cohort.endDate)}`
-                    : "Jan 5 – Dec 19, 2026"
+                    : "Dates unavailable"
                 }`}
                 showHeader={false}
                 className="flex min-w-0 flex-col gap-6 rounded-b-2xl border border-neutral-100 border-t-0 p-4 shadow-xs sm:p-6"
                 onSeeLessons={() =>
-                  router.push("/instructor/student-progress/lessons?student=tunde")
+                  router.push("/instructor/student-progress/lessons")
                 }
                 onViewAll={() =>
                   router.push("/instructor/student-progress/attention")
