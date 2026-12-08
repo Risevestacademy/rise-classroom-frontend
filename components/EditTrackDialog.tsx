@@ -3,7 +3,6 @@
 import * as React from "react";
 import { Field } from "@base-ui/react/field";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MoreHorizontal } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/field";
@@ -30,7 +29,6 @@ import {
   type TrackStatus,
   type UpdateTrackInput,
 } from "@/lib/admin";
-import { sessionQuery } from "@/lib/session-query";
 import { cn } from "@/lib/utils";
 
 const DESCRIPTION_MAX = 200;
@@ -40,35 +38,23 @@ const trackStatusLabels: Record<TrackStatus, string> = {
   SUSPENDED: "Suspended",
 };
 
+/** The edit form in a dialog, opened from the track's options menu. */
 export function EditTrackDialog({
   trackId,
-  trackName,
+  open,
+  onOpenChange,
 }: {
   trackId: string;
-  trackName: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [open, setOpen] = React.useState(false);
-  const { data: session } = useQuery(sessionQuery());
-  const canManage = session?.user.role === "SUPERADMIN";
-
   const trackQuery = useQuery({
     ...adminQueries.track(trackId),
     enabled: open,
   });
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <button
-        type="button"
-        aria-label={`Edit ${trackName}`}
-        title={canManage ? undefined : "Only super admins can do this"}
-        disabled={!canManage}
-        onClick={() => setOpen(true)}
-        className="text-neutral-400 hover:text-neutral-600 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-115">
         <DialogHeader>
           <DialogTitle>Edit track</DialogTitle>
@@ -87,7 +73,7 @@ export function EditTrackDialog({
           <EditTrackForm
             key={trackQuery.data.updatedAt}
             track={trackQuery.data}
-            onDone={() => setOpen(false)}
+            onDone={() => onOpenChange(false)}
           />
         )}
       </DialogContent>
