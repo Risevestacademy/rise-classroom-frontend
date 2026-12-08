@@ -537,6 +537,9 @@ const attentionTones: Record<AttentionItem["tone"], string> = {
   info: "text-text-info",
 };
 
+/** Items are ordered most urgent first; the card shows only the top few. */
+const maxAttentionItems = 5;
+
 function AttentionList({
   cohortId,
   enabled,
@@ -560,7 +563,7 @@ function AttentionList({
       ? [
           ...(atRiskCount && cohortId ? [atRiskItem(cohortId, atRiskCount)] : []),
           ...attentionItems(snapshot.data, tracks),
-        ]
+        ].slice(0, maxAttentionItems)
       : null;
 
   if (snapshot.isError) {
