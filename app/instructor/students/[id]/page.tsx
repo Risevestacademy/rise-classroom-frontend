@@ -15,6 +15,7 @@ import { ActivityTab } from "@/components/student-profile/ActivityTab";
 import { EngagementOverviewCard } from "@/components/student-profile/EngagementOverviewCard";
 import { EngagementTab } from "@/components/student-profile/EngagementTab";
 import { NotesTab } from "@/components/student-profile/NotesTab";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   ActivityTimeline,
   type TimelineGroup,
@@ -25,10 +26,13 @@ import {
   MessageButton,
   ProgressBar,
 } from "@/components/student-profile/shared";
+import { deadlines } from "@/app/admin/students/[id]/overview-data";
 import {
-  deadlines,
-  notes as overviewNotes,
-} from "@/app/admin/students/[id]/overview-data";
+  enrollmentNoteQueries,
+  formatNoteDate,
+  noteErrorMessage,
+  parseNoteBody,
+} from "@/lib/enrollment-notes";
 import { curriculumApis } from "@/features/curriculum/api";
 import {
   submissionBadges,
@@ -219,7 +223,9 @@ export default function StudentsProfilePage() {
             onChange={setTab}
             className="shadow-[0_1px_3px_rgb(0_0_0/0.15)]"
           />
-          {tab === "notes" && <AddNoteDialog />}
+          {tab === "notes" && (
+            <AddNoteDialog scope="instructor" enrollmentId={student?.enrollmentId ?? ""} />
+          )}
         </div>
 
         <div className="mt-6">
@@ -285,7 +291,7 @@ export default function StudentsProfilePage() {
               hasCurriculum={Boolean(curriculumId)}
             />
           ) : (
-            <NotesTab />
+            <NotesTab scope="instructor" enrollmentId={student?.enrollmentId ?? ""} />
           )}
         </div>
       </main>
@@ -404,7 +410,7 @@ function Overview({
       <div className="flex min-w-0 flex-col gap-4">
         <EngagementOverviewCard source={engagementSourceFor(student)} />
         <ActivityOverviewCard />
-        <NotesOverviewCard />
+        <NotesOverviewCard enrollmentId={student.enrollmentId} />
       </div>
     </div>
   );
@@ -879,20 +885,34 @@ function ActivityOverviewCard() {
   );
 }
 
-function NotesOverviewCard() {
-  const note = overviewNotes[0];
+/** The first note: pinned ones come first, then the newest. */
+function NotesOverviewCard({ enrollmentId }: { enrollmentId: string }) {
+  const notesQuery = useQuery(enrollmentNoteQueries.list("instructor", enrollmentId));
+  const note = notesQuery.data?.[0];
 
   return (
     <Card className="gap-3">
       <CardHeader title="Notes" />
-      <div className="flex items-center gap-2 text-text-secondary">
-        <Calendar03 className="size-4 shrink-0" />
-        <span className="font-work text-xs">{note.date}</span>
-      </div>
-      <p className="font-work text-sm text-text-secondary">{note.body}</p>
-      <p className="text-right font-work text-xs text-text-muted">
-        {note.author}
-      </p>
+      {notesQuery.isPending ? (
+        <Skeleton className="h-14 w-full" />
+      ) : !note ? (
+        <p className="font-work text-sm text-text-secondary">
+          {notesQuery.isError ? noteErrorMessage(notesQuery.error) : "No notes yet."}
+        </p>
+      ) : (
+        <>
+          <div className="flex items-center gap-2 text-text-secondary">
+            <Calendar03 className="size-4 shrink-0" />
+            <span className="font-work text-xs">{formatNoteDate(note.createdAt)}</span>
+          </div>
+          <p className="font-work text-sm text-text-secondary">
+            {parseNoteBody(note.body).text}
+          </p>
+          <p className="text-right font-work text-xs text-text-muted">
+            By {note.author.name}
+          </p>
+        </>
+      )}
     </Card>
   );
 }

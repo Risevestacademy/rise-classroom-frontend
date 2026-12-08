@@ -8,6 +8,8 @@ import { AppTopNav } from "@/components/AppTopNav";
 import { CohortEmptyState } from "@/components/cohorts/CohortEmptyState";
 import { CohortTabs } from "@/components/cohorts/CohortTabs";
 import { MenteeTasksTab } from "@/components/mentor/MenteeTasksTab";
+import { AddNoteDialog } from "@/components/student-profile/AddNoteDialog";
+import { NotesTab } from "@/components/student-profile/NotesTab";
 import { UpcomingSessionsCard } from "@/components/MentorOverviewCards";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { EngagementOverviewCard } from "@/components/student-profile/EngagementOverviewCard";
@@ -23,6 +25,7 @@ import {
 } from "@/components/student-profile/shared";
 import {
   EngagementTabSkeleton,
+  NotesTabSkeleton,
   ControlTowerTabSkeleton,
   ProfileSummarySkeleton,
   StudentOverviewSkeleton,
@@ -31,7 +34,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { controlTowerQueries } from "@/lib/control-tower";
 import type { EngagementSource } from "@/lib/engagement";
-import { myMenteesQuery, type MyMentee } from "@/lib/mentors";
+import { mentorTrackStudentsQuery, myMenteesQuery, type MyMentee } from "@/lib/mentors";
 import { profileQueries, type Membership } from "@/lib/profile";
 import { answeredCount, checkInQuestions, studentCheckIns } from "@/lib/student-check-ins";
 import { useMentorshipSessions } from "@/lib/student-profile";
@@ -43,6 +46,7 @@ const tabs = [
   { value: "engagement", label: "Engagement" },
   { value: "mentorship", label: "Mentorship" },
   { value: "tasks", label: "Weekly tasks" },
+  { value: "notes", label: "Notes" },
 ] as const;
 
 type Tab = (typeof tabs)[number]["value"];
@@ -69,6 +73,11 @@ export function MenteeProfile({ userId }: { userId: string }) {
   const membership = me.data?.memberships.find(
     (item) => item.cohort?.id === mentee?.student.cohort.id,
   );
+  const trackStudents = useQuery(
+    mentorTrackStudentsQuery(mentee?.student.cohort.id ?? "", membership?.track?.id ?? ""),
+  );
+  const enrollmentId =
+    trackStudents.data?.find((item) => item.user.id === userId)?.enrollmentId ?? "";
   const sessions = useMentorshipSessions(
     me.data && mentee ? { id: me.data.id, mentorshipId: mentee.id } : null,
     userId,
@@ -102,13 +111,16 @@ export function MenteeProfile({ userId }: { userId: string }) {
             loading && <ProfileSummarySkeleton />
           ))}
 
-        <CohortTabs
-          label="Student profile sections"
-          tabs={tabs}
-          value={tab}
-          onChange={setTab}
-          className="mt-6 shadow-[0_1px_3px_rgb(0_0_0/0.15)]"
-        />
+        <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <CohortTabs
+            label="Student profile sections"
+            tabs={tabs}
+            value={tab}
+            onChange={setTab}
+            className="shadow-[0_1px_3px_rgb(0_0_0/0.15)]"
+          />
+          {tab === "notes" && <AddNoteDialog scope="mentor" enrollmentId={enrollmentId} />}
+        </div>
 
         <div className="mt-6">
           {error ? (
@@ -122,6 +134,8 @@ export function MenteeProfile({ userId }: { userId: string }) {
               <ControlTowerTabSkeleton />
             ) : tab === "engagement" ? (
               <EngagementTabSkeleton />
+            ) : tab === "notes" ? (
+              <NotesTabSkeleton />
             ) : (
               <StudentOverviewSkeleton />
             )
@@ -151,6 +165,21 @@ export function MenteeProfile({ userId }: { userId: string }) {
                 />
               )}
               {tab === "mentorship" && <MentorshipSessions sessions={sessions} />}
+              {tab === "notes" &&
+                (enrollmentId ? (
+                  <NotesTab scope="mentor" enrollmentId={enrollmentId} />
+                ) : trackStudents.isLoading ? (
+                  <NotesTabSkeleton />
+                ) : (
+                  <CohortEmptyState
+                    icon={UserCircle}
+                    title="Couldn't load the notes"
+                    description={
+                      trackStudents.error?.message ??
+                      "This student's enrollment couldn't be found."
+                    }
+                  />
+                ))}
               {tab === "tasks" && (
                 <MenteeTasksTab
                   firstName={firstName}
