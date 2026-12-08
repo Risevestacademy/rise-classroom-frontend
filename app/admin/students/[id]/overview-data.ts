@@ -1,4 +1,4 @@
-// PENDING-BACKEND: the API has no deadline, activity or note data for a
+// PENDING-BACKEND: the API has no deadline or activity data for a
 // student yet, so the Overview tab shows the design's
 // sample content until it does.
 
@@ -67,11 +67,3 @@ export const activityGroups = [
     ],
   },
 ] as const;
-
-export const notes = [
-  {
-    date: "Sep 20, 2026",
-    body: "Student is making good progress. Needs additional support with prototyping tools.",
-    author: "By Instructor",
-  },
-];
