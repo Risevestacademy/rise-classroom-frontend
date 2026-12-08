@@ -7,7 +7,7 @@ import { Lesson, Mail02, Teacher, Track as TrackIcon } from "@/assets/icons";
 import { AdminTopNav } from "@/components/AdminTopNav";
 import { CohortTabs } from "@/components/cohorts/CohortTabs";
 import { CreateTrackDialog } from "@/components/CreateTrackDialog";
-import { EditTrackDialog } from "@/components/EditTrackDialog";
+import { TrackActionsMenu } from "@/components/tracks/TrackActionsMenu";
 import { TrackCard } from "@/components/tracks/TrackCard";
 import { useTrackStats } from "@/components/tracks/use-track-stats";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -144,7 +144,7 @@ function TrackCardItem({
       progress={stats.progress}
       colorKey={trackKeyFor(track.name, index)}
       href={`/admin/tracks/${track.id}`}
-      menu={<EditTrackDialog trackId={track.id} trackName={track.name} />}
+      menu={<TrackActionsMenu track={track} />}
       stats={[
         {
           icon: <Teacher className="size-6 text-text-primary" />,
