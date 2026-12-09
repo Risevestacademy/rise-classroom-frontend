@@ -4,7 +4,12 @@ import userEvent from "@testing-library/user-event";
 
 import { ProgressTab } from "@/components/student-profile/ProgressTab";
 import type { AdminUser } from "@/lib/admin";
-import { useOverallProgress } from "@/lib/student-profile";
+import {
+  moduleLearningItems,
+  useOverallProgress,
+  type ModuleProgress,
+  type StudentAssignment,
+} from "@/lib/student-profile";
 import { envelope, mockApi, renderWithClient } from "@/test/utils";
 
 const student = {
@@ -94,6 +99,10 @@ describe("ProgressTab", () => {
 
     expect(screen.getByRole("heading", { name: "Figma" })).toBeInTheDocument();
     expect(screen.getByText("1 of 3 learning items completed")).toBeInTheDocument();
+    // The module's lessons show as learning items.
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getAllByText("Not started")).toHaveLength(2);
+    expect(screen.queryByText("No learning items to show for this module yet.")).not.toBeInTheDocument();
   });
 
   it("says there are no modules for a student without an enrollment", async () => {
@@ -101,6 +110,45 @@ describe("ProgressTab", () => {
     renderWithClient(<ProgressTab student={{ ...student, studentProfile: [] }} />);
 
     expect(await screen.findByText("No modules yet")).toBeInTheDocument();
+  });
+});
+
+describe("moduleLearningItems", () => {
+  const basics: ModuleProgress = {
+    id: "m1",
+    label: "Module 1",
+    name: "Basics",
+    description: "",
+    completed: 1,
+    total: 2,
+    progress: 50,
+    lessons: [
+      { id: "l1", title: "Intro", completed: true },
+      { id: "l2", title: "Next", completed: false },
+    ],
+  };
+  const assignment = (id: string, moduleId?: string, lessonId?: string): StudentAssignment => ({
+    id,
+    title: id,
+    kind: "Assignment",
+    module: "Module 1",
+    moduleName: "Basics",
+    dueAt: null,
+    dueContext: "",
+    status: "notSubmitted",
+    moduleId,
+    lessonId,
+  });
+
+  it("puts each assignment after its lesson, and the module's own ones last", () => {
+    const items = moduleLearningItems(basics, [
+      assignment("module-wide", "m1"),
+      assignment("after-intro", "m1", "l1"),
+      assignment("other-module", "m2", "x"),
+    ]);
+
+    expect(items.map((item) => item.id)).toEqual(["l1", "after-intro", "l2", "module-wide"]);
+    expect(items[0]).toMatchObject({ kind: "lesson", number: 1, completed: true });
   });
 });
 

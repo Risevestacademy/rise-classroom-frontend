@@ -120,6 +120,7 @@ export type ModuleProgress = {
   total: number;
   /** Null when the student's progress can't be read, or there are no lessons. */
   progress: number | null;
+  lessons: { id: string; title: string; completed: boolean }[];
 };
 
 export const lessonCount = (total: number) =>
@@ -139,6 +140,7 @@ export function toModuleProgress(
       completed: module.completedLessons,
       total: module.totalLessons,
       progress: module.percentage,
+      lessons: module.lessons,
     }));
 }
 
@@ -189,6 +191,10 @@ export type StudentAssignment = {
   outOf?: number;
   /** The assignment in its curriculum, when it's found there. */
   href?: string;
+  /** The module it sits in, when it's found in the curriculum. */
+  moduleId?: string;
+  /** The lesson it's linked to, if any. */
+  lessonId?: string;
 };
 
 export function assignmentStatus(
@@ -245,6 +251,10 @@ export function toStudentAssignments(
       status: assignmentStatus(item, now),
       score: item.grade,
       outOf: item.grade === undefined ? undefined : (details?.maxPoints ?? 100),
+      moduleId: trackModule?.id,
+      lessonId: details?.afterLesson
+        ? trackModule?.lessons?.[details.afterLesson - 1]?.id
+        : undefined,
       href:
         curriculumId && trackModule
           ? `/admin/curriculum/${curriculumId}?${new URLSearchParams({
@@ -310,6 +320,31 @@ export function useStudentAssignments(student: AdminUser) {
           ),
         ),
   };
+}
+
+export type LearningItem =
+  | { kind: "lesson"; id: string; title: string; number: number; completed: boolean }
+  | { kind: "assignment"; id: string; assignment: StudentAssignment };
+
+/** A module's lessons in order, each followed by the assignments linked to it, then the module's own assignments. */
+export function moduleLearningItems(
+  module: ModuleProgress,
+  assignments: StudentAssignment[],
+): LearningItem[] {
+  const inModule = assignments.filter((a) => a.moduleId === module.id);
+  const lessonIds = new Set(module.lessons.map((lesson) => lesson.id));
+  const asItem = (assignment: StudentAssignment): LearningItem => ({
+    kind: "assignment",
+    id: assignment.id,
+    assignment,
+  });
+  return [
+    ...module.lessons.flatMap((lesson, index): LearningItem[] => [
+      { kind: "lesson", id: lesson.id, title: lesson.title, number: index + 1, completed: lesson.completed },
+      ...inModule.filter((a) => a.lessonId === lesson.id).map(asItem),
+    ]),
+    ...inModule.filter((a) => !a.lessonId || !lessonIds.has(a.lessonId)).map(asItem),
+  ];
 }
 
 export type TrackDeadline = {

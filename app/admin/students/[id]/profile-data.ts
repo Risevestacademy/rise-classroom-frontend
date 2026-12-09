@@ -1,21 +1,5 @@
-// PENDING-BACKEND: the admin API has no learning item,
-// activity or assignment data for a student
-// yet, so these tabs show the design's sample content until it does.
-
-export type LearningItemStatus =
-  "attended" | "absent" | "graded" | "pending" | "notSubmitted";
-
-export type LearningItem = {
-  id: string;
-  title: string;
-  kind: "liveClass" | "assignment";
-  status: LearningItemStatus;
-  date: string;
-  /** The second line under the date: a time, or where the work stands. */
-  note: { text: string; tone?: "warning" | "error" };
-  /** Assignments only. */
-  score?: string;
-};
+// PENDING-BACKEND: the admin API has no activity data for a student yet, so
+// these tabs show the design's sample content until it does.
 
 export type ActivityKind = "assignment" | "liveClass" | "checkIn" | "grade";
 
