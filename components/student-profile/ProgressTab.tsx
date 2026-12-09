@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
 
 import { File01, MoreHorizontal } from "@/assets/icons";
@@ -9,32 +10,17 @@ import { Button } from "@/components/ui/button";
 import type { AdminUser, LearningProgress } from "@/lib/admin";
 import {
   lessonCount,
+  moduleLearningItems,
+  useStudentAssignments,
   useStudentProgress,
+  type LearningItem,
   type ModuleProgress,
+  type StudentAssignment,
 } from "@/lib/student-profile";
 import { cn } from "@/lib/utils";
-import type {
-  LearningItem,
-  LearningItemStatus,
-} from "@/app/admin/students/[id]/profile-data";
+import { formatDue, statusBadge } from "./AssignmentsTab";
 import { BrandBadge, Card, CardHeader, ProgressBar } from "./shared";
 import { ProgressTabSkeleton } from "./skeletons";
-
-const itemStatus: Record<
-  LearningItemStatus,
-  { label: string; text: string }
-> = {
-  attended: { label: "Attended", text: "text-text-success" },
-  absent: { label: "Absent", text: "text-text-error" },
-  graded: { label: "Graded", text: "text-text-success" },
-  pending: { label: "Pending", text: "text-text-warning" },
-  notSubmitted: { label: "Not submitted", text: "text-text-error" },
-};
-
-const noteTone = {
-  warning: "text-text-warning",
-  error: "text-text-error",
-};
 
 export function ProgressTab({
   student,
@@ -46,6 +32,7 @@ export function ProgressTab({
   cohort?: string;
 }) {
   const { isPending, error, progress } = useStudentProgress(student);
+  const { assignments } = useStudentAssignments(student);
 
   if (isPending) return <ProgressTabSkeleton />;
   if (error) {
@@ -70,6 +57,7 @@ export function ProgressTab({
   return (
     <Modules
       modules={progress.modules}
+      assignments={assignments}
       overall={progress.overall}
       lessons={progress.lessons}
       track={track}
@@ -83,12 +71,14 @@ const percentLabel = (value: number | null) =>
 
 function Modules({
   modules,
+  assignments,
   overall,
   lessons,
   track,
   cohort,
 }: {
   modules: ModuleProgress[];
+  assignments: StudentAssignment[];
   overall: number | null;
   lessons: LearningProgress | null;
   track?: string;
@@ -96,9 +86,7 @@ function Modules({
 }) {
   const [moduleId, setModuleId] = React.useState(modules[0].id);
   const current = modules.find((item) => item.id === moduleId) ?? modules[0];
-  // PENDING-BACKEND: there are no live classes, and a student's assignment
-  // grades are only listed per assignment, so no learning items show yet.
-  const items: LearningItem[] = [];
+  const items = moduleLearningItems(current, assignments);
   const trackName = track ? `${track} Track` : "Track";
 
   return (
@@ -233,48 +221,80 @@ function Modules({
 }
 
 function LearningItemCard({ item }: { item: LearningItem }) {
-  const status = itemStatus[item.status];
+  if (item.kind === "lesson") {
+    return (
+      <ItemCard
+        badge={
+          item.completed
+            ? { label: "Completed", className: "text-text-success" }
+            : { label: "Not started", className: "text-text-default-badge" }
+        }
+        title={item.title}
+        kind="Lesson"
+        lines={[`Lesson ${item.number}`]}
+      />
+    );
+  }
 
+  const { assignment } = item;
+  return (
+    <ItemCard
+      badge={statusBadge[assignment.status]}
+      title={assignment.title}
+      kind="Assignment"
+      lines={[formatDue(assignment.dueAt), assignment.dueContext]}
+      score={
+        assignment.score === undefined
+          ? undefined
+          : `${assignment.score}/${assignment.outOf}`
+      }
+      href={assignment.href}
+    />
+  );
+}
+
+function ItemCard({
+  badge,
+  title,
+  kind,
+  lines,
+  score,
+  href,
+}: {
+  badge: { label: string; className: string };
+  title: string;
+  kind: string;
+  lines: string[];
+  score?: string;
+  href?: string;
+}) {
   return (
     <li className="flex min-h-[208px] flex-col justify-between gap-4 rounded-xl bg-surface-default p-4 shadow-[0_1px_3px_rgb(0_0_0/0.15)]">
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <BrandBadge className={status.text}>{status.label}</BrandBadge>
-          <LearningItemMenu item={item} />
+        <div className="flex min-h-8 items-center justify-between gap-2">
+          <BrandBadge className={badge.className}>{badge.label}</BrandBadge>
+          {href && <LearningItemMenu title={title} href={href} />}
         </div>
         <div className="flex flex-col gap-1">
-          <p className="text-lg/6 font-semibold text-black">{item.title}</p>
-          <p className="text-sm font-medium text-text-secondary">
-            {item.kind === "liveClass" ? "Live class" : "Assignment"}
-          </p>
+          <p className="text-lg/6 font-semibold text-black">{title}</p>
+          <p className="text-sm font-medium text-text-secondary">{kind}</p>
         </div>
       </div>
 
       <div className="flex items-end justify-between gap-2">
         <div className="flex flex-col gap-1 text-sm font-medium text-text-secondary">
-          <p>{item.date}</p>
-          <p className={cn(item.note.tone && noteTone[item.note.tone])}>
-            {item.note.text}
-          </p>
+          {lines.filter(Boolean).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
         </div>
-        {item.score && (
-          <BrandBadge
-            className={
-              item.status === "graded"
-                ? "text-text-info"
-                : "text-text-default-badge"
-            }
-          >
-            {item.score}
-          </BrandBadge>
-        )}
+        {score && <BrandBadge className="text-text-info">{score}</BrandBadge>}
       </div>
     </li>
   );
 }
 
-/** The "…" menu on a learning item. The design doesn't show where it leads yet. */
-function LearningItemMenu({ item }: { item: LearningItem }) {
+/** The "…" menu on an assignment, leading to it in the curriculum. */
+function LearningItemMenu({ title, href }: { title: string; href: string }) {
   return (
     <Menu.Root>
       <Menu.Trigger
@@ -282,7 +302,7 @@ function LearningItemMenu({ item }: { item: LearningItem }) {
           <Button
             variant="tertiary"
             size="icon-sm"
-            aria-label={`${item.title} options`}
+            aria-label={`${title} options`}
             className="text-icon-primary border-none"
           />
         }
@@ -292,10 +312,11 @@ function LearningItemMenu({ item }: { item: LearningItem }) {
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4} className="z-50">
           <Menu.Popup className="bg-surface-subtle font-work text-sm text-text-primary shadow-[0_1px_3px_rgb(0_0_0/0.15)] outline-none">
-            <Menu.Item className="flex cursor-pointer p-2.5 outline-none data-highlighted:bg-neutral-200">
-              {item.kind === "liveClass"
-                ? "View class details"
-                : "View assignment"}
+            <Menu.Item
+              render={<Link href={href} />}
+              className="flex cursor-pointer p-2.5 outline-none data-highlighted:bg-neutral-200"
+            >
+              View assignment
             </Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>

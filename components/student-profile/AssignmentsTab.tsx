@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { BrandBadge, Card, CardHeader } from "./shared";
 import { AssignmentsTabSkeleton } from "./skeletons";
 
-const statusBadge: Record<
+export const statusBadge: Record<
   AssignmentStatus,
   { label: string; className: string }
 > = {
@@ -75,7 +75,7 @@ const filters: PeopleFilter<Assignment>[] = [
   },
 ];
 
-function formatDue(value: string | null) {
+export function formatDue(value: string | null) {
   if (!value) return "No due date";
   return new Date(value).toLocaleDateString("en-US", {
     month: "short",
