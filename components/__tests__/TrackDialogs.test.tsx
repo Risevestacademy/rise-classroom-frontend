@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 
 import { CreateTrackDialog } from "@/components/CreateTrackDialog";
-import { EditTrackDialog } from "@/components/EditTrackDialog";
+import { TrackActionsMenu } from "@/components/tracks/TrackActionsMenu";
 import { adminKeys } from "@/lib/admin";
 import { makeTrack } from "@/test/fixtures";
 import { envelope, mockApi, renderWithClient, reply } from "@/test/utils";
@@ -88,7 +88,7 @@ describe("CreateTrackDialog", () => {
   });
 });
 
-describe("EditTrackDialog", () => {
+describe("TrackActionsMenu", () => {
   const track = makeTrack({ id: "t1", name: "Frontend", description: "React and CSS" });
 
   function mockBackend(routes: Record<string, unknown> = {}, role = "SUPERADMIN") {
@@ -99,24 +99,78 @@ describe("EditTrackDialog", () => {
     });
   }
 
+  function renderMenu(status: "ACTIVE" | "SUSPENDED" = "ACTIVE") {
+    return renderWithClient(
+      <TrackActionsMenu track={{ id: "t1", name: "Frontend", status }} />,
+    );
+  }
+
+  async function chooseItem(user: ReturnType<typeof renderMenu>["user"], name: string) {
+    await user.click(screen.getByRole("button", { name: "Frontend options" }));
+    const item = await screen.findByRole("menuitem", { name });
+    await vi.waitFor(() => expect(item).not.toHaveAttribute("aria-disabled", "true"));
+    await user.click(item);
+  }
+
   async function openEditor() {
-    const view = renderWithClient(<EditTrackDialog trackId="t1" trackName="Frontend" />);
-    const trigger = screen.getByRole("button", { name: "Edit Frontend" });
-    await vi.waitFor(() => expect(trigger).toBeEnabled());
-    await view.user.click(trigger);
+    const view = renderMenu();
+    await chooseItem(view.user, "Edit track");
     await screen.findByDisplayValue("Frontend");
     return view;
   }
 
-  it("is only open to super admins", async () => {
-    mockBackend({}, "INSTRUCTOR");
-    renderWithClient(<EditTrackDialog trackId="t1" trackName="Frontend" />);
+  it("opens a menu instead of the editor", async () => {
+    mockBackend();
+    const { user } = renderMenu();
+    await user.click(screen.getByRole("button", { name: "Frontend options" }));
 
-    const trigger = screen.getByRole("button", { name: "Edit Frontend" });
-    await vi.waitFor(() =>
-      expect(trigger).toHaveAttribute("title", "Only super admins can do this")
+    expect(await screen.findByRole("menuitem", { name: "View details" })).toHaveAttribute(
+      "href",
+      "/admin/tracks/t1",
     );
-    expect(trigger).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: "Edit track" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Suspend track" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Edit track" })).not.toBeInTheDocument();
+  });
+
+  it("only lets super admins edit or suspend", async () => {
+    mockBackend({}, "INSTRUCTOR");
+    const { user } = renderMenu();
+    await user.click(screen.getByRole("button", { name: "Frontend options" }));
+
+    for (const name of ["Edit track", "Suspend track"]) {
+      const item = await screen.findByRole("menuitem", { name });
+      await vi.waitFor(() =>
+        expect(item).toHaveAttribute("title", "Only super admins can do this"),
+      );
+      expect(item).toHaveAttribute("aria-disabled", "true");
+    }
+  });
+
+  it("suspends the track after confirming", async () => {
+    const api = mockBackend({ "PATCH /admin/tracks/t1": envelope(track) });
+    const { user, invalidate } = renderMenu();
+    await chooseItem(user, "Suspend track");
+
+    expect(await screen.findByRole("heading", { name: "Suspend track?" })).toBeInTheDocument();
+    expect(api.bodies("PATCH /admin/tracks/t1")).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Yes, Suspend" }));
+
+    await vi.waitFor(() =>
+      expect(api.bodies("PATCH /admin/tracks/t1")).toEqual([{ status: "SUSPENDED" }]),
+    );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["admin", "tracks"] });
+  });
+
+  it("reactivates a suspended track", async () => {
+    const api = mockBackend({ "PATCH /admin/tracks/t1": envelope(track) });
+    const { user } = renderMenu("SUSPENDED");
+    await chooseItem(user, "Reactivate track");
+    await user.click(await screen.findByRole("button", { name: "Yes, Reactivate" }));
+
+    await vi.waitFor(() =>
+      expect(api.bodies("PATCH /admin/tracks/t1")).toEqual([{ status: "ACTIVE" }]),
+    );
   });
 
   it("saves only what changed and refreshes the tracks", async () => {
@@ -166,10 +220,8 @@ describe("EditTrackDialog", () => {
       "GET /auth/get-session": { user: { id: "me", role: "SUPERADMIN" }, session: {} },
       "GET /admin/tracks/t1": reply(404),
     });
-    const { user } = renderWithClient(<EditTrackDialog trackId="t1" trackName="Frontend" />);
-    const trigger = screen.getByRole("button", { name: "Edit Frontend" });
-    await vi.waitFor(() => expect(trigger).toBeEnabled());
-    await user.click(trigger);
+    const { user } = renderMenu();
+    await chooseItem(user, "Edit track");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This track no longer exists."

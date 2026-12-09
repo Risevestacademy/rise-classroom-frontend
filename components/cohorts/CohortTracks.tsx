@@ -1,4 +1,5 @@
 import { AlertCircle, HelpCircle, MoreVertical, Track } from "@/assets/icons";
+import { TrackActionsMenu } from "@/components/tracks/TrackActionsMenu";
 import { TrackCard } from "@/components/tracks/TrackCard";
 import type { CohortTrack } from "@/lib/cohorts";
 import { useCohortProgress } from "@/lib/curriculum-progress";
@@ -24,6 +25,7 @@ export function CohortTracks({
               colorKey={track.track}
               progress={progress.track(track.id)}
               href={`/admin/tracks/${track.id}`}
+              menu={<TrackActionsMenu track={{ id: track.id, name: track.name, status: track.active ? "ACTIVE" : "SUSPENDED" }} />}
               stats={[
                 {
                   icon: <Track className="size-6 text-text-primary" />,

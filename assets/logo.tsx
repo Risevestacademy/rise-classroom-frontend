@@ -36,7 +36,8 @@ function Logo({
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <Image src={src} alt="" width={37} height={31} className={icon} />
-      <span className={cn("flex flex-col font-bold", textColor, text)}>
+      {/* text-left so a centred parent can't pull "rise / Classroom" away from the mark */}
+      <span className={cn("flex flex-col text-left font-bold", textColor, text)}>
         <span>rise</span>
         <span className="font-medium">Classroom</span>
       </span>

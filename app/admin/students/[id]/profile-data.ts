@@ -1,5 +1,5 @@
 // PENDING-BACKEND: the admin API has no learning item,
-// activity, assignment or notes data for a student
+// activity or assignment data for a student
 // yet, so these tabs show the design's sample content until it does.
 
 export type LearningItemStatus =
@@ -76,33 +76,4 @@ export const activitySummary = [
     { label: "Assignment submitted", value: "3", note: "This week" },
     { label: "Live classes attended", value: "4", note: "This week" },
   ],
-];
-
-export const profileNotes: {
-  id: string;
-  title: string;
-  body: string;
-  author: string;
-  role: string;
-  date: string;
-  pinned: boolean;
-}[] = [
-  {
-    id: "n1",
-    title: "Needs additional support with API concepts",
-    body: "Seyi is finding it challenging to grasp API integration concepts. Recommended assigning additional resources and a follow up session.",
-    author: "David Orobosa",
-    role: "Mentor",
-    date: "Sep 28, 2026",
-    pinned: true,
-  },
-  {
-    id: "n2",
-    title: "Great Progress on UI project",
-    body: "Seyi showed significant improvement in the recent UI project review. Demonstrated strong problem-solving skills and good attention to detail.",
-    author: "Aishat Lawal",
-    role: "Instructor",
-    date: "Sep 28, 2026",
-    pinned: false,
-  },
 ];

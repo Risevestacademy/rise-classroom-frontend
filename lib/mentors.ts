@@ -211,3 +211,23 @@ export function getAssignMentorErrorMessage(error: unknown) {
   }
   return "We couldn't assign the mentor. Please try again.";
 }
+
+/** One of the signed-in mentor's students in a cohort and track, with the enrollment id. */
+export type MentorTrackStudent = {
+  id: string;
+  user: { id: string; name: string; email: string };
+  enrollmentId: string;
+};
+
+export const mentorTrackStudentsQuery = (cohortId: string, trackId: string) =>
+  queryOptions({
+    queryKey: ["mentor", "students", cohortId, trackId] as const,
+    queryFn: async () => {
+      const { data } = await api.get<Envelope<MentorTrackStudent[]>>("/mentor/students", {
+        query: { cohortId, trackId },
+      });
+      return data;
+    },
+    enabled: Boolean(cohortId && trackId),
+    staleTime: 5 * 60_000,
+  });

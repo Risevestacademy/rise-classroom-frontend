@@ -87,6 +87,23 @@ export function AuthShell({
   );
 }
 
+/** The top-right link to the other flow: a short prompt and a small bordered button. */
+export function AuthSwitch({ prompt, href, label }: { prompt: string; href: string; label: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="hidden text-base leading-[18px] font-medium text-text-primary sm:inline">
+        {prompt}
+      </span>
+      <Link
+        href={href}
+        className="flex h-[41px] items-center rounded-lg border border-[#d0d2d4] bg-neutral-0 px-4 text-sm leading-5 font-medium text-text-secondary transition-colors hover:bg-neutral-100"
+      >
+        {label}
+      </Link>
+    </div>
+  );
+}
+
 /*
  * The sign-in panel, laid out on a 728 × 992 frame. The product preview keeps its
  * 614:436 ratio and shrinks to fit whichever runs out first, the panel's width or the

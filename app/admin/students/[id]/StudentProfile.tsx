@@ -26,6 +26,12 @@ import { AttendanceTab, attendanceDay } from "@/components/student-profile/Atten
 import { ControlTowerTab } from "@/components/student-profile/ControlTowerTab";
 import { MentorshipTab } from "@/components/student-profile/MentorshipTab";
 import { NotesTab } from "@/components/student-profile/NotesTab";
+import {
+  enrollmentNoteQueries,
+  formatNoteDate,
+  noteErrorMessage,
+  parseNoteBody,
+} from "@/lib/enrollment-notes";
 import { ProgressTab } from "@/components/student-profile/ProgressTab";
 import {
   AssignmentsTabSkeleton,
@@ -82,7 +88,6 @@ import {
 import { UpcomingSessionsCard } from "@/components/MentorOverviewCards";
 import { useTabParam } from "@/lib/use-tab-param";
 import { getStudentStatus } from "../student-display";
-import { notes } from "./overview-data";
 
 const tabs = [
   { value: "overview", label: "Overview" },
@@ -210,7 +215,9 @@ export function StudentProfile({
             onChange={setTab}
             className="shadow-[0_1px_3px_rgb(0_0_0/0.15)]"
           />
-          {tab === "notes" && <AddNoteDialog />}
+          {tab === "notes" && student && (
+            <AddNoteDialog scope="admin" enrollmentId={enrollmentIdOf(student)} />
+          )}
         </div>
 
         <div className="mt-6">
@@ -260,7 +267,13 @@ export function StudentProfile({
               cohort={cohort}
             />
           )}
-          {student && tab === "notes" && <NotesTab />}
+          {student && tab === "notes" && (
+            <NotesTab
+              scope="admin"
+              enrollmentId={enrollmentIdOf(student)}
+              knownRoles={student.mentor ? { [student.mentor.id]: "Mentor" } : undefined}
+            />
+          )}
         </div>
       </main>
     </>
@@ -286,7 +299,7 @@ function OverviewTab({
         <HealthCard studentId={student.id} />
         <AttendanceCard studentId={student.id} />
         <StudentSessionsCard student={student} />
-        <OverviewNotesCard onTabChange={onTabChange} />
+        <OverviewNotesCard student={student} onTabChange={onTabChange} />
       </div>
     </div>
   );
@@ -787,11 +800,20 @@ function StudentSessionsCard({ student }: { student: AdminUser }) {
   );
 }
 
+/** The student's first enrollment, which the profile's tabs describe. */
+function enrollmentIdOf(student: AdminUser) {
+  return student.studentProfile?.[0]?.enrollment?.[0]?.id ?? "";
+}
+
 function OverviewNotesCard({
+  student,
   onTabChange,
 }: {
+  student: AdminUser;
   onTabChange: (tab: Tab) => void;
 }) {
+  const notesQuery = useQuery(enrollmentNoteQueries.list("admin", enrollmentIdOf(student)));
+  const notes = (notesQuery.data ?? []).slice(0, 2);
   return (
     <Card className="gap-4">
       <CardHeader
@@ -802,11 +824,18 @@ function OverviewNotesCard({
           </Button>
         }
       />
+      {notesQuery.isPending && enrollmentIdOf(student) ? (
+        <Skeleton className="h-14 w-full" />
+      ) : notes.length === 0 ? (
+        <p className="font-work text-sm text-text-secondary">
+          {notesQuery.isError ? noteErrorMessage(notesQuery.error) : "No notes yet."}
+        </p>
+      ) : (
       <ul className="flex flex-col gap-4">
         {notes.map((note) => (
-          <li key={note.date + note.body} className="flex flex-col gap-3">
+          <li key={note.id} className="flex flex-col gap-3">
             <p className="text-xs font-medium text-text-secondary">
-              {note.date}
+              {formatNoteDate(note.createdAt)}
             </p>
             <div className="flex items-start justify-between gap-3">
               <div className="flex max-w-[316px] min-w-0 items-start gap-3">
@@ -815,16 +844,17 @@ function OverviewNotesCard({
                   className="bg-surface-subtle text-icon-secondary"
                 />
                 <p className="font-work text-[13px]/[18px] text-text-secondary">
-                  {note.body}
+                  {parseNoteBody(note.body).text}
                 </p>
               </div>
               <span className="shrink-0 text-xs font-medium text-text-muted">
-                {note.author}
+                By {note.author.name}
               </span>
             </div>
           </li>
         ))}
       </ul>
+      )}
     </Card>
   );
 }
