@@ -71,7 +71,7 @@ export function ValuePropSection() {
                   />
                 </span>
                 <h3 className="mt-8 text-[20px] leading-[26px] font-semibold text-text-primary md:mt-[84px]">
-                  {item.title[0]}
+                  {item.title[0]}{" "}
                   <br />
                   {item.title[1]}
                 </h3>

@@ -13,13 +13,13 @@ export function HeroSection() {
         <h1 data-hero-tilt className="flex flex-col items-center gap-2 text-center text-[30px] leading-[36px] font-extrabold text-text-primary sm:text-[48px] sm:leading-[52px]">
           <span data-intro="line" className="block overflow-clip">
             ONE PLATFORM.
-          </span>
+          </span>{" "}
           {/* One row only once the widest word (MANAGING.) fits beside "EVERY PART OF",
               so the line never wraps mid-cycle or outgrows its fixed height. */}
           <span className="flex flex-col items-center justify-center gap-x-3 min-[760px]:h-[84px] min-[760px]:flex-row">
             <span data-intro="line" className="block overflow-clip">
               EVERY PART OF
-            </span>
+            </span>{" "}
             {/* The highlight is drawn in from the left, then tips into its tilt.
                 Its word keeps changing, so screen readers get the first one only. */}
             <span className="sr-only">LEARNING.</span>

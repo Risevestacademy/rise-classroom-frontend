@@ -106,7 +106,7 @@ export function PricingSection({ page = false }: { page?: boolean }) {
                 page ? "text-[40px] leading-[46px] lg:text-[56px] lg:leading-[62px]" : "text-[32px] leading-[38px]",
               )}
             >
-              Start free.
+              Start free.{" "}
               <br />
               Upgrade to scale.
             </Heading>

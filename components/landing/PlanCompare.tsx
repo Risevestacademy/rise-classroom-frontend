@@ -122,7 +122,7 @@ export function PlanCompare() {
       <GridRow innerClassName="pt-16 pb-8 lg:px-10 lg:pt-24 lg:pb-10">
         <div className="flex flex-col gap-3">
           <h2 id="compare-title" data-reveal="lines" className="text-[32px] leading-[38px] font-medium text-text-primary">
-            Not sure which plan?
+            Not sure which plan?{" "}
             <br />
             Tell us about your classroom.
           </h2>
@@ -473,7 +473,7 @@ function CompareTable({ best }: { best: PlanId }) {
     <GridRow innerClassName="pb-16 lg:pb-24">
       <div className="pt-12 lg:px-10 lg:pt-16">
         <h2 data-reveal="lines" className="text-[32px] leading-[38px] font-medium text-text-primary">
-          Every detail,
+          Every detail,{" "}
           <br />
           side by side
         </h2>

@@ -31,7 +31,7 @@ export function StepsSection() {
           data-reveal="lines"
           className="mx-auto max-w-[643px] text-center font-landing text-[26px] leading-8 font-medium text-black sm:text-[32px] sm:leading-[38px]"
         >
-          <span className="text-text-muted">Built for everyone shaping</span>
+          <span className="text-text-muted">Built for everyone shaping</span>{" "}
           <br />
           the future of learning.
         </h2>
@@ -44,7 +44,7 @@ export function StepsSection() {
                 title="Request access"
                 body={
                   <>
-                    Submit your application to get
+                    Submit your application to get{" "}
                     <br />
                     access to Rise Classroom.
                   </>

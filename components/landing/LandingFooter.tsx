@@ -79,7 +79,7 @@ export function LandingFooter() {
                 Coming soon!
               </span>
               <h2 className="mt-5 font-landing text-[32px] leading-[38px] font-medium text-black lg:text-[40px] lg:leading-[44px]">
-                Rise Classroom
+                Rise Classroom{" "}
                 <br />
                 <em className="font-medium">with you anywhere.</em>
               </h2>
@@ -137,7 +137,7 @@ export function LandingFooter() {
         <nav aria-label="Footer" className="grid grid-cols-2 gap-x-[52px] gap-y-8 sm:flex">
           {FOOTER_COLUMNS.map((column) => (
             <div key={column.title}>
-              <h2 className="font-tomato text-[18px] leading-6 font-semibold text-white">{column.title}</h2>
+              <p className="font-tomato text-[18px] leading-6 font-semibold text-white">{column.title}</p>
               <ul className="mt-4 flex flex-col gap-2">
                 {column.links.map((link) => (
                   <li key={link.label}>
