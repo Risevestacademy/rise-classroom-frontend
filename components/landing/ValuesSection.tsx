@@ -71,7 +71,7 @@ export function ValuesSection() {
               <Icon className="size-8 text-text-primary" />
               <div className="flex flex-col gap-3">
                 <h3 className="text-[20px] leading-[26px] font-medium text-text-primary">
-                  {title[0]}
+                  {title[0]}{" "}
                   <br />
                   {title[1]}
                 </h3>

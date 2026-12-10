@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+
 import Image from "next/image";
 
 import { lato2, tomatoGrotesk } from "@/app/fonts";
@@ -9,13 +10,14 @@ import { LandingNav } from "@/components/landing/LandingNav";
 import { LandingMotion } from "@/components/landing/motion/LandingMotion";
 import { ScrollToTop } from "@/components/landing/ScrollToTop";
 import { ShowcaseDevice } from "@/components/landing/showcase/ShowcaseDevice";
+import { pageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/showcase",
   title: "Explore the platform",
   description:
     "Try Rise Classroom as an admin, mentor, instructor or student: a connected learning space to organize programs, deliver lessons and track progress.",
-  alternates: { canonical: "/showcase" },
-};
+});
 
 export default function ShowcasePage() {
   return (

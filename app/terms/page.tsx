@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 
 import { CONTACT_EMAIL, LegalPage, type LegalSection, Labelled, List, P, TextLink } from "@/components/landing/LegalPage";
+import { pageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/terms",
   title: "Terms and Conditions",
   description:
     "The terms that apply when you or your organization use Rise Classroom: accounts, plans and billing, live classes, your content, and acceptable use.",
-  alternates: { canonical: "/terms" },
-};
+});
 
 /* A first draft for legal review, not yet approved. */
 const updatedOn = "December 7, 2026";
