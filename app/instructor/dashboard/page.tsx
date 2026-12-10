@@ -17,6 +17,7 @@ import { InstructorNavbar } from "@/components/instructor-dashboard/InstructorNa
 import { InstructorSetupChecklist } from "@/components/instructor-setup/InstructorSetup";
 import { AtRiskStudentsCard } from "@/components/engagement/AtRiskStudentsCard";
 
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { atRiskStudents, engagementQueries } from "@/lib/engagement";
 import { instructorQueries } from "@/lib/instructor";
@@ -161,11 +162,11 @@ export default function DashboardOverview() {
             </p>
           </div>
 
-          <button className="flex items-center gap-2 rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-700 shadow-xs hover:bg-neutral-200">
+          <Button type="button" variant="secondary" size="sm">
             <Calendar className="h-3.5 w-3.5 text-neutral-500" />
             <span>This week</span>
             <ChevronDown className="h-3.5 w-3.5 text-neutral-400" />
-          </button>
+          </Button>
         </div>
 
         <InstructorSetupChecklist />
@@ -371,10 +372,10 @@ export default function DashboardOverview() {
                 </h2>
                 <p className="text-xs text-neutral-500">What&apos;s coming up next</p>
               </div>
-              <button className="flex items-center gap-1.5 text-xs font-semibold text-text-brand hover:text-brand-primary-hover hover:underline">
+              <Button type="button" variant="tertiary" size="sm">
                 <span>Schedule an activity</span>
                 <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+              </Button>
             </div>
 
             {myTracks.isLoading || recentTasks.isLoading ? (

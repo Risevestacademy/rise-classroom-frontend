@@ -328,17 +328,17 @@ export default function AttendanceReportPage() {
               </p>
             </div>
             {applied && (
-              <button
+              <Button
                 type="button"
+                size="medium"
                 disabled={generateMutation.isPending || !canApply}
                 onClick={handleGenerate}
-                className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#111528] px-4 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#1a203c] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Plus className="size-4 shrink-0" />
                 <span>
                   {generateMutation.isPending ? "Starting…" : "Generate report"}
                 </span>
-              </button>
+              </Button>
             )}
           </div>
 
@@ -371,9 +371,9 @@ export default function AttendanceReportPage() {
               <div className="flex justify-end pt-1">
                 <Button
                   type="button"
+                  size="medium"
                   disabled={!canApply}
                   onClick={handleApply}
-                  className="h-10 rounded-lg bg-[#7b83eb] px-5 text-xs font-medium text-white shadow-none hover:bg-[#6871e2] disabled:bg-[#c5c9f7] disabled:text-white disabled:opacity-100"
                 >
                   Apply filters
                 </Button>
@@ -410,9 +410,9 @@ export default function AttendanceReportPage() {
                   <Button
                     type="button"
                     variant="secondary"
+                    size="medium"
                     disabled={!canApply}
                     onClick={handleApply}
-                    className="h-9 rounded-lg border border-neutral-200/80 bg-white px-4 text-xs font-medium text-neutral-800 shadow-2xs hover:bg-neutral-50"
                   >
                     Apply filters
                   </Button>

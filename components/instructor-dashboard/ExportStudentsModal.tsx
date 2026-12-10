@@ -196,14 +196,15 @@ export function ExportStudentsModal({
           <div className="flex items-center justify-end gap-3 pt-2">
             <Button
               variant="secondary"
+              size="medium"
               onClick={() => onOpenChange(false)}
-              className="rounded-xl px-5 py-2.5 text-xs font-medium border-neutral-200 text-neutral-700 hover:bg-neutral-50 shadow-xs cursor-pointer"
             >
               Cancel
             </Button>
             <Button
               onClick={handlePerformExport}
-              className="bg-brand-primary rounded-xl px-6 py-2.5 text-xs font-medium text-white hover:bg-neutral-800 shadow-xs cursor-pointer"
+              variant="primary"
+              size="medium"
             >
               Export
             </Button>

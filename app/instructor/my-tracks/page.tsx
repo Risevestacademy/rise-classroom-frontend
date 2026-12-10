@@ -2,6 +2,7 @@
 
 import { Search } from "@/assets/icons";
 import { InstructorNavbar } from "@/components/instructor-dashboard/InstructorNavbar";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { curriculumApis } from "@/features/curriculum/api";
 import { timeProgress } from "@/lib/cohorts";
@@ -71,11 +72,11 @@ export default function MyTracks() {
               View and manage the tracks you&apos;re assigned to
             </p>
           </div>
-          <button className="flex items-center gap-2 rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-700 shadow-xs hover:bg-neutral-200">
+          <Button type="button" variant="secondary" size="sm">
             <Calendar className="h-3.5 w-3.5 text-neutral-500" />
             <span>This week</span>
             <ChevronDown className="h-3.5 w-3.5 text-neutral-400" />
-          </button>
+          </Button>
         </div>
 
         <div className="flex flex-row h-10 items-center gap-2 rounded-lg border border-neutral-300 bg-neutral-50 px-3 text-neutral-400 md:flex md:w-48 lg:w-64">

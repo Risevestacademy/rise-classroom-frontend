@@ -118,15 +118,13 @@ function FilterStudentsForm({
         */}
 
         <div className="flex items-center justify-between pt-2">
-          <button
-            onClick={handleReset}
-            className="text-xs text-neutral-500 hover:text-neutral-900 underline cursor-pointer"
-          >
+          <Button variant="tertiary" size="sm" onClick={handleReset}>
             Reset filters
-          </button>
+          </Button>
           <Button
             onClick={handleApply}
-            className="bg-brand-primary rounded-xl px-6 py-2.5 text-xs font-medium text-white hover:bg-neutral-800 shadow-xs cursor-pointer"
+            variant="primary"
+            size="medium"
           >
             Apply Filters
           </Button>

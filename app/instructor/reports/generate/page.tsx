@@ -301,8 +301,9 @@ export default function GenerateReportPage() {
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <Button
                   type="button"
+                  variant="secondary"
+                  size="medium"
                   onClick={resetWizard}
-                  className="h-10 rounded-lg bg-[#111528] px-4 text-xs font-medium text-white shadow-xs hover:bg-[#1a203c]"
                 >
                   Generate another report
                 </Button>
@@ -432,9 +433,9 @@ export default function GenerateReportPage() {
               <div className="flex justify-end pt-3">
                 <Button
                   type="button"
+                  size="medium"
                   disabled={!type}
                   onClick={() => setStep(2)}
-                  className="h-10 rounded-lg bg-[#111528] px-6 text-xs font-medium text-white shadow-xs hover:bg-[#1a203c] disabled:bg-[#c5c9f7] disabled:text-white disabled:opacity-100"
                 >
                   Continue
                 </Button>
@@ -515,16 +516,16 @@ export default function GenerateReportPage() {
                 <Button
                   type="button"
                   variant="secondary"
+                  size="medium"
                   onClick={() => setStep(1)}
-                  className="h-10 rounded-lg border border-neutral-200/80 bg-white px-4 text-xs font-medium text-neutral-800 shadow-2xs hover:bg-neutral-50"
                 >
                   Back
                 </Button>
                 <Button
                   type="button"
+                  size="medium"
                   disabled={!canContinue || curriculaQuery.isLoading}
                   onClick={() => setStep(3)}
-                  className="h-10 rounded-lg bg-[#111528] px-5 text-xs font-medium text-white shadow-xs hover:bg-[#1a203c] disabled:bg-[#c5c9f7] disabled:text-white disabled:opacity-100"
                 >
                   Continue
                 </Button>
@@ -555,13 +556,14 @@ export default function GenerateReportPage() {
                 <Button
                   type="button"
                   variant="secondary"
+                  size="medium"
                   onClick={() => setStep(2)}
-                  className="h-10 rounded-lg border border-neutral-200/80 bg-white px-4 text-xs font-medium text-neutral-800 shadow-2xs hover:bg-neutral-50"
                 >
                   Back to review
                 </Button>
                 <Button
                   type="button"
+                  size="medium"
                   disabled={generateMutation.isPending}
                   onClick={() => {
                     if (!selectedTrack || !type || !format) return;
@@ -579,7 +581,6 @@ export default function GenerateReportPage() {
                         : {}),
                     });
                   }}
-                  className="h-10 rounded-lg bg-[#111528] px-5 text-xs font-medium text-white shadow-xs hover:bg-[#1a203c]"
                 >
                   {generateMutation.isPending ? "Starting…" : "Generate report"}
                 </Button>

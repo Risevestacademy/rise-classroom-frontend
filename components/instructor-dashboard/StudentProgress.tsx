@@ -519,7 +519,6 @@ export function StudentProgressOverview({
             <Button
               variant="secondary"
               size="sm"
-              className="border-neutral-200 text-xs text-neutral-800"
               onClick={onSeeLessons}
             >
               See lessons
@@ -573,7 +572,6 @@ export function StudentProgressOverview({
             <Button
               variant="secondary"
               size="sm"
-              className="border-neutral-200 text-xs text-neutral-800"
               onClick={onViewAll}
             >
               View all
