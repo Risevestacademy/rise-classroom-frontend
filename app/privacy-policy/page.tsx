@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 
 import { CONTACT_EMAIL, LegalPage, type LegalSection, Labelled, List, P } from "@/components/landing/LegalPage";
+import { pageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/privacy-policy",
   title: "Privacy Policy",
   description:
     "How Rise Classroom collects, uses, shares and protects personal information, and the rights you have over it.",
-  alternates: { canonical: "/privacy-policy" },
-};
+});
 
 const updatedOn = "October 29, 2026";
 

@@ -8,7 +8,8 @@ export default function robots(): MetadataRoute.Robots {
       // The landing page, pricing and legal pages are listed in sitemap.ts.
       allow: "/",
       // Signed-in areas, invite and reset links, and internal previews have
-      // nothing for crawlers.
+      // nothing for crawlers. Sign-in and sign-up stay crawlable so their
+      // robots meta tags are seen.
       disallow: [
         "/admin/",
         "/platform-admin/",
@@ -22,12 +23,7 @@ export default function robots(): MetadataRoute.Robots {
         "/forgot-password",
         "/mascot-preview",
         "/api/",
-        "/sign-in",
-        "/sign-up",
-        "/forgot-password",
         "/showcase/demo/",
-        "/mascot-preview/",
-        "/recorder/",
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,

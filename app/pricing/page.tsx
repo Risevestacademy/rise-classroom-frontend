@@ -7,13 +7,15 @@ import { LandingNav } from "@/components/landing/LandingNav";
 import { ScrollToTop } from "@/components/landing/ScrollToTop";
 import { LandingMotion } from "@/components/landing/motion/LandingMotion";
 import { PlanCompare } from "@/components/landing/PlanCompare";
+import { PLUS_PRICE } from "@/components/landing/plan-limits";
 import { PricingSection } from "@/components/landing/PricingSection";
+import { pageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/pricing",
   title: "Pricing",
-  description: "Rise Classroom plans: Starter, Plus and Custom.",
-  alternates: { canonical: "/pricing" },
-};
+  description: `Start free on the Starter plan, grow your academy on Plus at ${PLUS_PRICE.usd} a month, or talk to us about a Custom plan for your organization.`,
+});
 
 export default function PricingPage() {
   return (
