@@ -5,7 +5,6 @@ import * as React from "react";
 import {
   ArrowDownToLine,
   BarChart3,
-  ChevronRight,
   Filter,
   MoreHorizontal,
   RotateCw,
@@ -15,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { InstructorNavbar } from "@/components/instructor-dashboard/InstructorNavbar";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 

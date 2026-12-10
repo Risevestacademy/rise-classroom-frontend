@@ -14,7 +14,7 @@ import {
 } from "recharts";
 
 import { InstructorNavbar } from "@/components/instructor-dashboard/InstructorNavbar";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const attendance = [
@@ -162,13 +162,10 @@ export default function AttendanceReportPage() {
               </p>
             </div>
             {applied && (
-              <Link
-                href="/instructor/reports/generate"
-                className="h-10 rounded-lg bg-[#111528] px-4 text-xs font-medium text-white shadow-xs hover:bg-[#1a203c]"
-              >
+              <Button render={<Link href="/instructor/reports/generate" />} size="medium">
                 <Plus className="size-4" />
                 Generate report
-              </Link>
+              </Button>
             )}
           </div>
 
@@ -208,9 +205,9 @@ export default function AttendanceReportPage() {
               <div className="flex justify-end pt-1">
                 <Button
                   type="button"
+                  size="medium"
                   disabled={!canApply}
                   onClick={handleApply}
-                  className="h-10 rounded-lg bg-[#7b83eb] px-5 text-xs font-medium text-white shadow-none hover:bg-[#6871e2] disabled:bg-[#c5c9f7] disabled:text-white disabled:opacity-100"
                 >
                   Apply filters
                 </Button>
@@ -247,9 +244,9 @@ export default function AttendanceReportPage() {
                   <Button
                     type="button"
                     variant="secondary"
+                    size="medium"
                     disabled={!track}
                     onClick={() => setApplied(true)}
-                    className="h-9 rounded-lg border border-neutral-200/80 bg-white px-4 text-xs font-medium text-neutral-800 shadow-2xs hover:bg-neutral-50"
                   >
                     Apply filters
                   </Button>

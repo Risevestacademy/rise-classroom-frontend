@@ -108,8 +108,8 @@ export default function ReportDetailPage() {
             <Button
               type="button"
               variant="secondary"
+              size="medium"
               onClick={downloadReport}
-              className="h-10 gap-2 rounded-lg border border-neutral-200/80 bg-white px-4 text-xs font-medium text-neutral-800 shadow-2xs hover:bg-neutral-50"
             >
               <ArrowDownToLine className="size-3.5 text-neutral-700" />
               Download report

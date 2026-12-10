@@ -278,7 +278,8 @@ function TrackDetailsContent({ trackId }: { trackId: string }) {
           {activeTab === "students" && (
             <Button
               onClick={() => setIsExportOpen(true)}
-              className="bg-brand-primary text-white border-none rounded-xl px-4 py-2 text-xs font-medium flex items-center gap-2 shadow-xs cursor-pointer h-10 hover:bg-neutral-800"
+              variant="primary"
+              size="medium"
             >
               <Download className="h-4 w-4" />
               <span>Export</span>
@@ -301,7 +302,7 @@ function TrackDetailsContent({ trackId }: { trackId: string }) {
                   );
                 }
               }}
-              className="bg-brand-primary text-white border-none rounded-xl px-4 py-2 text-xs font-medium flex items-center gap-2 shadow-xs cursor-pointer h-10 hover:bg-neutral-800"
+              size="medium"
             >
               <Plus className="h-4 w-4" />
               <span>

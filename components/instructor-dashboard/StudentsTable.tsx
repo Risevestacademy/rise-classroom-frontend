@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 
 import { PeopleSelectionBar } from "@/components/PeopleSelectionBar";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 import {
   DropdownMenu,
@@ -200,21 +201,23 @@ export function StudentsTable({
                   </p>
                 )}
                 {emptyKind === "users" ? (
-                  <a
-                    href="mailto:support@riseclassroom.com?subject=Student%20access"
-                    className="mt-6 inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-primary px-5 text-sm font-medium text-white shadow-xs hover:bg-neutral-800"
+                  <Button
+                    render={<a href="mailto:support@riseclassroom.com?subject=Student%20access" />}
+                    size="medium"
+                    className="mt-6"
                   >
                     <Plus className="h-4 w-4" />
                     Contact admin
-                  </a>
+                  </Button>
                 ) : onClearFilters ? (
-                  <button
+                  <Button
                     type="button"
+                    size="medium"
                     onClick={onClearFilters}
-                    className="mt-6 h-10 rounded-lg bg-brand-primary px-5 text-sm font-medium text-white shadow-xs hover:bg-neutral-800 cursor-pointer"
+                    className="mt-6"
                   >
                     Clear search
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             ) : (

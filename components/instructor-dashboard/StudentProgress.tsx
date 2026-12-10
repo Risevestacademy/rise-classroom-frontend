@@ -13,7 +13,6 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDown,
-  ChevronRight,
   Search,
 } from "lucide-react";
 
@@ -205,11 +204,6 @@ function StudentProgressContent({ view }: { view: StudentProgressView }) {
       {view === "lessons" ? (
         <LessonsPage
           student={selectedStudent ?? students[0]}
-          onBack={() =>
-            router.push(
-              `/instructor/student-progress?student=${(selectedStudent ?? students[0]).id}`,
-            )
-          }
         />
       ) : view === "attention" ? (
         <AttentionPage
@@ -325,7 +319,6 @@ export function StudentProgressOverview({
             <Button
               variant="secondary"
               size="sm"
-              className="border-neutral-200 text-xs text-neutral-800"
               onClick={onSeeLessons}
             >
               See lessons
@@ -372,7 +365,6 @@ export function StudentProgressOverview({
             <Button
               variant="secondary"
               size="sm"
-              className="border-neutral-200 text-xs text-neutral-800"
               onClick={onViewAll}
             >
               View all
@@ -581,10 +573,8 @@ function StudentPicker({
 
 function LessonsPage({
   student,
-  onBack,
 }: {
   student: ProgressStudent;
-  onBack: () => void;
 }) {
   const [moduleFilter, setModuleFilter] = React.useState("All modules");
   const [statusFilter, setStatusFilter] = React.useState("Any status");

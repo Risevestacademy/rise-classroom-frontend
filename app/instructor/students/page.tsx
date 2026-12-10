@@ -78,9 +78,9 @@ export default function StudentsPage() {
           </div>
 
           <Button
-            variant="secondary"
+            variant="primary"
+            size="medium"
             onClick={() => setIsExportOpen(true)}
-            className="bg-brand-primary hover:bg-neutral-800 text-white border-none rounded-xl px-4 py-2 text-xs font-medium flex items-center gap-2 shadow-xs cursor-pointer"
           >
             <Download className="h-4 w-4" />
             <span>Export</span>
@@ -153,9 +153,10 @@ export default function StudentsPage() {
             <Button
               onClick={() => setIsFilterOpen(true)}
               variant="secondary"
-              className={`bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50 rounded-xl px-4 py-2 h-10 text-xs font-medium flex items-center gap-2 shrink-0 shadow-xs cursor-pointer ${
+              size="medium"
+              className={`shrink-0 ${
                 statusFilter !== "All"
-                  ? "border-brand-primary text-brand-primary font-semibold"
+                  ? "border-brand-primary text-brand-primary"
                   : ""
               }`}
             >
