@@ -32,4 +32,35 @@ describe("InvitePeople", () => {
 
     expect(onInvite).toHaveBeenCalledWith([{ id: "u-2", name: "Tola Ade", email: "tola@example.com" }]);
   });
+
+  it("loads the next page when the end of the list comes into view", async () => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private callback: IntersectionObserverCallback) {}
+        observe() {
+          this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as never);
+        }
+        disconnect() {}
+      },
+    );
+    const page = (n: number, id: string, name: string) =>
+      envelope({
+        items: [{ id, name, email: `${id}@example.com`, role: "STUDENT" }],
+        page: n,
+        limit: 20,
+        total: 2,
+        totalPages: 2,
+      });
+    const api = mockApi({
+      "GET /admin/users": (_body: unknown, url: URL) =>
+        url.searchParams.get("page") === "2" ? page(2, "u-4", "Ife Eze") : page(1, "u-3", "Chi Nwa"),
+    });
+    renderWithClient(<InvitePeople inRoom={new Set()} onInvite={async () => {}} onBack={() => {}} />);
+
+    expect(await screen.findByRole("checkbox", { name: /Ife Eze/ })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Chi Nwa/ })).toBeInTheDocument();
+    expect(api.urls("GET /admin/users").map((url) => url.searchParams.get("page"))).toEqual(["1", "2"]);
+    vi.unstubAllGlobals();
+  });
 });

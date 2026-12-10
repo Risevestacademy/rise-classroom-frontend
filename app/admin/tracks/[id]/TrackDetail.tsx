@@ -59,7 +59,7 @@ export function TrackDetail({ id, loading = false }: { id: string; loading?: boo
     ...cohortQueries.detail(cohortId ?? ""),
     enabled: Boolean(cohortId) && !loading,
   });
-  const stats = useTrackStats(id, cohortId, cohortQuery.data, { loadProgress: true });
+  const stats = useTrackStats(id, cohortId, cohortQuery.data);
   const [toast, setToast] = React.useState<string | null>(null);
   const dismissToast = React.useCallback(() => setToast(null), []);
 
@@ -243,7 +243,6 @@ function StudentsTab({
           cell: (row: CohortStudent) => {
             const item = progress.get(row.user.id);
             if (!item) return stats.progressRows ? "--" : <Skeleton className="h-4 w-24" />;
-            if (item.unknown) return "--";
             return `${item.percentage}% · ${item.completedLessons} of ${item.totalLessons} lessons`;
           },
         },
@@ -291,8 +290,7 @@ function InstructorsTab({ cohortId, stats }: { cohortId: string; stats: Stats })
 }
 
 function ProgressTab({ stats }: { stats: Stats }) {
-  const rows = stats.progressRows?.filter((row) => !row.unknown);
-  const unknown = (stats.progressRows?.length ?? 0) - (rows?.length ?? 0);
+  const rows = stats.progressRows;
   const students = new Map(stats.students.map((student) => [student.user.id, student]));
   const sorted = [...(rows ?? [])].sort((a, b) => a.percentage - b.percentage);
 
@@ -350,8 +348,6 @@ function ProgressTab({ stats }: { stats: Stats }) {
         <h2 className="text-lg leading-6 font-semibold text-text-primary">Student progress</h2>
         <p className="mt-1 font-work text-sm text-text-secondary">
           Lowest first, so you can see who might need a hand.
-          {unknown > 0 &&
-            ` ${unknown} ${unknown === 1 ? "student's" : "students'"} progress couldn't be loaded, so they're not counted.`}
         </p>
         {stats.progress === undefined ? (
           <p className="mt-4 font-work text-sm text-text-error">
@@ -393,7 +389,7 @@ function ProgressTab({ stats }: { stats: Stats }) {
                   <div className="flex w-full items-center gap-3 sm:w-56">
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-brand-100">
                       <div
-                        className="h-full rounded-full bg-brand-primary"
+                        className="fill-in h-full rounded-full bg-brand-primary"
                         style={{ width: `${row.percentage}%` }}
                       />
                     </div>

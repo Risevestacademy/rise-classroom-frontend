@@ -3,7 +3,10 @@
 import * as React from "react";
 import { Menu } from "@base-ui/react/menu";
 
-import { Filter, MoreHorizontal } from "@/assets/icons";
+import Link from "next/link";
+
+import { File01, Filter, MoreHorizontal } from "@/assets/icons";
+import { CohortEmptyState } from "@/components/cohorts/CohortEmptyState";
 import { SearchField } from "@/components/ui/search-field";
 import {
   matchesPeopleFilters,
@@ -11,16 +14,17 @@ import {
   type PeopleFilter,
   type PeopleFilterValues,
 } from "@/components/cohorts/PeopleFilterDialog";
-import { cn } from "@/lib/utils";
+import type { AdminUser } from "@/lib/admin";
 import {
-  assignments,
+  useStudentAssignments,
   type AssignmentStatus,
-} from "@/app/admin/students/[id]/profile-data";
+  type StudentAssignment as Assignment,
+} from "@/lib/student-profile";
+import { cn } from "@/lib/utils";
 import { BrandBadge, Card, CardHeader } from "./shared";
+import { AssignmentsTabSkeleton } from "./skeletons";
 
-type Assignment = (typeof assignments)[number];
-
-const statusBadge: Record<
+export const statusBadge: Record<
   AssignmentStatus,
   { label: string; className: string }
 > = {
@@ -30,12 +34,18 @@ const statusBadge: Record<
     className: "bg-surface-subtle text-text-info",
   },
   awaitingGrading: { label: "Awaiting grading", className: "text-text-warning" },
+  changesRequested: {
+    label: "Changes requested",
+    className: "text-text-warning",
+  },
   graded: { label: "Graded", className: "text-text-success" },
   overdue: { label: "Overdue", className: "text-text-error" },
 };
 
 function isPastDue(assignment: Assignment) {
-  return new Date(`${assignment.due}T23:59:59`) < new Date();
+  return (
+    assignment.dueAt !== null && new Date(assignment.dueAt).getTime() < Date.now()
+  );
 }
 
 const filters: PeopleFilter<Assignment>[] = [
@@ -47,6 +57,7 @@ const filters: PeopleFilter<Assignment>[] = [
       { value: "notSubmitted", label: "Not submitted" },
       { value: "submitted", label: "Submitted" },
       { value: "awaitingGrading", label: "Awaiting grading" },
+      { value: "changesRequested", label: "Changes requested" },
       { value: "graded", label: "Graded" },
       { value: "overdue", label: "Overdue" },
     ],
@@ -64,8 +75,9 @@ const filters: PeopleFilter<Assignment>[] = [
   },
 ];
 
-function formatDue(value: string) {
-  return new Date(`${value}T00:00:00`).toLocaleDateString("en-US", {
+export function formatDue(value: string | null) {
+  if (!value) return "No due date";
+  return new Date(value).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -75,7 +87,14 @@ function formatDue(value: string) {
 const headerCell =
   "border-r border-border-default font-work text-sm font-medium tracking-[-0.01em] text-text-primary";
 
-export function AssignmentsTab({ firstName }: { firstName: string }) {
+export function AssignmentsTab({
+  student,
+  firstName,
+}: {
+  student: AdminUser;
+  firstName: string;
+}) {
+  const { isPending, error, assignments } = useStudentAssignments(student);
   const [search, setSearch] = React.useState("");
   const [filterValues, setFilterValues] = React.useState<PeopleFilterValues>(
     {},
@@ -83,6 +102,26 @@ export function AssignmentsTab({ firstName }: { firstName: string }) {
   const [filterOpen, setFilterOpen] = React.useState(false);
 
   const query = search.trim().toLowerCase();
+  if (isPending) return <AssignmentsTabSkeleton />;
+  if (error) {
+    return (
+      <CohortEmptyState
+        icon={File01}
+        title="Couldn't load assignments"
+        description={error.message}
+      />
+    );
+  }
+  if (assignments.length === 0) {
+    return (
+      <CohortEmptyState
+        icon={File01}
+        title="No assignments yet"
+        description={`Assignments published on ${firstName}'s track show here.`}
+      />
+    );
+  }
+
   const rows = assignments.filter(
     (assignment) =>
       (assignment.title.toLowerCase().includes(query) ||
@@ -186,7 +225,7 @@ function AssignmentRow({ assignment }: { assignment: Assignment }) {
         <p className="truncate">{assignment.moduleName}</p>
       </div>
       <div className="flex w-[161px] flex-col gap-1 px-2.5 text-text-secondary">
-        <p>{formatDue(assignment.due)}</p>
+        <p>{formatDue(assignment.dueAt)}</p>
         <p>{assignment.dueContext}</p>
       </div>
       <div className="w-[135px] px-2.5">
@@ -207,18 +246,20 @@ function AssignmentRow({ assignment }: { assignment: Assignment }) {
         )}
       </div>
       <div className="flex-1 px-2.5">
-        <AssignmentMenu assignment={assignment} />
+        {assignment.href && (
+          <AssignmentMenu title={assignment.title} href={assignment.href} />
+        )}
       </div>
     </li>
   );
 }
 
-/** The "…" menu on an assignment row. The design doesn't show where it leads yet. */
-function AssignmentMenu({ assignment }: { assignment: Assignment }) {
+/** The "…" menu on an assignment row; it opens the assignment in its curriculum. */
+function AssignmentMenu({ title, href }: { title: string; href: string }) {
   return (
     <Menu.Root>
       <Menu.Trigger
-        aria-label={`${assignment.title} options`}
+        aria-label={`${title} options`}
         className="flex size-8 items-center justify-center text-icon-primary"
       >
         <MoreHorizontal className="size-6" />
@@ -226,9 +267,12 @@ function AssignmentMenu({ assignment }: { assignment: Assignment }) {
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4} className="z-50">
           <Menu.Popup className="bg-surface-subtle font-work text-sm text-text-primary shadow-[0_1px_3px_rgb(0_0_0/0.15)] outline-none">
-            <Menu.Item className="flex cursor-pointer p-2.5 outline-none data-highlighted:bg-neutral-200">
+            <Menu.LinkItem
+              render={<Link href={href} />}
+              className="flex cursor-pointer p-2.5 outline-none data-highlighted:bg-neutral-200"
+            >
               View assignment
-            </Menu.Item>
+            </Menu.LinkItem>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

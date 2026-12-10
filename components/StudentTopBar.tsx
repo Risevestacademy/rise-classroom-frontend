@@ -68,7 +68,7 @@ export function StudentTopBar() {
   const pageLabel = segment ? (pageLabels[segment] ?? toTitle(segment)) : "Dashboard";
 
   return (
-    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:bg-transparent lg:px-8">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:bg-surface-background lg:px-8">
       <button
         type="button"
         aria-label="Open menu"

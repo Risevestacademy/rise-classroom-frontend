@@ -339,7 +339,7 @@ function KpiList({
               className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white"
             >
               <div
-                className={cn("h-full rounded-full", barTone[status.tone])}
+                className={cn("fill-in h-full rounded-full", barTone[status.tone])}
                 style={{ width: `${progress}%` }}
               />
             </div>

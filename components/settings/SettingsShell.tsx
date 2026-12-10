@@ -19,6 +19,8 @@ import {
   searchSettings,
   settingsBasePath,
   settingsNavItems,
+  settingsSearchEntries,
+  type SettingsSearchEntry,
 } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
@@ -49,17 +51,20 @@ const defaultNavItems: ShellNavItem[] = settingsNavItems.map((item) => ({
 }));
 
 /* The settings layout: title, search, side menu and page. The profile area
-   reuses it with its own title, breadcrumb and menu. */
+   and the platform admin's settings reuse it with their own title,
+   breadcrumb, menu and search entries. */
 export function SettingsShell({
   title = "Settings",
   href = settingsBasePath,
   navItems = defaultNavItems,
+  searchEntries = settingsSearchEntries,
   topNav,
   children,
 }: {
   title?: string;
   href?: string;
   navItems?: ShellNavItem[];
+  searchEntries?: SettingsSearchEntry[];
   topNav?: React.ReactNode;
   children: React.ReactNode;
 }): React.JSX.Element {
@@ -73,7 +78,7 @@ export function SettingsShell({
           <h1 className="self-center text-2xl font-semibold text-text-primary">
             {title}
           </h1>
-          <SettingsSearch />
+          <SettingsSearch entries={searchEntries} />
           <SettingsNav label={title} items={navItems} />
           <SettingsContent items={navItems}>{children}</SettingsContent>
         </div>
@@ -95,7 +100,7 @@ function SettingsNav({
   return (
     <nav
       aria-label={label}
-      className="-mx-4 flex gap-1 self-start overflow-x-auto px-4 lg:sticky lg:top-6 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
+      className="-mx-4 flex gap-1 self-start overflow-x-auto px-4 lg:sticky lg:top-22 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
     >
       {items.map((item) => {
         const Icon = item.icon;
@@ -157,9 +162,9 @@ function SettingsContent({
   );
 }
 
-function SettingsSearch() {
+function SettingsSearch({ entries }: { entries: SettingsSearchEntry[] }) {
   const [query, setQuery] = React.useState("");
-  const results = searchSettings(query);
+  const results = searchSettings(query, entries);
   const isSearching = query.trim().length > 0;
 
   return (

@@ -309,7 +309,13 @@ function ConfirmProgramStep({
 function WelcomeStep({ message }: { message: string }) {
   return (
     <>
-      <div className="aspect-square w-full rounded-2xl bg-surface-brand" />
+      <Image
+        src="/onboarding-welcome.png"
+        width={354}
+        height={354}
+        alt="Two people giving each other a high five"
+        className="aspect-square w-full rounded-2xl object-contain"
+      />
       <p className="text-base font-medium text-neutral-800">
         {message}
       </p>
@@ -439,7 +445,7 @@ export default function CompleteProfilePage() {
     <AuthShell>
       <div className="mx-auto flex w-full items-center justify-center">
         <Image
-          src="/onboarding.png"
+          src="/onboarding-blue.png"
           height={113}
           width={358}
           alt="Illustration"

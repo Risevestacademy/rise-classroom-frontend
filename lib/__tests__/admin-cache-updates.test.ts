@@ -24,7 +24,6 @@ const summary = (id: string): CohortSummary => ({
   endDate: "",
   students: 40,
   tracks: 4,
-  progress: 50,
   daysLeft: 30,
   daysToStart: 0,
 });
@@ -48,7 +47,7 @@ describe("cacheCohortUpdate", () => {
     expect(client.getQueryData<Cohort[]>(adminKeys.cohorts())?.[0].status).toBe("COMPLETED");
     expect(client.getQueryData(adminKeys.cohort("c1"))).toEqual(completed);
     const [first, second] = client.getQueryData<CohortSummary[]>(cohortKeys.summaries())!;
-    expect(first).toMatchObject({ status: "completed", progress: 100, students: 40, tracks: 4 });
+    expect(first).toMatchObject({ status: "completed", students: 40, tracks: 4 });
     expect(second).toEqual(summary("c2"));
     expect(client.getQueryData(detailKey)).toMatchObject({
       status: "completed",

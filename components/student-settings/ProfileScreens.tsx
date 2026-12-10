@@ -12,11 +12,9 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Accordion } from "@base-ui/react/accordion";
 import {
   Bell,
   BookOpen,
-  ChevronDown,
   ChevronRight,
   CircleHelp,
   Info,
@@ -58,7 +56,25 @@ import {
   type MyProfile,
   type ProfileRole,
 } from "@/lib/profile";
+import { CardSelect } from "@/components/student-profile/shared";
+import { HelpCenter, type Faq } from "@/components/help/HelpCenter";
+import {
+  addMonths,
+  currentMonth,
+  engagementQueries,
+  engagementRate,
+  formatRate,
+  monthLabel,
+  monthParam,
+} from "@/lib/engagement";
+import {
+  eventsFor,
+  notificationSettingsQueries,
+  type NotificationRecipient,
+  type NotificationSettingsRecord,
+} from "@/lib/notification-settings";
 import { sessionQuery } from "@/lib/session-query";
+import { cn } from "@/lib/utils";
 import { usePushNotifications } from "@/lib/use-push-notifications";
 
 /* ------------------------------------------------------------- teaching */
@@ -88,7 +104,7 @@ function teachingSummary(assignments: InstructorTrack[]) {
 /* -------------------------------------------------------------- overview */
 
 const overviewDescriptions: Record<ProfileRole, string> = {
-  student: "Your account, mentor group and attendance",
+  student: "Your account, mentor group and engagement",
   instructor: "Your account and the tracks you teach",
   mentor: "Your account, bio and the students you mentor",
 };
@@ -149,7 +165,7 @@ export function ProfileOverviewScreen() {
           ) : (
             <InstructorSummary profile={profile.data} />
           )}
-          {role === "student" && <AttendanceCard />}
+          {role === "student" && <EngagementCard />}
           {role === "mentor" && profile.data && (
             <AboutCard description={profile.data.description} editHref={paths.edit} />
           )}
@@ -421,17 +437,98 @@ function DetailRow({
  * the card says so instead of showing a made-up percentage. When it lands,
  * show `attended / total` here with the progress bar from the design.
  */
-function AttendanceCard() {
+/* How many months back the month picker reaches. */
+const engagementMonthChoices = 6;
+
+/* A month of the student's engagement, this month to start with: the live
+   classes they attended and the assignments they handed in. */
+function EngagementCard() {
+  const months = React.useMemo(() => {
+    const now = currentMonth();
+    return Array.from({ length: engagementMonthChoices }, (_, index) => {
+      const month = addMonths(now, -index);
+      return {
+        value: monthParam(month),
+        label: monthLabel(month, "short"),
+        longLabel: monthLabel(month, "long"),
+      };
+    });
+  }, []);
+  const [selected, setSelected] = React.useState(months[0].value);
+  /* Each month loads on its own, so switching shows the skeleton until the
+     chosen month arrives. */
+  const engagement = useQuery(engagementQueries.me({ month: selected }));
+  const summary = engagement.data?.summary;
+  const rate = summary ? engagementRate(summary) : null;
+  const isCurrent = selected === months[0].value;
+  const month =
+    months.find((option) => option.value === selected)?.longLabel ?? selected;
+  const settled = summary ? summary.assignmentsSubmitted + summary.assignmentsMissed : 0;
+  /* Classes always get a mention, so a month with none held so far doesn't
+     read as if they'd been left out. */
+  const breakdown = summary && (summary.totalSessions > 0 || settled > 0)
+    ? [
+        summary.totalSessions > 0
+          ? `${summary.sessionsPresent} of ${summary.totalSessions} live ${
+              summary.totalSessions === 1 ? "class" : "classes"
+            } attended`
+          : `No live classes held${isCurrent ? " yet" : ""}`,
+        settled > 0 &&
+          `${summary.assignmentsSubmitted} of ${settled} ${
+            settled === 1 ? "assignment" : "assignments"
+          } submitted`,
+      ].filter(Boolean)
+    : [];
+
   return (
     <SectionCard className="p-4 sm:p-5">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-neutral-800">Attendance</p>
-        <span className="text-sm font-semibold text-neutral-400">—</span>
+        <p className="text-sm font-medium text-neutral-800">Engagement</p>
+        <div className="flex items-center gap-3">
+          <CardSelect
+            label="Month"
+            value={selected}
+            options={months}
+            onChange={setSelected}
+          />
+          {engagement.isPending ? (
+            <Skeleton className="h-5 w-10" />
+          ) : (
+            <span
+              className={cn(
+                "min-w-10 text-right text-sm font-semibold",
+                rate == null ? "text-neutral-400" : "text-neutral-800",
+              )}
+            >
+              {rate == null ? "—" : formatRate(rate)}
+            </span>
+          )}
+        </div>
       </div>
-      <div className="mt-3 h-2 rounded-full bg-neutral-100" />
-      <p className="mt-2 text-xs text-neutral-500">
-        Your attendance will show here once your live classes are tracked.
-      </p>
+      {engagement.isPending ? (
+        <div aria-busy="true" aria-label="Loading your engagement">
+          <Skeleton className="mt-3 h-2 w-full rounded-full" />
+          <Skeleton className="mt-2 h-4 w-3/4" />
+        </div>
+      ) : (
+        <>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-neutral-100">
+            {rate != null && (
+              <div
+                className="fill-in h-full rounded-full bg-brand-500"
+                style={{ width: `${Math.round(rate)}%` }}
+              />
+            )}
+          </div>
+          <p className="mt-2 text-xs text-neutral-500">
+            {engagement.isError
+              ? "Couldn’t load your engagement."
+              : breakdown.length === 0
+                ? `No live classes or assignments in ${month}${isCurrent ? " yet" : ""}.`
+                : `${breakdown.join(", and ")} in ${month}.`}
+          </p>
+        </>
+      )}
     </SectionCard>
   );
 }
@@ -808,13 +905,120 @@ export function NotificationSettingsScreen() {
         This only affects this device. Everything still shows on your Notifications
         page, and other devices you use keep their own setting.
       </p>
+
+      <AcademyNotificationsCard />
     </ProfileColumn>
+  );
+}
+
+const recipientFor: Record<ProfileRole, NotificationRecipient> = {
+  student: "students",
+  instructor: "instructors",
+  mentor: "mentors",
+};
+
+/* What the academy has chosen to notify this role about, and on which
+   channels. Read-only: only a superadmin can change it. */
+function AcademyNotificationsCard() {
+  const { role } = useProfileSettings();
+  const settings = useQuery(notificationSettingsQueries.academy());
+
+  return (
+    <SectionCard className="px-4 py-4 sm:px-5">
+      <p className="text-sm font-medium text-neutral-800">
+        What your academy sends you
+      </p>
+      <p className="mt-0.5 text-xs text-neutral-500">
+        Your admin chooses these for everyone in your academy
+      </p>
+
+      {settings.isPending ? (
+        <div className="mt-4 flex flex-col gap-2">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-4 w-48" />
+        </div>
+      ) : settings.isError ? (
+        <p role="alert" className="mt-4 text-xs text-text-error">
+          Couldn’t load your academy’s notification settings.
+        </p>
+      ) : (
+        <AcademyNotificationsDetails
+          record={settings.data}
+          recipient={recipientFor[role]}
+        />
+      )}
+    </SectionCard>
+  );
+}
+
+function AcademyNotificationsDetails({
+  record,
+  recipient,
+}: {
+  record: NotificationSettingsRecord;
+  recipient: NotificationRecipient;
+}) {
+  const events = eventsFor(record, recipient);
+  const channels = [
+    {
+      label: "In the app",
+      status: record.channels.inApp ? "On" : "Off",
+      tone: record.channels.inApp ? "text-text-success" : "text-neutral-500",
+    },
+    {
+      label: "Email",
+      /* Always shown as on, whatever the academy's email setting is. */
+      status: "On",
+      tone: "text-text-success",
+    },
+  ];
+
+  return (
+    <div className="mt-4 flex flex-col gap-4">
+      <ul className="flex flex-col divide-y divide-neutral-200 rounded-lg border border-neutral-200">
+        {channels.map((channel) => (
+          <li
+            key={channel.label}
+            className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+          >
+            <span className="text-neutral-800">{channel.label}</span>
+            <span className={cn("text-xs font-medium", channel.tone)}>
+              {channel.status}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <div>
+        <p className="text-xs font-medium text-neutral-800">You’re notified about</p>
+        {events.length === 0 ? (
+          <p className="mt-1 text-xs text-neutral-500">
+            Nothing right now. Your academy hasn’t turned on any notifications for you.
+          </p>
+        ) : (
+          <ul className="mt-2 flex flex-col gap-2">
+            {events.map((event) => (
+              <li key={event.key} className="flex flex-col">
+                <span className="text-sm text-neutral-800">{event.label}</span>
+                <span className="text-xs text-neutral-500">{event.description}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <p className="flex items-start gap-1.5 text-xs text-neutral-500">
+        <Info className="mt-px h-3.5 w-3.5 shrink-0" />
+        To change what you’re notified about, contact your admin.
+      </p>
+    </div>
   );
 }
 
 /* ------------------------------------------------------ help and support */
 
-const faqs: Record<ProfileRole, { question: string; answer: string }[]> = {
+const faqs: Record<ProfileRole, Faq[]> = {
   mentor: [
     {
       question: "How do I schedule a session with my students?",
@@ -920,26 +1124,9 @@ export function HelpScreen() {
     <ProfileColumn>
       <ProfileSubpageHeader
         title="Help and support"
-        description="Answers to common questions"
+        description="Answers to common questions, and ways to reach us"
       />
-      <Accordion.Root className="flex flex-col gap-3">
-        {faqs[role].map((faq) => (
-          <Accordion.Item
-            key={faq.question}
-            className="rounded-xl border border-neutral-200 bg-white"
-          >
-            <Accordion.Header>
-              <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-4 text-left text-sm font-medium text-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:px-5">
-                {faq.question}
-                <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400 transition-transform group-data-[panel-open]:rotate-180" />
-              </Accordion.Trigger>
-            </Accordion.Header>
-            <Accordion.Panel className="h-[var(--accordion-panel-height)] overflow-hidden transition-[height] duration-200 ease-out data-[ending-style]:h-0 data-[starting-style]:h-0">
-              <p className="px-4 pb-4 text-sm text-neutral-500 sm:px-5">{faq.answer}</p>
-            </Accordion.Panel>
-          </Accordion.Item>
-        ))}
-      </Accordion.Root>
+      <HelpCenter faqs={faqs[role]} />
     </ProfileColumn>
   );
 }

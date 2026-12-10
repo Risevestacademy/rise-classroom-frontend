@@ -6,6 +6,10 @@ import { Popover } from "@base-ui/react/popover";
 import { ArrowDown01, Message01 } from "@/assets/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { SelectInput } from "@/components/ui/select";
+import {
+  engagementLevelLabels,
+  type EngagementLevel,
+} from "@/lib/engagement";
 import { cn } from "@/lib/utils";
 
 export type AttendanceStatus = "attended" | "absent" | "none";
@@ -226,7 +230,7 @@ export function ProgressBar({
   return (
     <span className={cn("block h-2 rounded-full bg-brand-100", className)}>
       <span
-        className={cn("block h-2 rounded-full", fillClassName)}
+        className={cn("fill-in block h-2 rounded-full", fillClassName)}
         style={{ width: `${value}%` }}
       />
     </span>
@@ -327,6 +331,91 @@ export function AttendanceGrid({
             >
               {dots}
             </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner side="bottom" sideOffset={8} className="z-50">
+                <Popover.Popup className="flex w-[188px] flex-col gap-3 rounded-lg bg-surface-default p-5 shadow-[0_1px_3px_rgb(0_0_0/0.25)] outline-none">
+                  {content}
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        );
+      })}
+    </div>
+  );
+}
+
+/* The calendar square for each engagement level. */
+export const engagementCell: Record<EngagementLevel, string> = {
+  engaged: "bg-brand-500",
+  partial: "bg-brand-200",
+  missed: "bg-surface-error-badge",
+  none: "bg-surface-subtle",
+};
+
+/* A month of engagement squares under a row of weekday letters. `small` is
+   the Overview card's grid; `large` is the Engagement tab's. */
+export function EngagementGrid({
+  monthLabel,
+  leadingBlanks,
+  days,
+  size,
+  details,
+}: {
+  monthLabel: string;
+  leadingBlanks: number;
+  days: EngagementLevel[];
+  size: "small" | "large";
+  /* What a day shows on hover, by day of the month; null shows nothing. */
+  details?: (day: number) => React.ReactNode;
+}) {
+  const large = size === "large";
+
+  return (
+    <div
+      className={cn(
+        "grid w-fit",
+        large
+          ? /* The weekday row is 20px; the extra 8px makes the design's 16px gap below it. */
+            "grid-cols-[repeat(7,30px)] grid-rows-[28px] auto-rows-[30px] gap-2"
+          : "grid-cols-[repeat(7,20px)] grid-rows-[18px] auto-rows-[20px] gap-2",
+      )}
+    >
+      {weekdayLetters.map((day, index) => (
+        <span
+          key={index}
+          className={cn(
+            "text-center font-work text-text-secondary",
+            large
+              ? "text-sm font-medium tracking-[-0.01em]"
+              : "text-[13px]/[18px]",
+          )}
+        >
+          {day}
+        </span>
+      ))}
+      {Array.from({ length: leadingBlanks }).map((_, index) => (
+        <span key={`blank-${index}`} />
+      ))}
+      {days.map((day, index) => {
+        const label = `${monthLabel} ${index + 1}: ${engagementLevelLabels[day]}`;
+        const className = cn("rounded-md", engagementCell[day]);
+        const content = details?.(index + 1);
+
+        if (!content) {
+          return (
+            <span key={index} title={label} className={className} />
+          );
+        }
+
+        return (
+          <Popover.Root key={index}>
+            <Popover.Trigger
+              openOnHover
+              delay={100}
+              aria-label={label}
+              className={cn(className, "cursor-default")}
+            />
             <Popover.Portal>
               <Popover.Positioner side="bottom" sideOffset={8} className="z-50">
                 <Popover.Popup className="flex w-[188px] flex-col gap-3 rounded-lg bg-surface-default p-5 shadow-[0_1px_3px_rgb(0_0_0/0.25)] outline-none">

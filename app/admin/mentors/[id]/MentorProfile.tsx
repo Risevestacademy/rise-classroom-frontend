@@ -25,6 +25,7 @@ import {
 import {
   AssignStudentsDialog,
   ReassignStudentDialog,
+  UnassignStudentDialog,
 } from "@/components/MentorAssignmentDialogs";
 import {
   StudentsProgressCard,
@@ -46,7 +47,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
-import { instructorStudentsQuery, toTaughtStudents } from "@/lib/instructors";
+import {
+  instructorStudentsQuery,
+  taughtProgressTarget,
+  toTaughtStudents,
+} from "@/lib/instructors";
 import {
   adminQueries,
   assignmentsFor,
@@ -55,6 +60,7 @@ import {
 } from "@/lib/admin";
 import {
   assignMentor,
+  deactivateMentorship,
   menteeProgressTarget,
   mentorQueries,
   toAssignedStudent,
@@ -266,10 +272,10 @@ function useMentees(mentor: Mentor) {
     enabled: !isMentor,
   });
 
-  // Instructors can teach whole cohorts, so only mentees get progress: it
-  // takes a request per student.
   const progress = useOverallProgress(
-    isMentor ? (mentees.data ?? []).map(menteeProgressTarget) : [],
+    isMentor
+      ? (mentees.data ?? []).map(menteeProgressTarget)
+      : (taught.data ?? []).map(taughtProgressTarget),
   );
 
   const query = isMentor ? mentees : taught;
@@ -277,7 +283,7 @@ function useMentees(mentor: Mentor) {
     ? (mentees.data ?? []).map((mentee) =>
         toAssignedStudent(mentee, progress.get(mentee.studentProfileId)),
       )
-    : toTaughtStudents(taught.data ?? []);
+    : toTaughtStudents(taught.data ?? [], progress);
   return {
     students,
     total: students.length,
@@ -418,6 +424,9 @@ function StudentsTab({ mentor }: { mentor: Mentor }) {
   const [reassigning, setReassigning] = React.useState<AssignedStudent | null>(
     null,
   );
+  const [unassigning, setUnassigning] = React.useState<AssignedStudent | null>(
+    null,
+  );
 
   return (
     <>
@@ -425,19 +434,26 @@ function StudentsTab({ mentor }: { mentor: Mentor }) {
         students={mentees.students}
         loading={mentees.isPending}
         emptyMessage={menteesMessage(mentees)}
-        // PENDING-BACKEND: instructors' students have no progress, as it would
-        // take a request per student.
-        attention={isMentor ? undefined : "--"}
         studentHref={(student) => `/admin/students/${student.id}`}
         exportFileName={`${mentor.name} students`}
         actions={(student) =>
           isMentor ? (
-            <Menu.Item
-              onClick={() => setReassigning(student)}
-              className={actionsMenuItemClass}
-            >
-              Reassign student
-            </Menu.Item>
+            <>
+              <Menu.Item
+                onClick={() => setReassigning(student)}
+                className={actionsMenuItemClass}
+              >
+                Reassign student
+              </Menu.Item>
+              {student.mentorshipId && (
+                <Menu.Item
+                  onClick={() => setUnassigning(student)}
+                  className={actionsMenuItemClass}
+                >
+                  Unassign student
+                </Menu.Item>
+              )}
+            </>
           ) : (
             <Menu.LinkItem
               render={<Link href={`/admin/students/${student.id}`} />}
@@ -458,6 +474,21 @@ function StudentsTab({ mentor }: { mentor: Mentor }) {
           // Assigning a new mentor replaces the current one.
           onReassign={async (mentorId) => {
             await assignMentor({ mentorId, studentUserId: reassigning.id });
+            await queryClient.invalidateQueries({
+              queryKey: ["admin", "users"],
+            });
+          }}
+        />
+      )}
+
+      {unassigning?.mentorshipId && (
+        <UnassignStudentDialog
+          student={unassigning}
+          mentorName={mentor.name}
+          open
+          onOpenChange={(open) => !open && setUnassigning(null)}
+          onUnassign={async () => {
+            await deactivateMentorship(unassigning.mentorshipId!);
             await queryClient.invalidateQueries({
               queryKey: ["admin", "users"],
             });

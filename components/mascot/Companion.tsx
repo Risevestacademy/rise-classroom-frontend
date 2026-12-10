@@ -11,15 +11,16 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, BellOff, WifiOff, X } from "lucide-react";
+import { Bell, BellOff, Compass, WifiOff, X } from "lucide-react";
 
 import { useControlTowerData } from "@/components/control-tower/hooks";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SuccessToast } from "@/components/ui/toast";
 import { track } from "@/lib/analytics/track";
+import { startLeafyTour } from "@/lib/leafy-tour-run";
 import { liveSessionQueries, type LiveSession } from "@/lib/live-sessions";
 import { sessionQuery } from "@/lib/session-query";
 import { studentQueries } from "@/lib/student";
@@ -790,6 +791,7 @@ export function CompanionResident() {
   const [seen, setSeen] = useStored(SEEN_KEY);
   const [storedTucked, setTucked] = useStored(TUCKED_KEY);
   const [open, setOpen] = useState(false);
+  const router = useRouter();
   const [tuckToast, setTuckToast] = useState(false);
   const hideToast = useCallback(() => setTuckToast(false), []);
   const tucked = storedTucked === "1";
@@ -921,11 +923,25 @@ export function CompanionResident() {
                 <p className="px-3 py-2.5 text-sm text-neutral-400">Checking your week…</p>
               )}
 
+              {/* Leafy's full tour, from the dashboard through every student page. */}
+              <button
+                type="button"
+                onClick={() => {
+                  track("leafy_tour_started");
+                  setOpen(false);
+                  router.push(startLeafyTour());
+                }}
+                className="mt-2 flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-neutral-800 transition-colors hover:bg-neutral-100"
+              >
+                <Compass className="h-4 w-4" />
+                Take the tour
+              </button>
+
               <button
                 type="button"
                 aria-pressed={quiet}
                 onClick={() => setQuiet(!quiet)}
-                className="mt-2 flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-neutral-800 transition-colors hover:bg-neutral-100"
+                className="flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-neutral-800 transition-colors hover:bg-neutral-100"
               >
                 {quiet ? <BellOff className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
                 {quiet ? "Quiet mode is on" : "Turn on quiet mode"}

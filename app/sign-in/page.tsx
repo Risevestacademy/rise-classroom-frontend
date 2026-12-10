@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Error } from "@/components/ui/hint"
 import { PasswordVisibilityToggle } from "@/components/ui/password-visibility-toggle"
 import { SquareLock } from "@/assets/icons"
-import { AuthShell } from "@/components/AuthShell"
+import { AuthShell, AuthSwitch } from "@/components/AuthShell"
 import { getSignInErrorMessage, landingPathFor, signIn } from "@/lib/auth"
 
 const signInSchema = z.object({
@@ -35,6 +35,9 @@ function safeNextPath(next: string | null) {
   }
   return next
 }
+
+/* The design's inputs: the lighter border, in Lato. */
+const inputBox = "border-border-default font-landing"
 
 // useSearchParams needs a Suspense boundary for the page to prerender.
 export default function SignInPage() {
@@ -116,24 +119,28 @@ function SignInForm() {
   };
 
   return (
-    <AuthShell>
+    <AuthShell
+      panel="showcase"
+      action={<AuthSwitch prompt="New to Rise Classroom?" href="/sign-up" label="Request access" />}
+    >
       <Image
         className="h-auto w-full rounded-2xl"
         src="/login.png"
         alt="Sign in to your account"
-        width={358}
-        height={113}
+        width={716}
+        height={226}
+        sizes="358px"
         priority
       />
 
       <div>
-        <h1 className="text-2xl font-bold text-neutral-800">Welcome back</h1>
-        <p className="mt-2 max-w-60 font-work text-sm text-neutral-500">
-          Sign in to continue your learning journey
+        <h1 className="text-2xl leading-8 font-semibold text-text-primary">Welcome back</h1>
+        <p className="mt-1 max-w-[270px] text-sm text-text-secondary">
+          Sign in to continue supporting your students.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-2" noValidate>
         {formError && (
           <p
             role="alert"
@@ -144,12 +151,14 @@ function SignInForm() {
         )}
 
         <Field.Root
-          className="flex flex-col gap-2"
+          className="flex flex-col gap-1.5"
           invalid={Boolean(errors.email)}
         >
-          <label className="text-sm font-medium text-neutral-700">Email Address</label>
+          <label className="pt-0.5 text-sm font-medium text-text-primary">Email Address</label>
           <Input
             type="email"
+            wrapperClassName={inputBox}
+            className="font-landing"
             value={email}
             onChange={handleEmailChange}
             disabled={submitting}
@@ -159,15 +168,17 @@ function SignInForm() {
         </Field.Root>
 
         <Field.Root
-          className="flex flex-col gap-2"
+          className="flex flex-col gap-1.5"
           invalid={Boolean(errors.password)}
         >
-          <label htmlFor="password" className="text-sm font-medium text-neutral-700">
+          <label htmlFor="password" className="pt-0.5 text-sm font-medium text-text-primary">
             Password
           </label>
           <Input
             id="password"
             type={showPassword ? "basic" : "password"}
+            wrapperClassName={inputBox}
+            className="font-landing"
             leadingIcon={<SquareLock />}
             trailingIcon={
               <PasswordVisibilityToggle
@@ -184,8 +195,8 @@ function SignInForm() {
           {errors.password && <Error match={true}>{errors.password}</Error>}
         </Field.Root>
 
-        <div className="text-right font-work text-sm">
-          <Link href="/forgot-password" className="text-brand-primary hover:underline">
+        <div className="pr-3 text-right text-sm">
+          <Link href="/forgot-password" className="text-text-brand hover:underline">
             Forgot password?
           </Link>
         </div>
@@ -195,14 +206,14 @@ function SignInForm() {
           variant="primary"
           size="lg"
           disabled={!formFilled || submitting}
-          className="mt-6 w-full cursor-pointer rounded-full"
+          className="mt-6 w-full cursor-pointer rounded-full font-medium"
         >
           {submitting ? "Signing in…" : "Sign in"}
         </Button>
 
-        <p className="mt-2 text-center font-work text-sm text-neutral-800">
+        <p className="mt-2 text-center text-sm text-text-primary">
           Haven&apos;t been invited?{" "}
-          <Link href="#" className="text-brand-primary hover:underline">
+          <Link href="#" className="text-text-brand hover:underline">
             Contact support
           </Link>
         </p>

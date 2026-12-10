@@ -1,118 +1,221 @@
 "use client";
 
-import Link from "next/link";
 import * as React from "react";
-import {
-  ArrowDownToLine,
-  BarChart3,
-  Filter,
-  MoreHorizontal,
-  RotateCw,
-  Search,
-  Send,
-  Trash2,
-} from "lucide-react";
+import { ChevronDown, Filter, Search } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { InstructorNavbar } from "@/components/instructor-dashboard/InstructorNavbar";
 import { Button } from "@/components/ui/button";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SuccessToast } from "@/components/ui/toast";
+import {
+  deleteReport,
+  getReportDownload,
+  instructorQueries,
+  regenerateReport,
+  sendReport,
+  type ReportRecord,
+  type ReportStatus,
+  type ReportType,
+} from "@/lib/instructor";
 import { cn } from "@/lib/utils";
+import {
+  ReportsTable,
+  ReportsTableSkeleton,
+  type Report,
+} from "@/components/instructor-dashboard/ReportsTable";
 
-type Report = {
-  id: string;
-  name: string;
-  type: "Assessment" | "Attendance" | "Combined";
-  period: string;
-  generated: string;
-  status: "Ready" | "Processing" | "Failed";
+type Toast = {
+  title: string;
+  message: string;
+  tone: "success" | "error";
 };
 
-const sampleReports: Report[] = [
-  {
-    id: "1",
-    name: "September assessment results",
-    type: "Assessment",
-    period: "Sep 1–30",
-    generated: "Oct 2",
-    status: "Ready",
-  },
-  {
-    id: "2",
-    name: "August attendance summary",
-    type: "Attendance",
-    period: "Aug 1–31",
-    generated: "Sep 1",
-    status: "Ready",
-  },
-  {
-    id: "3",
-    name: "Product Design cohort report",
-    type: "Combined",
-    period: "Jul 1–31",
-    generated: "Aug 1",
-    status: "Processing",
-  },
-  {
-    id: "4",
-    name: "Product Design cohort report",
-    type: "Combined",
-    period: "Jul 1–31",
-    generated: "Aug 1",
-    status: "Failed",
-  },
-];
+function reportRow(report: ReportRecord): Report {
+  const type =
+    report.type === "ASSESSMENT"
+      ? "Assessment"
+      : report.type === "ATTENDANCE"
+        ? "Attendance"
+        : "Combined";
+  const from = report.fromDate
+    ? new Date(report.fromDate).toLocaleDateString("en", {
+        month: "short",
+        day: "numeric",
+      })
+    : "";
+  const to = report.toDate
+    ? new Date(report.toDate).toLocaleDateString("en", {
+        month: "short",
+        day: "numeric",
+      })
+    : "";
 
-function StatusBadge({ value }: { value: Report["status"] }) {
-  const styles: Record<Report["status"], string> = {
-    Ready: "border-emerald-200 bg-emerald-50/70 text-emerald-700",
-    Processing: "border-blue-200 bg-blue-50/70 text-blue-600",
-    Failed: "border-red-200 bg-red-50/70 text-red-600",
+  return {
+    id: report.id,
+    name: report.name ?? report.title ?? `${type} report`,
+    type,
+    period: from || to ? `${from}${from && to ? " - " : ""}${to}` : "—",
+    generated: report.createdAt
+      ? new Date(report.createdAt).toLocaleDateString("en", {
+          month: "short",
+          day: "numeric",
+        })
+      : "—",
+    status:
+      report.status === "PROCESSING"
+        ? "Processing"
+        : report.status === "FAILED"
+          ? "Failed"
+          : "Ready",
   };
-
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
-        styles[value],
-      )}
-    >
-      {value}
-    </span>
-  );
 }
 
 export default function ReportsHistoryPage() {
-  const [reports, setReports] = React.useState(sampleReports);
+  const queryClient = useQueryClient();
+  const tracksQuery = useQuery(instructorQueries.myTracks());
+  const selectedTrack = tracksQuery.data?.[0];
   const [search, setSearch] = React.useState("");
   const [showFilters, setShowFilters] = React.useState(true);
-  const [type, setType] = React.useState("All types");
-  const [status, setStatus] = React.useState("All statuses");
-  const [menuId, setMenuId] = React.useState<string | null>(null);
+  const [type, setType] = React.useState<ReportType | "">("");
+  const [status, setStatus] = React.useState<ReportStatus | "">("");
+  const [page, setPage] = React.useState(1);
   const [deleteTarget, setDeleteTarget] = React.useState<Report | null>(null);
+  const [toast, setToast] = React.useState<Toast | null>(null);
+  const dismissToast = React.useCallback(() => setToast(null), []);
 
-  const filtered = reports.filter(
-    (report) =>
-      `${report.name} ${report.type} ${report.period}`
-        .toLowerCase()
-        .includes(search.toLowerCase()) &&
-      (type === "All types" || report.type === type) &&
-      (status === "All statuses" || report.status === status),
+  const filters = {
+    page,
+    limit: 10,
+    ...(type ? { type } : {}),
+    ...(status ? { status } : {}),
+    ...(selectedTrack
+      ? { cohortId: selectedTrack.cohortId, trackId: selectedTrack.trackId }
+      : {}),
+  };
+
+  const reportsQuery = useQuery({
+    ...instructorQueries.reports(filters),
+    enabled: tracksQuery.isSuccess,
+  });
+
+  const refreshReports = () =>
+    queryClient.invalidateQueries({ queryKey: ["instructor", "reports"] });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteReport,
+    onSuccess: () => {
+      setToast({
+        title: "Report deleted",
+        message: `“${deleteTarget?.name ?? "Report"}” has been deleted.`,
+        tone: "success",
+      });
+      setDeleteTarget(null);
+      void refreshReports();
+    },
+    onError: (error) =>
+      setToast({
+        title: "Could not delete report",
+        message:
+          error instanceof Error ? error.message : "Could not delete report.",
+        tone: "error",
+      }),
+  });
+
+  const regenerateMutation = useMutation({
+    mutationFn: regenerateReport,
+    onSuccess: () => {
+      setToast({
+        title: "Report generation restarted",
+        message: "The report is being generated again.",
+        tone: "success",
+      });
+      void refreshReports();
+    },
+    onError: (error) =>
+      setToast({
+        title: "Could not regenerate report",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not regenerate report.",
+        tone: "error",
+      }),
+  });
+
+  const downloadMutation = useMutation({
+    mutationFn: getReportDownload,
+    onSuccess: (download) => {
+      const url = download?.signedUrl ?? download?.downloadUrl ?? download?.url;
+      if (!url) {
+        setToast({
+          title: "Download unavailable",
+          message: "The API did not return a download URL.",
+          tone: "error",
+        });
+        return;
+      }
+      window.location.assign(url);
+    },
+    onError: (error) =>
+      setToast({
+        title: "Could not download report",
+        message:
+          error instanceof Error ? error.message : "Could not download report.",
+        tone: "error",
+      }),
+  });
+
+  const sendMutation = useMutation({
+    mutationFn: sendReport,
+    onSuccess: async (share) => {
+      const url =
+        share.shareUrl ??
+        share.url ??
+        new URL(
+          `/instructor/reports/view?shareToken=${encodeURIComponent(share.shareToken)}`,
+          window.location.origin,
+        ).toString();
+      try {
+        await navigator.clipboard.writeText(url);
+        setToast({
+          title: "Share link copied",
+          message: "The report link is on your clipboard.",
+          tone: "success",
+        });
+      } catch (error) {
+        const reason =
+          error instanceof Error ? error.message : "Clipboard access failed.";
+        setToast({
+          title: "Share link created",
+          message: `Could not copy it: ${reason}`,
+          tone: "error",
+        });
+      }
+    },
+    onError: (error) =>
+      setToast({
+        title: "Could not create share link",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not create share link.",
+        tone: "error",
+      }),
+  });
+
+  const reports = (reportsQuery.data?.items ?? []).map(reportRow);
+  const filtered = reports.filter((report) =>
+    `${report.name} ${report.type} ${report.period}`
+      .toLocaleLowerCase()
+      .includes(search.toLocaleLowerCase()),
   );
 
   const handleDelete = () => {
     if (!deleteTarget) return;
-    setReports((current) =>
-      current.filter((item) => item.id !== deleteTarget.id),
-    );
-    setDeleteTarget(null);
-  };
-
-  const handleRetry = (id: string) => {
-    setReports((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, status: "Processing" } : item,
-      ),
-    );
+    deleteMutation.mutate(deleteTarget.id);
   };
 
   return (
@@ -137,12 +240,23 @@ export default function ReportsHistoryPage() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="rounded-lg border border-neutral-200/80 bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 shadow-2xs">
-                Product Design
-              </span>
-              <span className="rounded-lg border border-neutral-200/80 bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 shadow-2xs">
-                Jan 13 – Dec 13
-              </span>
+              {tracksQuery.isLoading ? (
+                <>
+                  <Skeleton className="h-7 w-28 rounded-lg" />
+                  <Skeleton className="h-7 w-24 rounded-lg" />
+                </>
+              ) : (
+                selectedTrack && (
+                  <>
+                    <span className="rounded-lg border border-neutral-200/80 bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 shadow-2xs">
+                      {selectedTrack.track.name}
+                    </span>
+                    <span className="rounded-lg border border-neutral-200/80 bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 shadow-2xs">
+                      {selectedTrack.cohort?.name ?? "Assigned cohort"}
+                    </span>
+                  </>
+                )
+              )}
             </div>
           </div>
 
@@ -178,38 +292,50 @@ export default function ReportsHistoryPage() {
               <div className="grid gap-4 sm:max-w-xl sm:grid-cols-2">
                 <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-neutral-800">
                   Report type
-                  <select
-                    aria-label="Report type"
-                    value={type}
-                    onChange={(event) => setType(event.target.value)}
-                    className="h-10 rounded-lg border border-neutral-200/90 bg-white px-3 text-sm font-normal text-neutral-800 shadow-2xs outline-none transition-colors focus:border-neutral-400"
-                  >
-                    {["All types", "Assessment", "Attendance", "Combined"].map(
-                      (item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ),
-                    )}
-                  </select>
+                  <div className="relative">
+                    <select
+                      aria-label="Report type"
+                      value={type}
+                      onChange={(event) => {
+                        setType(event.target.value as ReportType | "");
+                        setPage(1);
+                      }}
+                      className="h-10 w-full appearance-none rounded-lg border border-neutral-200/90 bg-white pr-10 pl-3.5 text-sm font-normal text-neutral-800 shadow-2xs outline-none transition-colors focus:border-neutral-400"
+                    >
+                      <option value="">All types</option>
+                      <option value="ASSESSMENT">Assessment</option>
+                      <option value="ATTENDANCE">Attendance</option>
+                      <option value="COMBINED">Combined</option>
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-neutral-500"
+                    />
+                  </div>
                 </label>
 
                 <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-neutral-800">
                   Status
-                  <select
-                    aria-label="Status"
-                    value={status}
-                    onChange={(event) => setStatus(event.target.value)}
-                    className="h-10 rounded-lg border border-neutral-200/90 bg-white px-3 text-sm font-normal text-neutral-800 shadow-2xs outline-none transition-colors focus:border-neutral-400"
-                  >
-                    {["All statuses", "Ready", "Processing", "Failed"].map(
-                      (item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ),
-                    )}
-                  </select>
+                  <div className="relative">
+                    <select
+                      aria-label="Status"
+                      value={status}
+                      onChange={(event) => {
+                        setStatus(event.target.value as ReportStatus | "");
+                        setPage(1);
+                      }}
+                      className="h-10 w-full appearance-none rounded-lg border border-neutral-200/90 bg-white pr-10 pl-3.5 text-sm font-normal text-neutral-800 shadow-2xs outline-none transition-colors focus:border-neutral-400"
+                    >
+                      <option value="">All statuses</option>
+                      <option value="PROCESSING">Processing</option>
+                      <option value="READY">Ready</option>
+                      <option value="FAILED">Failed</option>
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-neutral-500"
+                    />
+                  </div>
                 </label>
               </div>
             )}
@@ -224,157 +350,72 @@ export default function ReportsHistoryPage() {
 
           {/* Reports Table Card */}
           <div className="rounded-2xl border border-neutral-200/70 bg-white p-4 shadow-2xs sm:p-6">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[690px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="bg-neutral-100/80 text-[11px] font-medium tracking-wider text-neutral-500 uppercase">
-                    <th className="rounded-l-lg px-4 py-3 font-medium">
-                      Report
-                    </th>
-                    <th className="px-4 py-3 font-medium">Type</th>
-                    <th className="px-4 py-3 font-medium">Period</th>
-                    <th className="px-4 py-3 font-medium">Generated</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="rounded-r-lg px-4 py-3 text-center font-medium">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {filtered.map((report) => (
-                    <tr
-                      key={report.id}
-                      className="transition-colors hover:bg-neutral-50/70"
-                    >
-                      <td className="px-4 py-4 font-normal text-neutral-800">
-                        {report.name}
-                      </td>
-                      <td className="px-4 py-4 text-neutral-600">
-                        {report.type}
-                      </td>
-                      <td className="px-4 py-4 text-neutral-600">
-                        {report.period}
-                      </td>
-                      <td className="px-4 py-4 text-neutral-600">
-                        {report.generated}
-                      </td>
-                      <td className="px-4 py-4">
-                        <StatusBadge value={report.status} />
-                      </td>
-                      <td className="relative px-4 py-4 text-center">
-                        {report.status === "Ready" && (
-                          <>
-                            <button
-                              type="button"
-                              aria-label={`Actions for ${report.name}`}
-                              aria-expanded={menuId === report.id}
-                              onClick={() =>
-                                setMenuId(menuId === report.id ? null : report.id)
-                              }
-                              className="inline-flex items-center justify-center rounded-md p-1.5 text-neutral-700 hover:bg-neutral-100"
-                            >
-                              <MoreHorizontal className="size-4" />
-                            </button>
-                            {menuId === report.id && (
-                              <div className="absolute top-11 right-4 z-20 w-48 rounded-xl border border-neutral-200 bg-white p-1.5 text-left shadow-lg">
-                                <Link
-                                  href="/instructor/reports/view"
-                                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-100"
-                                >
-                                  <BarChart3 className="size-4" />
-                                  View report
-                                </Link>
-                                <button
-                                  type="button"
-                                  onClick={() => setMenuId(null)}
-                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100"
-                                >
-                                  <ArrowDownToLine className="size-4" />
-                                  Download report
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setMenuId(null)}
-                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100"
-                                >
-                                  <Send className="size-4" />
-                                  Send report
-                                </button>
-                                <div className="my-1 border-t border-neutral-200" />
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setDeleteTarget(report);
-                                    setMenuId(null);
-                                  }}
-                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
-                                >
-                                  <Trash2 className="size-4" />
-                                  Delete report
-                                </button>
-                              </div>
-                            )}
-                          </>
-                        )}
-                        {report.status === "Failed" && (
-                          <button
-                            type="button"
-                            aria-label="Retry report"
-                            onClick={() => handleRetry(report.id)}
-                            className="inline-flex items-center justify-center rounded-md p-1.5 text-neutral-700 hover:bg-neutral-100"
-                          >
-                            <RotateCw className="size-3.5" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {filtered.length === 0 && (
-                <p className="p-10 text-center text-sm text-neutral-500">
-                  No reports match these filters.
-                </p>
-              )}
-            </div>
+            {tracksQuery.isError || reportsQuery.isError ? (
+              <p role="alert" className="py-8 text-center text-sm text-red-600">
+                {tracksQuery.error instanceof Error
+                  ? tracksQuery.error.message
+                  : reportsQuery.error instanceof Error
+                    ? reportsQuery.error.message
+                    : "Could not load reports."}
+              </p>
+            ) : tracksQuery.isLoading || reportsQuery.isLoading ? (
+              <ReportsTableSkeleton />
+            ) : (
+              <ReportsTable
+                reports={filtered}
+                onDelete={setDeleteTarget}
+                onRetry={(id) => regenerateMutation.mutate(id)}
+                onDownload={(id) => downloadMutation.mutate(id)}
+                onSend={(id) => sendMutation.mutate(id)}
+              />
+            )}
+
+            {reportsQuery.data && reportsQuery.data.totalPages > 1 && (
+              <div className="mt-4 flex items-center justify-between border-t border-neutral-100 pt-4 text-sm text-neutral-600">
+                <span>
+                  Page {reportsQuery.data.page} of{" "}
+                  {reportsQuery.data.totalPages}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={page <= 1}
+                    onClick={() => setPage((current) => current - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={page >= reportsQuery.data.totalPages}
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </main>
 
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-800/50 p-4">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-title"
-            className="w-full max-w-lg rounded-2xl bg-white p-8 text-center shadow-xl"
-          >
-            <div className="mx-auto flex size-16 items-center justify-center rounded-xl bg-red-50 text-red-600">
-              <Trash2 className="size-8" />
-            </div>
-            <h2
-              id="delete-title"
-              className="mt-4 text-xl font-semibold text-neutral-800"
-            >
-              Delete this report?
-            </h2>
-            <p className="mt-2 text-sm text-neutral-500">
-              This will remove the report from your history. This action cannot
-              be undone.
-            </p>
-            <p className="mt-3 font-medium text-neutral-700">
-              {deleteTarget.name}
-            </p>
-            <div className="mt-6 flex justify-center gap-3">
-              <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" onClick={handleDelete}>
-                Delete report
-              </Button>
-            </div>
-          </section>
-        </div>
+      <DeleteConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        itemName={deleteTarget?.name ?? "report"}
+        isPending={deleteMutation.isPending}
+        onConfirm={handleDelete}
+      />
+
+      {toast && (
+        <SuccessToast
+          key={`${toast.tone}-${toast.title}-${toast.message}`}
+          {...toast}
+          onDismiss={dismissToast}
+        />
       )}
     </>
   );

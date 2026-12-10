@@ -41,11 +41,10 @@ export type CohortTrack = {
   name: string;
   active: boolean;
   students: number;
-  // PENDING-BACKEND: no per-student health or progress yet, so these stay 0.
+  // PENDING-BACKEND: no per-student health yet, so these stay 0.
   onTrack: number;
   atRisk: number;
   needsAttention: number;
-  progress: number;
 };
 
 export type CohortStudent = Person & {
@@ -104,11 +103,7 @@ export function daysUntil(date: string, now = new Date()) {
   return Math.max(0, Math.ceil(ms / DAY_MS));
 }
 
-/**
- * PENDING-BACKEND: completion is only listed per student, and the users list
- * has no student profile id to ask with, so progress is the share of the
- * cohort's time that has passed.
- */
+/** The share of the cohort's time that has passed. */
 export function timeProgress(cohort: Cohort, now = new Date()) {
   if (cohort.status === "COMPLETED") return 100;
   // A terminated cohort stops where it was when it was terminated.
@@ -262,7 +257,6 @@ function toSummary(
     endDate: formatDate(cohort.endDate),
     students,
     tracks,
-    progress: timeProgress(cohort),
     daysLeft: daysUntil(cohort.endDate),
     daysToStart: daysUntil(cohort.startDate),
   };
@@ -387,7 +381,6 @@ async function getCohortDetail(id: string): Promise<CohortDetail> {
     onTrack: 0,
     atRisk: 0,
     needsAttention: 0,
-    progress: 0,
   }));
 
   const studentList = students.map((student) =>

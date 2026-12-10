@@ -68,6 +68,7 @@ describe("toAssignedStudent", () => {
       email: "ada@example.com",
       status: "inactive",
       progress: null,
+      mentorshipId: "ms-1",
     });
   });
 });

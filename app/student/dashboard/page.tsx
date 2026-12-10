@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { StudentEngagementAlert } from "@/components/engagement/StudentEngagementAlert";
 import { ContinueLearningCard } from "@/components/student-dashboard/ContinueLearningCard";
 import { RecentActivityCard } from "@/components/student-dashboard/RecentActivityCard";
 import { UpcomingDeadlinesCard } from "@/components/student-dashboard/UpcomingDeadlinesCard";
@@ -49,23 +50,27 @@ export default function StudentDashboardPage() {
         </p>
       </div>
 
+      <StudentEngagementAlert />
+
       {/* Two rows, so Recent Activity and Upcoming deadlines line up and share a height.
           Each card sits in a one-cell grid, which stretches it to fill its row and gives
-          Leafy's tour something to point at. */}
+          Leafy's tour something to point at. That cell can shrink (min-w-0, and grid-cols-1
+          is minmax(0, 1fr)), so a long one-line title, such as an announcement's, is cut
+          short with an ellipsis instead of widening the card past the screen. */}
       <div className="grid grid-cols-1 gap-x-6 gap-y-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <div data-tour="continue-learning" className="grid">
+        <div data-tour="continue-learning" className="grid min-w-0 grid-cols-1">
           <ContinueLearningCard />
         </div>
         <div
           data-tour="upcoming-events"
-          className="xl:border-b xl:border-neutral-200 xl:pb-4"
+          className="min-w-0 xl:border-b xl:border-neutral-200 xl:pb-4"
         >
           <UpcomingEvents />
         </div>
-        <div data-tour="recent-activity" className="grid">
+        <div data-tour="recent-activity" className="grid min-w-0 grid-cols-1">
           <RecentActivityCard className="min-h-72 xl:min-h-120" />
         </div>
-        <div data-tour="deadlines" className="grid">
+        <div data-tour="deadlines" className="grid min-w-0 grid-cols-1">
           <UpcomingDeadlinesCard className="min-h-72 xl:min-h-120" />
         </div>
       </div>

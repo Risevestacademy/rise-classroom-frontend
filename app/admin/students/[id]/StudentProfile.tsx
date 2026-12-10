@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Code, PenLine, Smartphone } from "lucide-react";
 import { UserMoreActions } from "@/components/student-profile/UserMoreAction";
 import {
@@ -22,10 +22,16 @@ import { CohortTabs } from "@/components/cohorts/CohortTabs";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { AddNoteDialog } from "@/components/student-profile/AddNoteDialog";
 import { AssignmentsTab } from "@/components/student-profile/AssignmentsTab";
-import { AttendanceTab } from "@/components/student-profile/AttendanceTab";
+import { AttendanceTab, attendanceDay } from "@/components/student-profile/AttendanceTab";
 import { ControlTowerTab } from "@/components/student-profile/ControlTowerTab";
 import { MentorshipTab } from "@/components/student-profile/MentorshipTab";
 import { NotesTab } from "@/components/student-profile/NotesTab";
+import {
+  enrollmentNoteQueries,
+  formatNoteDate,
+  noteErrorMessage,
+  parseNoteBody,
+} from "@/lib/enrollment-notes";
 import { ProgressTab } from "@/components/student-profile/ProgressTab";
 import {
   AssignmentsTabSkeleton,
@@ -51,10 +57,20 @@ import {
   attendanceCell,
   attendanceLabels,
 } from "@/components/student-profile/shared";
+import { HealthCard } from "@/components/student-profile/HealthCard";
 import { Button } from "@/components/ui/button";
 import { CircularProgress } from "@/components/ui/circular-progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
+import {
+  addMonths,
+  currentMonth,
+  engagementQuery,
+  formatRate,
+  monthLabel,
+  monthParam,
+  sessionRate,
+} from "@/lib/engagement";
 import {
   adminQueries,
   assignmentsFor,
@@ -72,10 +88,6 @@ import {
 import { UpcomingSessionsCard } from "@/components/MentorOverviewCards";
 import { useTabParam } from "@/lib/use-tab-param";
 import { getStudentStatus } from "../student-display";
-import {
-  attendanceMonth,
-  notes,
-} from "./overview-data";
 
 const tabs = [
   { value: "overview", label: "Overview" },
@@ -203,7 +215,9 @@ export function StudentProfile({
             onChange={setTab}
             className="shadow-[0_1px_3px_rgb(0_0_0/0.15)]"
           />
-          {tab === "notes" && <AddNoteDialog />}
+          {tab === "notes" && student && (
+            <AddNoteDialog scope="admin" enrollmentId={enrollmentIdOf(student)} />
+          )}
         </div>
 
         <div className="mt-6">
@@ -235,10 +249,10 @@ export function StudentProfile({
             />
           )}
           {student && tab === "attendance" && (
-            <AttendanceTab firstName={firstName} />
+            <AttendanceTab studentId={student.id} firstName={firstName} />
           )}
           {student && tab === "assignments" && (
-            <AssignmentsTab firstName={firstName} />
+            <AssignmentsTab student={student} firstName={firstName} />
           )}
           {student && tab === "mentorship" && (
             <MentorshipTab
@@ -253,7 +267,13 @@ export function StudentProfile({
               cohort={cohort}
             />
           )}
-          {student && tab === "notes" && <NotesTab />}
+          {student && tab === "notes" && (
+            <NotesTab
+              scope="admin"
+              enrollmentId={enrollmentIdOf(student)}
+              knownRoles={student.mentor ? { [student.mentor.id]: "Mentor" } : undefined}
+            />
+          )}
         </div>
       </main>
     </>
@@ -276,9 +296,10 @@ function OverviewTab({
         <DeadlinesCard student={student} onTabChange={onTabChange} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        <AttendanceCard />
+        <HealthCard studentId={student.id} />
+        <AttendanceCard studentId={student.id} />
         <StudentSessionsCard student={student} />
-        <OverviewNotesCard onTabChange={onTabChange} />
+        <OverviewNotesCard student={student} onTabChange={onTabChange} />
       </div>
     </div>
   );
@@ -664,14 +685,37 @@ function DeadlinesCard({
   );
 }
 
-function AttendanceCard() {
-  const { days, leadingBlanks, stats } = attendanceMonth;
-  const [month, setMonth] = React.useState(attendanceMonth.value);
+/** How many months back the card's month picker reaches. */
+const attendanceMonthChoices = 6;
+
+function AttendanceCard({ studentId }: { studentId: string }) {
+  const options = React.useMemo(() => {
+    const now = currentMonth();
+    return Array.from({ length: attendanceMonthChoices }, (_, index) => {
+      const month = addMonths(now, -index);
+      return { value: monthParam(month), label: monthLabel(month, "short"), month };
+    });
+  }, []);
+  const [value, setValue] = React.useState(options[0].value);
+  const selected = options.find((option) => option.value === value) ?? options[0];
+  const engagement = useQuery({
+    ...engagementQuery({ kind: "student", studentId }, value),
+    placeholderData: keepPreviousData,
+  });
+  const { year, month } = selected.month;
+  const byDay = new Map(
+    (engagement.data?.days ?? []).map((day) => [day.dayOfMonth, day]),
+  );
+  const days = Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, index) =>
+    attendanceDay(byDay.get(index + 1)),
+  );
+  const summary = engagement.data?.summary;
+  const known = engagement.isSuccess;
 
   const statItems = [
-    { value: stats.rate, label: "Attendance rate" },
-    { value: stats.attended, label: "Attended" },
-    { value: stats.absent, label: "Absent" },
+    { value: known ? formatRate(sessionRate(summary!)) : "--", label: "Attendance rate" },
+    { value: known ? summary!.sessionsPresent : "--", label: "Attended" },
+    { value: known ? summary!.sessionsAbsent : "--", label: "Absent" },
   ];
 
   return (
@@ -682,21 +726,29 @@ function AttendanceCard() {
         action={
           <CardSelect
             label="Month"
-            value={month}
-            options={[
-              { value: attendanceMonth.value, label: attendanceMonth.label },
-            ]}
-            onChange={setMonth}
+            value={value}
+            options={options}
+            onChange={setValue}
           />
         }
       />
 
-      <div className="flex items-end justify-between gap-6">
+      {engagement.isError && (
+        <p className="font-work text-xs text-text-error">
+          Couldn&apos;t load attendance for this month.
+        </p>
+      )}
+      <div
+        className={cn(
+          "flex items-end justify-between gap-6",
+          engagement.isFetching && "opacity-60",
+        )}
+      >
         <AttendanceGrid
           size="small"
-          monthLabel={attendanceMonth.label}
-          leadingBlanks={leadingBlanks}
-          days={days.map((status) => ({ status }))}
+          monthLabel={monthLabel(selected.month, "short").split(" ")[0].toUpperCase()}
+          leadingBlanks={new Date(year, month, 1).getDay()}
+          days={days}
           cells={overviewCells}
         />
 
@@ -748,11 +800,20 @@ function StudentSessionsCard({ student }: { student: AdminUser }) {
   );
 }
 
+/** The student's first enrollment, which the profile's tabs describe. */
+function enrollmentIdOf(student: AdminUser) {
+  return student.studentProfile?.[0]?.enrollment?.[0]?.id ?? "";
+}
+
 function OverviewNotesCard({
+  student,
   onTabChange,
 }: {
+  student: AdminUser;
   onTabChange: (tab: Tab) => void;
 }) {
+  const notesQuery = useQuery(enrollmentNoteQueries.list("admin", enrollmentIdOf(student)));
+  const notes = (notesQuery.data ?? []).slice(0, 2);
   return (
     <Card className="gap-4">
       <CardHeader
@@ -763,11 +824,18 @@ function OverviewNotesCard({
           </Button>
         }
       />
+      {notesQuery.isPending && enrollmentIdOf(student) ? (
+        <Skeleton className="h-14 w-full" />
+      ) : notes.length === 0 ? (
+        <p className="font-work text-sm text-text-secondary">
+          {notesQuery.isError ? noteErrorMessage(notesQuery.error) : "No notes yet."}
+        </p>
+      ) : (
       <ul className="flex flex-col gap-4">
         {notes.map((note) => (
-          <li key={note.date + note.body} className="flex flex-col gap-3">
+          <li key={note.id} className="flex flex-col gap-3">
             <p className="text-xs font-medium text-text-secondary">
-              {note.date}
+              {formatNoteDate(note.createdAt)}
             </p>
             <div className="flex items-start justify-between gap-3">
               <div className="flex max-w-[316px] min-w-0 items-start gap-3">
@@ -776,16 +844,17 @@ function OverviewNotesCard({
                   className="bg-surface-subtle text-icon-secondary"
                 />
                 <p className="font-work text-[13px]/[18px] text-text-secondary">
-                  {note.body}
+                  {parseNoteBody(note.body).text}
                 </p>
               </div>
               <span className="shrink-0 text-xs font-medium text-text-muted">
-                {note.author}
+                By {note.author.name}
               </span>
             </div>
           </li>
         ))}
       </ul>
+      )}
     </Card>
   );
 }

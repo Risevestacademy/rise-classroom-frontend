@@ -3,27 +3,27 @@
 import Link from "next/link";
 import * as React from "react";
 import { Check, ChevronDown } from "lucide-react";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  useQueries,
+} from "@tanstack/react-query";
 
 import { InstructorNavbar } from "@/components/instructor-dashboard/InstructorNavbar";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { curriculumApis } from "@/features/curriculum/api";
+import {
+  generateReport,
+  instructorQueries,
+  instructorKeys,
+  type ReportFormat,
+  type ReportRecord,
+} from "@/lib/instructor";
 import { cn } from "@/lib/utils";
 
-type ReportType = "Assessment" | "Attendance" | "Combined";
-
-const trackOptions = [
-  "Product Design",
-  "Frontend Development",
-  "Data Analytics",
-];
-
-const assessmentOptions = [
-  "User Research",
-  "Product Thinking",
-  "Design Systems",
-];
-
-const sessionOptions = ["All sessions", "Live sessions", "Workshops"];
-const formatOptions = ["PDF", "CSV", "Excel"];
+type ReportType = "ASSESSMENT" | "ATTENDANCE" | "COMBINED";
+const formatOptions: ReportFormat[] = ["PDF", "CSV", "XLSX"];
 
 function SelectField({
   label,
@@ -37,7 +37,7 @@ function SelectField({
   optionalLabel?: string;
   value: string;
   onChange: (value: string) => void;
-  options: string[];
+  options: { value: string; label: string }[];
   required?: boolean;
 }) {
   return (
@@ -60,8 +60,8 @@ function SelectField({
         >
           <option value="">Select {label.toLowerCase()}</option>
           {options.map((option) => (
-            <option key={option} value={option}>
-              {option}
+            <option key={option.value} value={option.value}>
+              {option.label}
             </option>
           ))}
         </select>
@@ -112,52 +112,137 @@ function formatSummaryDate(date: string) {
   });
 }
 
+function reportDateTime(date: string, endOfDay = false) {
+  if (!date) return undefined;
+  return new Date(
+    `${date}T${endOfDay ? "23:59:59.999" : "00:00:00"}`,
+  ).toISOString();
+}
+
+function dateInputValue(value?: string | null) {
+  return value?.slice(0, 10) ?? "";
+}
+
+function localDateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function GenerateReportPage() {
+  const queryClient = useQueryClient();
+  const tracksQuery = useQuery(instructorQueries.myTracks());
+  const tracks = tracksQuery.data ?? [];
   const [step, setStep] = React.useState(1);
   const [type, setType] = React.useState<ReportType | "">("");
   const [track, setTrack] = React.useState("");
   const [assessment, setAssessment] = React.useState("");
-  const [format, setFormat] = React.useState("");
+  const [format, setFormat] = React.useState<ReportFormat | "">("");
   const [from, setFrom] = React.useState("");
   const [to, setTo] = React.useState("");
-  const [session, setSession] = React.useState("All sessions");
-  const [generated, setGenerated] = React.useState(false);
+  const [generatedReport, setGeneratedReport] =
+    React.useState<ReportRecord | null>(null);
+  const [errorMessage, setErrorMessage] = React.useState("");
 
-  const needsAssessment = type === "Assessment" || type === "Combined";
+  const selectedTrack = tracks.find((item) => item.id === track) ?? tracks[0];
+  const today = localDateInputValue(new Date());
+  const trackStartDate = dateInputValue(selectedTrack?.cohort?.startDate);
+  const trackEndDate = dateInputValue(selectedTrack?.cohort?.endDate);
+  const defaultToDate =
+    trackEndDate && trackEndDate < today ? trackEndDate : today;
+  const fromDate = from || trackStartDate;
+  const toDate = to || defaultToDate;
+  const curriculaQuery = useQuery({
+    ...curriculumApis.instructor.queries.list(
+      { statuses: [], trackIds: selectedTrack ? [selectedTrack.trackId] : [] },
+      selectedTrack?.cohortId,
+    ),
+    enabled: Boolean(selectedTrack),
+  });
+  const assignmentQueries = useQueries({
+    queries: (curriculaQuery.data ?? []).map((curriculum) =>
+      curriculumApis.instructor.queries.assignments(curriculum.id),
+    ),
+  });
+  const assignments = assignmentQueries.flatMap((query) => query.data ?? []);
+  const reportQuery = useQuery({
+    ...instructorQueries.reportDetail(generatedReport?.id ?? ""),
+    enabled: Boolean(generatedReport?.id),
+  });
+  const generateMutation = useMutation({
+    mutationFn: generateReport,
+    onSuccess: (report) => {
+      setGeneratedReport(report);
+      setErrorMessage("");
+      void queryClient.invalidateQueries({
+        queryKey: instructorKeys.reports(),
+      });
+    },
+    onError: (error) =>
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not start report generation.",
+      ),
+  });
+
+  const needsAssessment = type === "ASSESSMENT" || type === "COMBINED";
   const canContinue = Boolean(
-    type && track && format && (!needsAssessment || assessment),
+    type &&
+    selectedTrack &&
+    format &&
+    (!needsAssessment || assessment) &&
+    (!fromDate || !toDate || fromDate <= toDate),
   );
 
   const resetWizard = () => {
-    setGenerated(false);
+    setGeneratedReport(null);
     setStep(1);
     setType("");
-    setTrack("");
     setAssessment("");
     setFormat("");
     setFrom("");
     setTo("");
-    setSession("All sessions");
+    setErrorMessage("");
   };
 
   const formattedPeriod =
-    from || to
-      ? `${formatSummaryDate(from) || "Start"} – ${formatSummaryDate(to) || "Today"}`
-      : "01 – 30 September 2026";
+    fromDate || toDate
+      ? `${formatSummaryDate(fromDate) || "Start"} – ${formatSummaryDate(toDate) || "Today"}`
+      : "All dates";
 
   const summaryRows: [string, string][] = [
-    ["Report type", type === "Combined" ? "Both" : `${type} report`],
-    ["Track", track],
-    ...(needsAssessment ? ([["Assessment", assessment]] as [string, string][]) : []),
-    ["Reporting period", formattedPeriod],
+    [
+      "Report type",
+      type === "COMBINED"
+        ? "Combined"
+        : type === "ASSESSMENT"
+          ? "Assessment"
+          : "Attendance",
+    ],
+    ["Track", selectedTrack?.track.name ?? ""],
     ...(needsAssessment
-      ? ([["Assessments included", "1 section"]] as [string, string][])
+      ? ([
+          [
+            "Assessment",
+            assignments.find((item) => item.assignment.id === assessment)
+              ?.assignment.title ?? "",
+          ],
+        ] as [string, string][])
       : []),
-    ...(type === "Attendance" ? ([["Session", session]] as [string, string][]) : []),
+    ["Reporting period", formattedPeriod],
+    ...(type === "ATTENDANCE"
+      ? ([["Sessions included", "TRACK_MEETING sessions"]] as [
+          string,
+          string,
+        ][])
+      : []),
     ["Export format", format],
   ];
 
-  if (generated) {
+  if (generatedReport) {
+    const reportStatus = reportQuery.data?.status ?? generatedReport.status;
     return (
       <>
         <InstructorNavbar
@@ -172,10 +257,19 @@ export default function GenerateReportPage() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
-                  View report
+                  {reportStatus === "READY"
+                    ? "Report generated"
+                    : reportStatus === "FAILED"
+                      ? "Report generation failed"
+                      : "Report generation started"}
                 </h1>
                 <p className="mt-1 text-xs text-neutral-500">
-                  View and generate report
+                  {reportStatus === "PROCESSING"
+                    ? "Your export is being prepared. This page will update when it is ready."
+                    : reportStatus === "FAILED"
+                      ? (reportQuery.data?.error ??
+                        "The report could not be generated.")
+                      : "Your report is ready to view or download."}
                 </p>
               </div>
               <span className="shrink-0 rounded-lg border border-neutral-200/80 bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 shadow-2xs">
@@ -190,11 +284,19 @@ export default function GenerateReportPage() {
                 </span>
               </div>
               <h2 className="mt-5 text-2xl font-semibold tracking-tight text-neutral-900">
-                Report generated!
+                {reportStatus === "READY"
+                  ? "Your report is ready"
+                  : reportStatus === "FAILED"
+                    ? "Report generation failed"
+                    : "Report queued"}
               </h2>
               <p className="mt-2 max-w-md text-xs leading-5 text-neutral-500">
-                Your report has been generated successfully and is ready to view
-                or download.
+                {reportStatus === "PROCESSING"
+                  ? "The export is processing in the background. You can follow its status in report history."
+                  : reportStatus === "FAILED"
+                    ? (reportQuery.data?.error ??
+                      "Try again from report history.")
+                    : "Your report has finished generating and is ready to view or download."}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <Button
@@ -205,15 +307,28 @@ export default function GenerateReportPage() {
                 >
                   Generate another report
                 </Button>
-                <Link
-                  href="/instructor/reports/view"
-                  className={cn(
-                    buttonVariants({ variant: "secondary" }),
-                    "h-10 rounded-lg border border-neutral-200/80 bg-white px-4 text-xs font-medium text-neutral-800 shadow-2xs hover:bg-neutral-50",
-                  )}
-                >
-                  View report
-                </Link>
+                {reportStatus === "READY" && (
+                  <Link
+                    href={`/instructor/reports/view?id=${encodeURIComponent(generatedReport.id)}`}
+                    className={cn(
+                      buttonVariants({ variant: "secondary" }),
+                      "h-10 rounded-lg border border-neutral-200/80 bg-white px-4 text-xs font-medium text-neutral-800 shadow-2xs hover:bg-neutral-50",
+                    )}
+                  >
+                    View report
+                  </Link>
+                )}
+                {reportStatus !== "READY" && (
+                  <Link
+                    href="/instructor/reports/history"
+                    className={cn(
+                      buttonVariants({ variant: "secondary" }),
+                      "h-10 rounded-lg border border-neutral-200/80 bg-white px-4 text-xs font-medium text-neutral-800 shadow-2xs hover:bg-neutral-50",
+                    )}
+                  >
+                    Report history
+                  </Link>
+                )}
               </div>
             </section>
           </div>
@@ -241,7 +356,7 @@ export default function GenerateReportPage() {
                   ? "Generate report"
                   : step === 2
                     ? `Generate ${
-                        type === "Combined" ? "combined" : type?.toLowerCase()
+                        type === "COMBINED" ? "combined" : type?.toLowerCase()
                       } report`
                     : "Review"}
               </h1>
@@ -265,18 +380,18 @@ export default function GenerateReportPage() {
                 {(
                   [
                     [
-                      "Assessment",
+                      "ASSESSMENT",
                       "Assessment report",
                       "Scores, submissions and overall performance.",
                     ],
                     [
-                      "Attendance",
+                      "ATTENDANCE",
                       "Attendance report",
                       "Session records and attendance history.",
                     ],
                     [
-                      "Combined",
-                      "Both",
+                      "COMBINED",
+                      "Combined report",
                       "A combination of the assessment and attendance report",
                     ],
                   ] as const
@@ -325,6 +440,15 @@ export default function GenerateReportPage() {
                   Continue
                 </Button>
               </div>
+              {tracksQuery.isError || curriculaQuery.isError ? (
+                <p role="alert" className="text-sm text-red-600">
+                  {tracksQuery.error instanceof Error
+                    ? tracksQuery.error.message
+                    : curriculaQuery.error instanceof Error
+                      ? curriculaQuery.error.message
+                      : "Could not load report options."}
+                </p>
+              ) : null}
             </div>
           )}
 
@@ -334,9 +458,15 @@ export default function GenerateReportPage() {
               <SelectField
                 label="Track"
                 required
-                value={track}
-                onChange={setTrack}
-                options={trackOptions}
+                value={track || tracks[0]?.id || ""}
+                onChange={(value) => {
+                  setTrack(value);
+                  setAssessment("");
+                }}
+                options={tracks.map((item) => ({
+                  value: item.id,
+                  label: `${item.track.name} · ${item.cohort?.name ?? "Cohort"}`,
+                }))}
               />
 
               {needsAssessment && (
@@ -345,17 +475,10 @@ export default function GenerateReportPage() {
                   required
                   value={assessment}
                   onChange={setAssessment}
-                  options={assessmentOptions}
-                />
-              )}
-
-              {type === "Attendance" && (
-                <SelectField
-                  label="Session"
-                  required
-                  value={session}
-                  onChange={setSession}
-                  options={sessionOptions}
+                  options={assignments.map(({ assignment }) => ({
+                    value: assignment.id,
+                    label: assignment.title,
+                  }))}
                 />
               )}
 
@@ -363,21 +486,28 @@ export default function GenerateReportPage() {
                 label="Export format"
                 required
                 value={format}
-                onChange={setFormat}
-                options={formatOptions}
+                onChange={(value) =>
+                  setFormat(
+                    formatOptions.find((option) => option === value) ?? "",
+                  )
+                }
+                options={formatOptions.map((item) => ({
+                  value: item,
+                  label: item,
+                }))}
               />
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <DateField
                   label="From date"
                   optionalLabel="(Optional)"
-                  value={from}
+                  value={fromDate}
                   onChange={setFrom}
                 />
                 <DateField
                   label="To date"
                   optionalLabel="(Optional)"
-                  value={to}
+                  value={toDate}
                   onChange={setTo}
                 />
               </div>
@@ -394,7 +524,7 @@ export default function GenerateReportPage() {
                 <Button
                   type="button"
                   size="medium"
-                  disabled={!canContinue}
+                  disabled={!canContinue || curriculaQuery.isLoading}
                   onClick={() => setStep(3)}
                 >
                   Continue
@@ -434,11 +564,32 @@ export default function GenerateReportPage() {
                 <Button
                   type="button"
                   size="medium"
-                  onClick={() => setGenerated(true)}
+                  disabled={generateMutation.isPending}
+                  onClick={() => {
+                    if (!selectedTrack || !type || !format) return;
+                    generateMutation.mutate({
+                      type,
+                      format,
+                      cohortId: selectedTrack.cohortId,
+                      trackId: selectedTrack.trackId,
+                      ...(assessment ? { assignmentId: assessment } : {}),
+                      ...(fromDate
+                        ? { fromDate: reportDateTime(fromDate) }
+                        : {}),
+                      ...(toDate
+                        ? { toDate: reportDateTime(toDate, true) }
+                        : {}),
+                    });
+                  }}
                 >
-                  Generate report
+                  {generateMutation.isPending ? "Starting…" : "Generate report"}
                 </Button>
               </div>
+              {errorMessage && (
+                <p role="alert" className="mt-4 text-sm text-red-600">
+                  {errorMessage}
+                </p>
+              )}
             </section>
           )}
         </div>

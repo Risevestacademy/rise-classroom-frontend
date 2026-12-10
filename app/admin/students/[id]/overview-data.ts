@@ -1,5 +1,5 @@
-// PENDING-BACKEND: the API has no deadline, activity, note or
-// attendance data for a student yet, so the Overview tab shows the design's
+// PENDING-BACKEND: the API has no deadline or activity data for a
+// student yet, so the Overview tab shows the design's
 // sample content until it does.
 
 export type AttendanceStatus = "attended" | "absent" | "none";
@@ -67,52 +67,3 @@ export const activityGroups = [
     ],
   },
 ] as const;
-
-export const notes = [
-  {
-    date: "Sep 20, 2026",
-    body: "Student is making good progress. Needs additional support with prototyping tools.",
-    author: "By Instructor",
-  },
-];
-
-// September 2026 starts on a Tuesday, so the grid opens with two blanks.
-export const attendanceMonth = {
-  value: "2026-09",
-  label: "SEP",
-  leadingBlanks: 2,
-  // The design's totals; they don't add up from the sample grid below.
-  stats: { rate: "92%", attended: 8, absent: 3 },
-  days: [
-    "none",
-    "attended",
-    "none",
-    "none",
-    "attended",
-    "none",
-    "none",
-    "absent",
-    "none",
-    "none",
-    "attended",
-    "attended",
-    "none",
-    "absent",
-    "none",
-    "attended",
-    "none",
-    "attended",
-    "absent",
-    "none",
-    "attended",
-    "none",
-    "none",
-    "attended",
-    "none",
-    "none",
-    "none",
-    "none",
-    "none",
-    "none",
-  ] as AttendanceStatus[],
-};

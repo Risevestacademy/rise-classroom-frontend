@@ -2,12 +2,12 @@
 
 import {
   /* Icons for the hidden Reports, Announcements, Messages, Settings and Integration links.
-  BarChart3,
   Blocks,
   Megaphone,
   MessageSquare,
   Settings,
   */
+  BarChart3,
   Bell,
   BookOpen,
   CalendarDays,
@@ -52,9 +52,7 @@ const teachingNavItems: NavItem[] = [
 
 const insightsNavItems: NavItem[] = [
   { title: "Student Progress", href: "/instructor/student-progress", icon: TrendingUp },
-  /* Hidden until the page is built.
   { title: "Reports", href: "/instructor/reports", icon: BarChart3 },
-  */
 ];
 
 const communicationNavItems: NavItem[] = [

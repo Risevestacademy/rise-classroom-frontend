@@ -29,6 +29,7 @@ import {
   type Academy,
 } from "@/lib/platform";
 import { usePageParams } from "@/lib/use-page-params";
+import { useSelectedParam } from "@/lib/use-selected-param";
 
 const figure = (count: number) => count || "--";
 
@@ -63,6 +64,7 @@ function matchesSearch(academy: Academy, query: string) {
 export function Academies() {
   const academiesQuery = useQuery(platformQueries.academies());
   const pagination = usePageParams();
+  const selection = useSelectedParam("academy");
 
   return (
     <AcademiesView
@@ -71,6 +73,7 @@ export function Academies() {
       isError={academiesQuery.isError}
       onRetry={() => academiesQuery.refetch()}
       pagination={pagination}
+      selection={selection}
     />
   );
 }
@@ -83,6 +86,8 @@ const loadingPagination: PageState = {
   setPageSize: () => {},
 };
 
+const loadingSelection: Selection = [null, () => {}];
+
 export function AcademiesLoading() {
   return (
     <AcademiesView
@@ -91,11 +96,13 @@ export function AcademiesLoading() {
       isError={false}
       onRetry={() => {}}
       pagination={loadingPagination}
+      selection={loadingSelection}
     />
   );
 }
 
 type PageState = ReturnType<typeof usePageParams>;
+type Selection = ReturnType<typeof useSelectedParam>;
 
 function AcademiesView({
   academies,
@@ -103,21 +110,26 @@ function AcademiesView({
   isError,
   onRetry,
   pagination,
+  selection,
 }: {
   academies: Academy[];
   isPending: boolean;
   isError: boolean;
   onRetry: () => void;
   pagination: PageState;
+  /* The academy whose details are open, from `?academy=`. */
+  selection: Selection;
 }) {
   const [search, setSearch] = React.useState("");
   const [filterValues, setFilterValues] = React.useState<PeopleFilterValues>({});
   const [filterOpen, setFilterOpen] = React.useState(false);
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [selectedId, setSelectedId] = selection;
   const { page, setPage, pageSize, setPageSize } = pagination;
 
   const listed = academies;
   const activeCount = listed.filter(isActiveAcademy).length;
+  /* Active, but the super admin hasn't finished onboarding yet. */
+  const awaitingSetupCount = listed.filter(isAwaitingSetup).length;
   const suspendedCount = listed.filter((academy) => academy.status === "SUSPENDED").length;
   const query = search.trim().toLowerCase();
   const matching = listed.filter(
@@ -143,9 +155,14 @@ function AcademiesView({
             </p>
           </div>
 
-          <div className="grid max-w-[900px] grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid max-w-[1200px] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard title="Total Academies" value={stat(listed.length)} loading={isPending} />
             <StatCard title="Active Academies" value={stat(activeCount)} loading={isPending} />
+            <StatCard
+              title="Awaiting Set-up"
+              value={stat(awaitingSetupCount)}
+              loading={isPending}
+            />
             <StatCard
               title="Suspended Academies"
               value={stat(suspendedCount)}

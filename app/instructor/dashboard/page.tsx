@@ -15,9 +15,11 @@ import {
 import Link from "next/link";
 import { InstructorNavbar } from "@/components/instructor-dashboard/InstructorNavbar";
 import { InstructorSetupChecklist } from "@/components/instructor-setup/InstructorSetup";
+import { AtRiskStudentsCard } from "@/components/engagement/AtRiskStudentsCard";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { atRiskStudents, engagementQueries } from "@/lib/engagement";
 import { instructorQueries } from "@/lib/instructor";
 import { sessionQuery } from "@/lib/session-query";
 import { cn } from "@/lib/utils";
@@ -47,6 +49,16 @@ export default function DashboardOverview() {
       instructorQueries.students({ cohortId: a.cohortId, trackId: a.trackId })
     ),
   });
+
+  /* This month's engagement on every track they teach, for who's at risk. */
+  const engagement = useQueries({
+    queries: assignments.map((a) =>
+      engagementQueries.cohortTrack({ cohortId: a.cohortId, trackId: a.trackId })
+    ),
+  });
+  const atRisk = atRiskStudents(
+    engagement.flatMap((query) => query.data?.students ?? [])
+  );
 
   const awaitingReview = useQuery({
     ...instructorQueries.weeklyTaskCount({ ...scope, status: "SUBMITTED" }),
@@ -204,6 +216,18 @@ export default function DashboardOverview() {
             );
           })}
         </div>
+
+        {(myTracks.isLoading || assignments.length > 0) && (
+          <AtRiskStudentsCard
+            students={atRisk}
+            loading={
+              myTracks.isLoading || engagement.some((query) => query.isPending)
+            }
+            error={engagement.find((query) => query.isError)?.error}
+            studentHref={(userId) => `/instructor/students/${userId}`}
+            className="rounded-2xl border border-neutral-300 bg-neutral-50 p-6 shadow-xs"
+          />
+        )}
 
         <div className="rounded-2xl border border-neutral-300 bg-neutral-50 p-6 shadow-xs">
           <div className="mb-4">

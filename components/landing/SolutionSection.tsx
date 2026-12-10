@@ -3,8 +3,8 @@ import Link from "next/link";
 import { Asterisk } from "lucide-react";
 
 import { GridRow } from "@/components/landing/GridRow";
-import { RollText } from "@/components/landing/RollText";
 import { cn } from "@/lib/utils";
+import { CtaLabel } from "@/components/landing/CtaLabel";
 
 const AUDIENCES = [
   {
@@ -119,10 +119,9 @@ export function SolutionSection() {
           <div className="flex flex-1 items-center justify-center py-8">
             <Link
               href="#product"
-              data-magnetic
-              className="landing-btn inline-flex h-[54px] items-center font-tomato rounded-full bg-brand-950 px-8 text-[14px] leading-5 font-medium text-white ring-2 ring-brand-200"
+              className="landing-cta inline-flex h-[54px] items-center font-tomato rounded-full bg-brand-950 px-8 text-[14px] leading-5 font-medium text-white ring-2 ring-brand-200"
             >
-              <RollText>Explore the platform</RollText>
+              <CtaLabel>Explore the platform</CtaLabel>
             </Link>
           </div>
         </div>

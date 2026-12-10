@@ -16,10 +16,6 @@ export type Mentor = {
   name: string;
   email: string;
   track: string;
-  /**
-   * PENDING-BACKEND: the users list has no mentee count, and fetching each
-   * mentor's mentees would be a request per row, so this stays null.
-   */
   studentsAssigned: number | null;
   status: MentorStatus;
   joined: string;
@@ -39,7 +35,7 @@ export function toMentor(user: AdminUser): Mentor {
     name: user.name,
     email: user.email,
     track: assignmentsFor(user).tracks.join(", ") || "--",
-    studentsAssigned: null,
+    studentsAssigned: user.assignedStudents ?? null,
     status: mentorStatus(user),
     joined: formatJoined(user),
     user,
@@ -104,6 +100,7 @@ export function toAssignedStudent(
     image: mentee.user.image,
     status: mentee.user.status === "SUSPENDED" ? "inactive" : "active",
     progress,
+    mentorshipId: mentee.mentorshipId,
   };
 }
 
@@ -193,6 +190,10 @@ export const maxMentees = 4;
  * Gives a student this mentor, replacing any mentor they had, so it both
  * assigns and reassigns. A mentor can have at most 4 active mentees.
  */
+/** Ends a mentorship; the student no longer has this mentor. */
+export const deactivateMentorship = (mentorshipId: string) =>
+  api.patch<Envelope<MentorshipRecord>>(`/mentors/${mentorshipId}/deactivate`, {});
+
 export function assignMentor(input: { mentorId: string; studentUserId: string }) {
   return api.post<Envelope<MentorshipRecord>>("/mentors/assign", input);
 }
@@ -210,3 +211,23 @@ export function getAssignMentorErrorMessage(error: unknown) {
   }
   return "We couldn't assign the mentor. Please try again.";
 }
+
+/** One of the signed-in mentor's students in a cohort and track, with the enrollment id. */
+export type MentorTrackStudent = {
+  id: string;
+  user: { id: string; name: string; email: string };
+  enrollmentId: string;
+};
+
+export const mentorTrackStudentsQuery = (cohortId: string, trackId: string) =>
+  queryOptions({
+    queryKey: ["mentor", "students", cohortId, trackId] as const,
+    queryFn: async () => {
+      const { data } = await api.get<Envelope<MentorTrackStudent[]>>("/mentor/students", {
+        query: { cohortId, trackId },
+      });
+      return data;
+    },
+    enabled: Boolean(cohortId && trackId),
+    staleTime: 5 * 60_000,
+  });

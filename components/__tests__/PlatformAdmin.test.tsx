@@ -559,6 +559,64 @@ describe("academies page", () => {
   const rowFor = async (name: string) =>
     (await screen.findByRole("button", { name })).closest("tr") as HTMLElement;
 
+  describe("resending the invite", () => {
+    const resendRoute = "POST /platform/users/admin-a3/resend-invite";
+    const resent = envelope({
+      userId: "admin-a3",
+      email: "a3@example.com",
+      role: "SUPERADMIN",
+      organizationId: "a3",
+      emailSent: true,
+    });
+
+    it("is offered only while the academy awaits set-up", async () => {
+      const { user } = renderAcademies(academyRoutes([riseAcademy, pixelAcademy]));
+
+      const row = await rowFor("Rise Academy");
+      await user.click(within(row).getByRole("button", { name: "Rise Academy actions" }));
+      expect(await screen.findByRole("menuitem", { name: "Suspend academy" })).toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: "Resend invite" })).not.toBeInTheDocument();
+    });
+
+    it("asks first, then emails the super admin their set-up link again", async () => {
+      const { user, api } = renderAcademies({
+        ...academyRoutes([pixelAcademy]),
+        [resendRoute]: resent,
+      });
+
+      await user.click(await screen.findByRole("button", { name: "Pixel Academy actions" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Resend invite" }));
+
+      const confirm = await screen.findByRole("dialog", { name: "Resend the invite?" });
+      expect(confirm).toHaveTextContent("Tobi Pixel Academy will get a new email at a3@example.com");
+      expect(api.fetchMock).not.toHaveBeenCalledWith(
+        expect.stringContaining("resend-invite"),
+        expect.anything(),
+      );
+
+      await user.click(within(confirm).getByRole("button", { name: "Resend invite" }));
+
+      expect(await screen.findByRole("dialog", { name: "Invite sent" })).toBeInTheDocument();
+      expect(api.urls(resendRoute)).toHaveLength(1);
+    });
+
+    it("explains the wait when an invite was just sent", async () => {
+      const { user } = renderAcademies({
+        ...academyRoutes([pixelAcademy]),
+        [resendRoute]: reply(429, { success: false, message: "Too many requests" }),
+      });
+
+      await user.click(await screen.findByRole("button", { name: "Pixel Academy actions" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Resend invite" }));
+      const confirm = await screen.findByRole("dialog", { name: "Resend the invite?" });
+      await user.click(within(confirm).getByRole("button", { name: "Resend invite" }));
+
+      expect(await within(confirm).findByRole("alert")).toHaveTextContent(
+        "An invite was sent less than a minute ago",
+      );
+    });
+  });
+
   it("shows the empty state until an application is approved", async () => {
     renderAcademies(academyRoutes([newRequest]));
 
@@ -586,6 +644,8 @@ describe("academies page", () => {
     expect(screen.getByText("4 Academies")).toBeInTheDocument();
     expect(within(metric("Total Academies")).getByText("4")).toBeInTheDocument();
     expect(within(metric("Active Academies")).getByText("2")).toBeInTheDocument();
+    /* Pixel Academy's admin hasn't finished setting up; a suspended academy isn't counted. */
+    expect(within(metric("Awaiting Set-up")).getByText("1")).toBeInTheDocument();
     expect(within(metric("Suspended Academies")).getByText("1")).toBeInTheDocument();
   });
 

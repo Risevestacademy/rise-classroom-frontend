@@ -14,7 +14,12 @@ import {
   type GeneralSettingKey,
 } from "@/lib/general-settings";
 
-export function GeneralSettings(): React.JSX.Element {
+/* `groups` lets the platform admin show its own subset of the settings. */
+export function GeneralSettings({
+  groups = generalSettingGroups,
+}: {
+  groups?: typeof generalSettingGroups;
+}): React.JSX.Element {
   /* No backend yet. */
   const [values, setValues] = React.useState(defaultGeneralSettings);
 
@@ -25,7 +30,7 @@ export function GeneralSettings(): React.JSX.Element {
     <>
       <SettingsPageTitle>General settings</SettingsPageTitle>
 
-      {generalSettingGroups.map((group) => (
+      {groups.map((group) => (
         <SettingsSection key={group.title} title={group.title}>
           {group.settings.map((setting) => (
             <SettingsRow

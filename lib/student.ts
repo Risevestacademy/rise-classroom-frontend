@@ -44,6 +44,44 @@ async function listMyWeeklyTasks(filters: StudentWeeklyTaskFilters = {}) {
   return data;
 }
 
+/* Weekly tasks come from an instructor or the student's mentor, and live on the Assignments page. */
+export function taskHref(taskId: string) {
+  return `/student/assignments/tasks/${taskId}`;
+}
+
+async function getMyWeeklyTask(taskId: string) {
+  const { data } = await api.get<Envelope<WeeklyTask>>(
+    `/student/weekly-tasks/${taskId}`
+  );
+
+  return data;
+}
+
+/** Moves a PENDING task to IN_PROGRESS. */
+export async function startWeeklyTask(taskId: string) {
+  const { data } = await api.post<Envelope<WeeklyTask>>(
+    `/student/weekly-tasks/${taskId}/start`
+  );
+
+  return data;
+}
+
+/** Hands in the link. Until the task is reviewed, submitting again replaces it. */
+export async function submitWeeklyTask(taskId: string, submissionLink: string) {
+  const { data } = await api.post<Envelope<WeeklyTask>>(
+    `/student/weekly-tasks/${taskId}/submit`,
+    { submissionLink }
+  );
+
+  return data;
+}
+
+/* Every list and single task sits under this prefix, so one invalidate refreshes them all. */
+export const studentWeeklyTaskKeys = {
+  all: ["student", "weekly-tasks"] as const,
+  task: (taskId: string) => ["student", "weekly-tasks", "task", taskId] as const,
+};
+
 export const studentQueries = {
   progress: () =>
     queryOptions({
@@ -56,7 +94,13 @@ export const studentQueries = {
 
   weeklyTasks: (filters: StudentWeeklyTaskFilters = {}) =>
     queryOptions({
-      queryKey: ["student", "weekly-tasks", filters] as const,
+      queryKey: [...studentWeeklyTaskKeys.all, filters] as const,
       queryFn: () => listMyWeeklyTasks(filters),
+    }),
+
+  weeklyTask: (taskId: string) =>
+    queryOptions({
+      queryKey: studentWeeklyTaskKeys.task(taskId),
+      queryFn: () => getMyWeeklyTask(taskId),
     }),
 };

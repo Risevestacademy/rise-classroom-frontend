@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
@@ -15,7 +16,13 @@ export default function OnboardingInvitePage() {
         {copy.inviteTitle(details.firstName)}
       </h1>
 
-      <div className="h-[350px] w-full rounded-2xl bg-surface-brand" />
+      <Image
+        src="/onboarding-welcome.png"
+        width={354}
+        height={354}
+        alt="Two people giving each other a high five"
+        className="h-87.5 w-full rounded-2xl object-contain"
+      />
 
       <div className="flex flex-col gap-6">
         <p className="text-lg font-semibold text-neutral-800">

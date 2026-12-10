@@ -6,7 +6,7 @@ import { Field } from "@base-ui/react/field";
 import { z } from "zod";
 
 import { Logo } from "@/assets/logo";
-import { AuthShell } from "@/components/AuthShell";
+import { AuthShell, AuthSwitch } from "@/components/AuthShell";
 import {
   DashboardPreview,
   type PreviewFocus,
@@ -33,6 +33,8 @@ const buttonClass =
   "w-full cursor-pointer rounded-full text-base disabled:bg-interactive-primary-disabled disabled:text-text-disabled disabled:opacity-100";
 
 const inputClass = "font-work text-sm";
+
+const signInLink = <AuthSwitch prompt="Already have an account?" href="/sign-in" label="Sign in" />;
 
 export default function SignUpPage() {
   const [step, setStep] = useState<"you" | "space" | "submitted">("you");
@@ -151,7 +153,7 @@ export default function SignUpPage() {
   }
 
   return (
-    <AuthShell panel="plain" aside={preview}>
+    <AuthShell panel="plain" aside={preview} action={signInLink}>
       <div>
         <div className="flex justify-center">
           <Logo variant="teal" size="lg" />

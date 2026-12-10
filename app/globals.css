@@ -105,6 +105,11 @@
   --color-avatar-red-text: #710e21;
 
   /* Live session room (dark) */
+  /* Landing page */
+  --color-landing-line: #dddddd;
+  --color-landing-lavender: #b9a8f5;
+  --color-landing-mute: #8c8c8c;
+  --color-landing-ink: #1e1e1e;
   --color-room-canvas: #1e1e1e;
   --color-room-panel: #212224;
   --color-room-panel-raised: #303234;
@@ -198,6 +203,8 @@
   --font-lato: var(--font-lato-family), system-ui, sans-serif;
   --font-work: var(--font-work-sans), system-ui, sans-serif;
   --font-tomato: var(--font-tomato-grotesk), system-ui, sans-serif;
+  /* Landing page body text: Lato 2.0, which has the Medium weights. */
+  --font-landing: var(--font-lato2-family), var(--font-lato-family), system-ui, sans-serif;
 
   /* Radius */
   --radius-xs: 2px;
@@ -275,6 +282,86 @@ input[type="search"]::-webkit-search-decoration {
 @keyframes landing-intro-fallback {
   to {
     visibility: visible;
+  }
+}
+
+/* The plan finder's sliders: a soft track filled up to the handle (--fill),
+   and a white handle ringed in navy. */
+.plan-slider {
+  display: block;
+  width: 100%;
+  height: 20px;
+  appearance: none;
+  background: transparent;
+  cursor: grab;
+}
+.plan-slider:active {
+  cursor: grabbing;
+}
+.plan-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-brand-900) var(--fill), var(--color-neutral-200) var(--fill));
+}
+.plan-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-brand-900) var(--fill), var(--color-neutral-200) var(--fill));
+}
+.plan-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid var(--color-brand-900);
+  box-shadow: 0 1px 4px rgb(16 22 79 / 0.25);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.plan-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid var(--color-brand-900);
+  box-shadow: 0 1px 4px rgb(16 22 79 / 0.25);
+}
+.plan-slider:hover::-webkit-slider-thumb,
+.plan-slider:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.plan-slider:focus-visible {
+  outline: none;
+}
+.plan-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--color-brand-200);
+}
+
+/* The finder's "Drag to adjust" bubble sways side to side, like a drag. */
+@media (prefers-reduced-motion: no-preference) {
+  .plan-coach {
+    animation: plan-coach 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+}
+@keyframes plan-coach {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  30% {
+    transform: translateX(10px);
+  }
+  65% {
+    transform: translateX(-10px);
+  }
+}
+
+/* The plan finder's match swaps in from below when it changes. */
+@keyframes compare-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
   }
 }
 
@@ -467,4 +554,238 @@ input[type="search"]::-webkit-search-decoration {
 @keyframes room-status-halo {
   0% { opacity: 0.35; scale: 1; }
   100% { opacity: 0; scale: 1.9; }
+}
+
+/* ---- Landing page: cursor follower (components/landing/LandingCursor.tsx) ---- */
+/* 12px by default, 26px over links; drawn at 28px and scaled down so it stays crisp. */
+.landing-cursor-dot {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  pointer-events: none;
+  contain: layout style size;
+  /* Its own compositor layer, so moving it never repaints the page. */
+  will-change: transform;
+  /* White inverted: black on light sections, white on the navy footer. */
+  mix-blend-mode: difference;
+}
+.landing-cursor-dot[data-on] {
+  display: block;
+}
+.landing-cursor-dot::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fff;
+  transform: scale(0.43);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.landing-cursor-dot.-pointer::before {
+  transform: scale(0.93);
+}
+.landing-cursor-dot.-active::before {
+  transform: scale(0.32);
+}
+.landing-cursor-dot.-pointer.-active::before {
+  transform: scale(0.75);
+}
+.landing-cursor-dot.-hidden::before {
+  transform: scale(0);
+}
+
+/*
+ * Film grain over the pre-rendered gradients (scripts/landing-gradients.mjs):
+ * one speck per screen pixel, blended so it textures the colour rather than
+ * greying it.
+ */
+.landing-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("/landing/v2/noise.png") 0 0 / 256px;
+  image-rendering: pixelated;
+  mix-blend-mode: overlay;
+  opacity: 0.5;
+}
+@media (min-resolution: 2x) {
+  .landing-grain {
+    background-size: 128px;
+  }
+}
+
+/*
+ * Main buttons, after Cuberto's: on hover a fill in the label's colour rises
+ * from the bottom, its rounded top flattening as it lands, the label rolls up
+ * to a copy in the button's colour, and the button stretches with a springy
+ * overshoot. A 1px edge of the button stays round the fill. Markup comes from
+ * <CtaLabel>; --cta-fill / --cta-ink override the fill and rolled-in text.
+ */
+.landing-cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transform: translateZ(0);
+}
+.landing-cta-ripple {
+  position: absolute;
+  inset: 1px;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+  transform: translateZ(0);
+}
+.landing-cta-ripple > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50% 50% 0 0;
+  background: var(--cta-fill, #fff);
+  transform: translateY(101%);
+  transition:
+    transform 0.5s cubic-bezier(0.4, 0, 0, 1),
+    border-radius 0.5s cubic-bezier(0.4, 0, 0, 1);
+}
+.landing-cta-title {
+  position: relative;
+  z-index: 2;
+  display: block;
+  overflow: hidden;
+}
+.landing-cta-title > span {
+  display: block;
+  transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.landing-cta-title > span::after {
+  content: attr(data-text) / "";
+  position: absolute;
+  top: 110%;
+  left: 0;
+  color: var(--cta-ink, var(--color-brand-950));
+}
+/* Only where it can be hovered: on touch screens the transition fights the
+   hero intro's tween and can leave the button stranded mid-way. */
+@media (pointer: fine) {
+  .landing-cta {
+    transition: transform 0.3s;
+  }
+  .landing-cta:hover {
+    transform: scaleX(1.02);
+    transition: transform 0.6s cubic-bezier(0.34, 5.56, 0.64, 1);
+  }
+  .landing-cta:hover .landing-cta-ripple > span {
+    border-radius: 0;
+    transform: translateY(0);
+    transition-duration: 0.5s, 0.9s;
+  }
+  .landing-cta:hover .landing-cta-title > span {
+    transform: translateY(-110%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-cta,
+  .landing-cta:hover,
+  .landing-cta-ripple > span,
+  .landing-cta-title > span {
+    transition: none;
+  }
+  .landing-cta:hover {
+    transform: none;
+  }
+}
+
+/* Links that underline from the left on hover. */
+.landing-underline {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 1px;
+  transition:
+    background-size 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.3s;
+}
+@media (hover: hover) {
+  .landing-underline:hover {
+    background-size: 100% 1px;
+  }
+}
+
+/* The step cards' gradients wander a little, turning as they go. */
+@keyframes landing-float {
+  from {
+    transform: translate3d(-5%, -4%, 0) rotate(-3deg) scale(1);
+  }
+  to {
+    transform: translate3d(5%, 4%, 0) rotate(3deg) scale(1.08);
+  }
+}
+@keyframes landing-ring {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  15%,
+  45%,
+  75% {
+    rotate: -14deg;
+  }
+  30%,
+  60% {
+    rotate: 14deg;
+  }
+}
+/* A screen wipes up into its frame, drifting up into place inside the mask. */
+@keyframes landing-wipe {
+  from {
+    clip-path: inset(100% 0% 0% 0%);
+  }
+  to {
+    clip-path: inset(0% 0% 0% 0%);
+  }
+}
+@keyframes landing-wipe-image {
+  from {
+    translate: 0 18%;
+    scale: 1.12;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[landing-"],
+  [class*="animation:landing-"] {
+    animation: none !important;
+  }
+}
+
+/*
+ * Health and progress fill up from empty when they appear. Bars grow to their
+ * inline width; rings sweep from the dash values in --fill-from-dash and
+ * --fill-from-offset to their own. Later changes ease across.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .fill-in {
+    animation: fill-in 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    transition: width 500ms ease-out;
+  }
+
+  .ring-fill-in {
+    animation: ring-fill-in 1100ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    transition:
+      stroke-dasharray 500ms ease-out,
+      stroke-dashoffset 500ms ease-out;
+  }
+}
+
+@keyframes fill-in {
+  from {
+    width: 0;
+  }
+}
+
+@keyframes ring-fill-in {
+  from {
+    stroke-dasharray: var(--fill-from-dash);
+    stroke-dashoffset: var(--fill-from-offset, 0);
+  }
 }
