@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { getConsent, onConsentChange, setConsent } from "@/lib/analytics/consent";
 
@@ -13,8 +14,13 @@ const useConsent = () =>
     () => "unknown" as const,
   );
 
+// LiveKit's recorder films this page, so nothing should cover it.
+const hiddenOn = ["/recorder"];
+
 export function CookieBanner() {
-  if (useConsent() !== null) return null;
+  const pathname = usePathname();
+  const consent = useConsent();
+  if (consent !== null || hiddenOn.some((path) => pathname.startsWith(path))) return null;
 
   return (
     <div
