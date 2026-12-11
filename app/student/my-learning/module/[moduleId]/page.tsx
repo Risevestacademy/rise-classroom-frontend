@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMemo } from "react";
 import {
   CalendarDays,
   Check,
@@ -18,12 +17,12 @@ import { WorriedLeafy } from "@/components/mascot/Companion";
 import { FileChip } from "@/components/lessons/FileChip";
 import { Notice } from "@/components/lessons/Notice";
 import { assignmentHref } from "@/lib/student-assignments";
+import { useModuleSessions, useSessionRecordings } from "@/lib/linked-sessions";
+import type { LiveSession } from "@/lib/live-sessions";
 import {
   SHOW_MODULE_SAMPLE_DATA,
-  getSampleClasses,
   getSampleInstructor,
   type ModuleInstructor,
-  type ScheduledClass,
 } from "@/lib/module-sample-data";
 import {
   LESSONS_BASE,
@@ -372,28 +371,64 @@ const classDate = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-/* PENDING-BACKEND: there's no endpoint for scheduled live classes yet. */
-function LiveClassesCard({ classes }: { classes: ScheduledClass[] }) {
+/* What a class row offers: joining one still to come, or watching one that's over. */
+function ClassAction({
+  session,
+  recording,
+}: {
+  session: LiveSession;
+  recording?: { url: string };
+}) {
+  const link = "text-xs font-medium text-brand-primary hover:underline";
+  if (session.status !== "completed") {
+    return (
+      <Link href={`/student/live/${session.id}`} className={link}>
+        {session.status === "live" ? "Join now" : "View class"}
+      </Link>
+    );
+  }
+  if (!recording) return null;
+  // A lesson's call plays in that lesson, beside its own videos.
+  return session.linkedContent?.type === "LESSON" ? (
+    <Link href={lessonHref(session.linkedContent.id)} className={link}>
+      Watch recording
+    </Link>
+  ) : (
+    <a href={recording.url} target="_blank" rel="noopener noreferrer" className={link}>
+      Watch recording
+    </a>
+  );
+}
+
+/* The live classes linked to this module or one of its lessons. */
+function LiveClassesCard({ topic }: { topic: CurriculumTopic }) {
+  const { sessions } = useModuleSessions(topic);
+  const recordings = useSessionRecordings(sessions);
+
   return (
     <section className="rounded-xl bg-neutral-100 p-4">
       <h2 className="text-sm font-medium text-neutral-800">Live classes</h2>
       <p className="mt-0.5 text-xs text-neutral-400">
         Live sessions for this module.
       </p>
-      {classes.length > 0 ? (
+      {sessions.length > 0 ? (
         <ul className="mt-3 flex flex-col gap-3">
-          {classes.map((item) => (
-            <li key={item.id} className="flex items-center gap-3">
+          {sessions.map((session) => (
+            <li key={session.id} className="flex items-center gap-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-neutral-500">
                 <CalendarDays className="h-4 w-4" />
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm text-neutral-800">
-                  {item.title}
+                  {session.title}
                 </p>
                 <p className="text-xs text-neutral-400">
-                  {classDate.format(item.startsAt)}
+                  {classDate.format(new Date(session.startsAt))}
                 </p>
+                <ClassAction
+                  session={session}
+                  recording={recordings.find((item) => item.sessionId === session.id)}
+                />
               </div>
             </li>
           ))}
@@ -416,10 +451,6 @@ function ModuleView({
 }) {
   const outcomes = (topic.outcomes ?? []).filter((item) => item.trim());
   const instructor = SHOW_MODULE_SAMPLE_DATA ? getSampleInstructor() : null;
-  const classes = useMemo(
-    () => (SHOW_MODULE_SAMPLE_DATA ? getSampleClasses(topic) : []),
-    [topic],
-  );
 
   return (
     <div className="grid max-w-[1100px] grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_280px]">
@@ -442,7 +473,7 @@ function ModuleView({
 
       <aside className="flex min-w-0 flex-col gap-4">
         <InstructorCard instructor={instructor} />
-        <LiveClassesCard classes={classes} />
+        <LiveClassesCard topic={topic} />
       </aside>
     </div>
   );
