@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 
 import { LiveSessionsScreen } from "@/components/LiveSessionsScreen";
@@ -36,6 +36,12 @@ const participants = envelope({
   ],
   total: 2,
 });
+
+/** A few days before the January 2027 sessions below, so they're within the All tab's week. */
+const beforeJanuarySessions = () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-12T08:00:00Z"));
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -220,7 +226,68 @@ describe("LiveSessionsScreen", () => {
     mockApi({ "GET /live-sessions": envelope({ items: [], nextCursor: null }) });
     renderWithClient(<LiveSessionsScreen topNav={null} />);
 
-    expect(await screen.findByText(/No live sessions yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing in the next 7 days yet/)).toBeInTheDocument();
+  });
+});
+
+describe("Keeping the list short", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-23T09:00:00Z"));
+  });
+
+  it("leaves sessions over a week away off All, and shows a repeating one once under Upcoming", async () => {
+    mockApi({
+      "GET /live-sessions": envelope({
+        items: [
+          session({ id: "today", title: "Daily standup", seriesId: "daily" }),
+          session({ id: "tomorrow", title: "Daily standup", seriesId: "daily", scheduledStartAt: "2026-11-24T18:00:00.000Z", scheduledEndAt: "2026-11-24T19:00:00.000Z" }),
+          session({ id: "far", title: "Next month's review", scheduledStartAt: "2026-12-20T18:00:00.000Z", scheduledEndAt: "2026-12-20T19:00:00.000Z" }),
+        ],
+        nextCursor: null,
+      }),
+      "GET /live-sessions/today/participants": envelope({ items: [], total: 0 }),
+      "GET /live-sessions/series/daily": envelope({ rrule: "FREQ=DAILY", endsOn: null }),
+    });
+    const { user } = renderWithClient(<LiveSessionsScreen topNav={null} />);
+
+    expect(await screen.findAllByRole("button", { name: "Daily standup" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Next month's review" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Upcoming" }));
+    expect(screen.getAllByRole("button", { name: "Daily standup" })).toHaveLength(1);
+  });
+
+  it("shows 10 cards a page, and only asks for the guests of the cards on screen", async () => {
+    const ids = Array.from({ length: 12 }, (_, index) => `s-${index + 1}`);
+    const api = mockApi({
+      "GET /live-sessions": envelope({
+        items: ids.map((id, index) =>
+          session({
+            id,
+            title: `Class ${index + 1}`,
+            scheduledStartAt: `2026-11-${String(10 + index).padStart(2, "0")}T18:00:00.000Z`,
+            scheduledEndAt: `2026-11-${String(10 + index).padStart(2, "0")}T19:00:00.000Z`,
+            status: "ENDED",
+          }),
+        ),
+        nextCursor: null,
+      }),
+      ...Object.fromEntries(
+        ids.map((id) => [`GET /live-sessions/${id}/participants`, envelope({ items: [], total: 0 })]),
+      ),
+    });
+    const { user } = renderWithClient(<LiveSessionsScreen topNav={null} />);
+
+    // Latest first, so the two oldest wait on page 2.
+    expect(await screen.findByRole("button", { name: "Class 12" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Class 1" })).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(api.urls("GET /live-sessions/s-12/participants")).toHaveLength(1));
+    expect(api.urls("GET /live-sessions/s-1/participants")).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: /next page/i }));
+    expect(await screen.findByRole("button", { name: "Class 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Class 12" })).not.toBeInTheDocument();
   });
 });
 
@@ -286,8 +353,8 @@ describe("Joining from the session preview", () => {
           session({
             id: "later",
             title: "Later class",
-            scheduledStartAt: "2026-11-30T18:00:00.000Z",
-            scheduledEndAt: "2026-11-30T19:00:00.000Z",
+            scheduledStartAt: "2026-11-27T18:00:00.000Z",
+            scheduledEndAt: "2026-11-27T19:00:00.000Z",
           }),
         ],
         nextCursor: null,
@@ -308,6 +375,8 @@ describe("Joining from the session preview", () => {
 });
 
 describe("Copying a session's link", () => {
+  beforeEach(beforeJanuarySessions);
+
   it("offers Copy link instead of Join before a session opens, and in the three-dot menu", async () => {
     mockApi({
       "GET /live-sessions": envelope({
@@ -339,6 +408,8 @@ describe("Copying a session's link", () => {
 });
 
 describe("Editing a live session", () => {
+  beforeEach(beforeJanuarySessions);
+
   it("opens from the three-dot button and saves the new title and time for this session only", async () => {
     const api = mockApi({
       "GET /live-sessions": envelope({
@@ -431,6 +502,8 @@ describe("Editing a live session", () => {
 });
 
 describe("A mentor's live sessions", () => {
+  beforeEach(beforeJanuarySessions);
+
   it("only lets them edit or cancel the sessions they host", async () => {
     mockApi({
       "GET /auth/get-session": { user: { id: "mentor-1" }, session: {} },
@@ -460,6 +533,8 @@ describe("A mentor's live sessions", () => {
 });
 
 describe("Guests of an explicit-invite session", () => {
+  beforeEach(beforeJanuarySessions);
+
   it("adds and removes guests when the session is saved", async () => {
     const api = mockApi({
       "GET /live-sessions": envelope({
@@ -516,6 +591,7 @@ describe("Opening a session from a link", () => {
   });
 
   it("opens a later occurrence of a repeating session, though only the next one has a card", async () => {
+    beforeJanuarySessions();
     mockApi({
       "GET /live-sessions": envelope({
         items: [
