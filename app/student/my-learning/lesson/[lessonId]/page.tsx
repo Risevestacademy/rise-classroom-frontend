@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCompanionCelebrate } from "@/components/mascot/Companion";
 import { LessonVideo } from "@/components/lessons/LessonVideo";
+import { useLessonCallRecordings } from "@/lib/linked-sessions";
 import { Notice } from "@/components/lessons/Notice";
 import { ResourceRow } from "@/components/lessons/ResourceRow";
 import { submissionBadges, type SubmissionStatus } from "@/features/curriculum/types";
@@ -254,6 +255,7 @@ function LessonView({
   const assignments = lesson.assignments ?? [];
   const completed = isCompleted(lesson);
   const completion = useLessonCompletion(enrollmentId, lesson.id);
+  const calls = useLessonCallRecordings(lesson.id);
   const celebrate = useCompanionCelebrate();
   // The button and a finished video both end here, so both get the celebration.
   const complete = () =>
@@ -294,7 +296,7 @@ function LessonView({
         <div className="flex min-w-0 flex-col gap-6">
           <LessonVideo
             key={lesson.id}
-            recordings={lesson.recordings ?? []}
+            recordings={[...(lesson.recordings ?? []), ...calls]}
             onWatched={() => {
               if (!completed && !completion.isPending) complete();
             }}
