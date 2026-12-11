@@ -18,11 +18,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Pagination, pageSizes } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SuccessToast } from "@/components/ui/toast";
 import {
   byRelevance,
   isComingUp,
+  isOnAllTab,
   liveSessionQueries,
   nextOfEachSeries,
   personName,
@@ -129,19 +131,26 @@ export function LiveSessionsScreen({
       ? { onEdit: setEditing, onCancel: setCancelling }
       : undefined;
   const [tab, setTab] = React.useState<Tab>("all");
+  const [page, setPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(pageSizes[0]);
   const [selectedId, setSelectedId] = React.useState<string | null>(openSessionId);
 
   const list = useQuery(liveSessionQueries.list());
   const now = useCurrentMinute();
-  // Upcoming is the next two days, every occurrence; the other tabs show a
-  // repeating session once, at its soonest occurrence.
+  // A repeating session shows once, at its soonest occurrence. Upcoming is the
+  // next two days; All is the next 7 days and everything finished.
   const sessions = React.useMemo(() => {
-    const data = list.data ?? [];
-    if (tab === "upcoming")
-      return now === null ? [] : data.filter((session) => isComingUp(session, now)).sort(byRelevance);
-    const collapsed = nextOfEachSeries(data).sort(byRelevance);
-    return tab === "all" ? collapsed : collapsed.filter((session) => session.status === "completed");
+    const collapsed = nextOfEachSeries(list.data ?? []).sort(byRelevance);
+    if (tab === "completed") return collapsed.filter((session) => session.status === "completed");
+    if (now === null) return [];
+    return collapsed.filter((session) =>
+      tab === "upcoming" ? isComingUp(session, now) : isOnAllTab(session, now),
+    );
   }, [list.data, tab, now]);
+  // Only this page's cards render, so only their guests are fetched.
+  const totalPages = Math.max(1, Math.ceil(sessions.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const shown = sessions.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const panel = usePresence(selectedId);
   // From the full list, so a notification can open an occurrence whose card is collapsed.
   const previewed = list.data?.find((session) => session.id === panel.id);
@@ -189,7 +198,10 @@ export function LiveSessionsScreen({
             label="Session status"
             tabs={tabs}
             value={tab}
-            onChange={setTab}
+            onChange={(next) => {
+              setTab(next);
+              setPage(1);
+            }}
             className="mt-6 shadow-[0_1px_3px_rgb(0_0_0/0.15)]"
           />
 
@@ -212,7 +224,7 @@ export function LiveSessionsScreen({
                 ? "No completed sessions yet."
                 : tab === "upcoming"
                   ? "Nothing in the next 2 days. Sessions show here as they come up."
-                  : "No live sessions yet. They'll show here once they're scheduled."}
+                  : "Nothing in the next 7 days yet. Later sessions are on the calendar."}
             </p>
           ) : null}
 
@@ -228,7 +240,7 @@ export function LiveSessionsScreen({
                   <Skeleton className="h-[186px] rounded-xl" />
                 </li>
               ))}
-            {sessions.map((session) => (
+            {shown.map((session) => (
               <li key={session.id}>
                 <SessionCard
                   session={session}
@@ -240,6 +252,21 @@ export function LiveSessionsScreen({
               </li>
             ))}
           </ul>
+
+          {sessions.length > pageSizes[0] && (
+            <Pagination
+              page={currentPage}
+              totalPages={totalPages}
+              totalItems={sessions.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+              className="mt-6"
+            />
+          )}
         </main>
 
         {previewed && (

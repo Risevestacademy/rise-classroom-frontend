@@ -858,6 +858,14 @@ export const isComingUp = (session: LiveSession, now: number) =>
     Date.parse(session.endsAt) > now &&
     Date.parse(session.startsAt) - now <= UPCOMING_WINDOW_MS);
 
+/** How far ahead the All tab lists sessions; later ones stay on the calendar. */
+export const ALL_TAB_WINDOW_MS = 7 * DAY_MS;
+
+/** On the All tab: live, finished, or starting within the next 7 days. */
+export const isOnAllTab = (session: LiveSession, now: number) =>
+  session.status !== "upcoming" ||
+  Date.parse(session.startsAt) - now <= ALL_TAB_WINDOW_MS;
+
 /** The address anyone invited can open; it sends each role to the same room. */
 export const sessionShareLink = (sessionId: string, origin: string) =>
   new URL(`/live/${sessionId}`, origin).href;
