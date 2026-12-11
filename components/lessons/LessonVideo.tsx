@@ -14,8 +14,17 @@ import {
 
 const frame = "aspect-[16/9] w-full overflow-hidden rounded-2xl bg-neutral-800";
 
-/* `label` and `caption` name a recording in the picker; they default to its title and length. */
-export type VideoItem = LessonRecording & { label?: string; caption?: string };
+/*
+ * `label` and `caption` name a recording in the picker; they default to its title and length.
+ * `extra` recordings (a linked call) don't have to be watched to finish the lesson, and
+ * `refresh` gets a new link for one whose link expires.
+ */
+export type VideoItem = LessonRecording & {
+  label?: string;
+  caption?: string;
+  extra?: boolean;
+  refresh?: () => void;
+};
 
 function itemLabel(item: VideoItem) {
   return item.label ?? item.title;
@@ -82,7 +91,7 @@ function FramePreview({ src }: { src: string }) {
   );
 }
 
-/* `onWatched` fires once every recording has played to the end. */
+/* `onWatched` fires once every recording that isn't extra has played to the end. */
 export function LessonVideo({
   recordings,
   emptyMessage = "No recording for this lesson yet",
@@ -103,7 +112,9 @@ export function LessonVideo({
   function handleEnded() {
     if (!recording) return;
     watched.current.add(recording.id);
-    if (recordings.every((item) => watched.current.has(item.id))) onWatched?.();
+    const required = recordings.filter((item) => !item.extra);
+    const toWatch = required.length > 0 ? required : recordings;
+    if (toWatch.every((item) => watched.current.has(item.id))) onWatched?.();
   }
   useEmbedEnded(frameRef, handleEnded);
 
@@ -138,6 +149,7 @@ export function LessonVideo({
               onClick={() => {
                 setFailed(false);
                 setAttempt((value) => value + 1);
+                recording.refresh?.();
               }}
               className="mt-3 h-8 rounded-lg bg-white px-3 text-xs font-medium text-neutral-800 hover:bg-neutral-100"
             >

@@ -95,6 +95,34 @@ const progress = envelope([
   },
 ]);
 
+/* A track meeting linked to a module (TOPIC) or a lesson. */
+function linkedSession(
+  id: string,
+  link: { type: "TOPIC" | "LESSON"; id: string; title: string },
+  status: "SCHEDULED" | "ENDED",
+  start: string,
+) {
+  const end = new Date(Date.parse(start) + 60 * 60_000).toISOString();
+  return {
+    id,
+    title: `Call ${id}`,
+    roomName: `room-${id}`,
+    type: "TRACK_MEETING",
+    status,
+    hostId: "host-1",
+    scheduledStartAt: start,
+    scheduledEndAt: end,
+    timezone: "Africa/Lagos",
+    track: { id: "track-1", name: "Product Design" },
+    trackIds: ["track-1"],
+    linkedTopic: link.type === "TOPIC" ? { id: link.id, title: link.title } : null,
+    linkedLesson: link.type === "LESSON" ? { id: link.id, title: link.title } : null,
+  };
+}
+
+const readyRecording = (id: string) =>
+  envelope({ id: `rec-${id}`, status: "READY", durationSeconds: 2400 });
+
 describe("student lessons", () => {
   it("lists modules with what each one includes", async () => {
     mockApi({
@@ -258,5 +286,66 @@ describe("student lessons", () => {
     );
     expect(screen.queryByRole("link", { name: "Next lesson" })).not.toBeInTheDocument();
     params.lessonId = "l1";
+  });
+  it("lists the live classes linked to the module or its open lessons", async () => {
+    mockApi({
+      "GET /student/me/progress": progress,
+      "GET /student/enrollments/e1/content": content(),
+      "GET /live-sessions": envelope({
+        items: [
+          linkedSession("s1", { type: "TOPIC", id: "t1", title: "Visual design" }, "ENDED", "2026-12-01T13:00:00Z"),
+          linkedSession("s2", { type: "LESSON", id: "l2", title: "Type" }, "SCHEDULED", "2099-01-05T13:00:00Z"),
+          // Colour is still locked, so its class stays hidden.
+          linkedSession("s3", { type: "LESSON", id: "l3", title: "Colour" }, "SCHEDULED", "2099-01-06T13:00:00Z"),
+          linkedSession("s4", { type: "TOPIC", id: "t2", title: "Prototyping" }, "ENDED", "2026-12-02T13:00:00Z"),
+        ],
+      }),
+      "GET /live-sessions/s1/recording": readyRecording("s1"),
+      "GET /live-sessions/s1/recording/url": envelope({ signedUrl: "https://r2.example.com/s1.mp4" }),
+    });
+    renderWithClient(<ModulePage />);
+
+    expect(await screen.findByRole("link", { name: "View class" })).toHaveAttribute(
+      "href",
+      "/student/live/s2",
+    );
+    expect(screen.getByText("Call s2")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Watch recording" })).toHaveAttribute(
+      "href",
+      "https://r2.example.com/s1.mp4",
+    );
+    expect(screen.queryByText("Call s3")).not.toBeInTheDocument();
+    expect(screen.queryByText("Call s4")).not.toBeInTheDocument();
+  });
+
+  it("plays a linked call after the lesson's own video, without needing it to finish the lesson", async () => {
+    let completed = false;
+    const api = mockApi({
+      "GET /student/me/progress": progress,
+      "GET /student/enrollments/e1/content": () => content(completed),
+      "GET /student/enrollments/e1/lessons/l1": () =>
+        envelope(
+          unlockedLesson("l1", "Grids", completed, "https://cdn.example.com/class.mp4"),
+        ),
+      "PATCH /student/enrollments/e1/lessons/l1/progress": () => {
+        completed = true;
+        return envelope({ id: "p1", itemType: "LESSON", itemId: "l1", completed: true });
+      },
+      "GET /live-sessions": envelope({
+        items: [
+          linkedSession("s1", { type: "LESSON", id: "l1", title: "Grids" }, "ENDED", "2026-12-01T13:00:00Z"),
+        ],
+      }),
+      "GET /live-sessions/s1/recording": readyRecording("s1"),
+      "GET /live-sessions/s1/recording/url": envelope({ signedUrl: "https://r2.example.com/s1.mp4" }),
+    });
+    const { container } = renderWithClient(<LessonPage />);
+
+    expect(await screen.findByRole("button", { name: "Play Call s1" })).toBeInTheDocument();
+
+    fireEvent.ended(container.querySelector("video")!);
+
+    expect(await screen.findByRole("link", { name: "Next lesson" })).toBeInTheDocument();
+    expect(api.bodies("PATCH /student/enrollments/e1/lessons/l1/progress")).toHaveLength(1);
   });
 });
